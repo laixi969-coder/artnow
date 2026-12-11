@@ -45,11 +45,11 @@ export const cards = {
     paper: '#E9DFC8',
     ink: '#37322A',
     accent: '#99482F',
-    title: slot(0.102, 0.128, 0.82, 0.216, 0.123, 'sourceserifi', 510),
-    zh: sub(0.107, 0.37, 0.72, 0.057, 'kai', 400, 'left', 'accent'),
-    brand: caption(0.106, 0.058, 0.65, 0.04),
-    note: slot(0.105, 0.866, 0.7, 0.055, 0.026, 'sourceserif', 500),
-    date: caption(0.106, 0.928, 0.68, 0.042),
+    title: slot(.09,.112,.81,.105,.084,'sourceserifi',500),
+    zh: sub(.46,.213,.43,.055,'kai',500,'right','accent'),
+    brand: caption(.085,.045,.59,.05),
+    note: slot(.092,.832,.66,.091,.03,'kai',500),
+    date: caption(.70,.925,.21,.041,'right'),
   },
   editorial: {
     name: '极简编辑美学',
@@ -57,11 +57,11 @@ export const cards = {
     paper: '#F4F1E8',
     ink: '#1C2522',
     accent: '#546159',
-    title: slot(0.075, 0.16, 0.85, 0.248, 0.167, 'inter', 850),
-    zh: sub(0.078, 0.438, 0.74, 0.068, 'hans', 800),
-    brand: caption(0.078, 0.066, 0.72, 0.047),
-    note: caption(0.078, 0.835, 0.68, 0.057),
-    date: caption(0.078, 0.914, 0.55, 0.04),
+    title: slot(.055,.084,.90,.12,.123,'inter',820),
+    zh: sub(.06,.217,.73,.052,'hans',600),
+    brand: caption(.06,.026,.68,.048),
+    note: caption(.06,.836,.56,.105),
+    date: caption(.735,.855,.21,.07,'right'),
   },
   collage: {
     name: '混合媒介拼贴',
@@ -153,6 +153,27 @@ export function layoutCard(style, draw, copy) {
   }
   const title = place(card.title, true),
     zh = place(card.zh);
+  if (style === 'editorial' && column === 0) {
+    // A running head over the photo; an English headline and narrow colophon at the foot.
+    return {...card, brand: caption(.055,.034,.46,.054),
+      zh: sub(.47,.027,.475,.079,'hanserif',550,'right'),
+      title: slot(.055,.848,.57,.105,.093+rhythm*.012,'sourceserif',550),
+      note: caption(.67,.834,.28,.083), date: caption(.67,.93,.28,.038)};
+  }
+  if (style === 'tactile' && column === 0 && copy.zh && Array.from(copy.zh).length <= 20) {
+    // Set the Chinese as a display line on the specimen label.
+    return {...card, zh: slot(.068,.537,.86,.133,.134,'hanserif',700),
+      title: slot(.072,.698,.83,.071,.064+rhythm*.009,'dmmono',540),
+      brand: caption(.07,.466,.77,.05), note: caption(.07,.817,.56,.092),
+      date: caption(.70,.827,.22,.057,'right')};
+  }
+  if (style === 'tactile' && column === 1) {
+    // Narrow display column beside an independent register of specimen data.
+    return {...card, title: slot(.065,.522,.48,.31,.159-rhythm*.014,'zillaslab',780),
+      zh: sub(.625,.568,.30,.092,'hanserif',600),
+      brand: caption(.625,.48,.30,.067), note: caption(.625,.707,.30,.127),
+      date: caption(.625,.852,.30,.055)};
+  }
   // A short translation can share the title band on the third draw. Longer
   // translations keep the full measure below it.
   const splitBand = column === 2 || (column === 0 && ['tactile','editorial'].includes(style));

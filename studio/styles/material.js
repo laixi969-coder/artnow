@@ -198,6 +198,13 @@ function tactilePaper(g, random, paper) {
   g.fillStyle=paper; g.fill();
   g.shadowColor='transparent'; g.clip();
   sheetGrain(g,random,28);
+  // Raking light catches the ridges of laid paper and the edge of a folded corner.
+  for(let y=585;y<1255;y+=5.8){
+    rule(g,0,y,1000,y+1.5,'rgba(100,73,45,.11)',.9);
+    rule(g,0,y+1,1000,y+2.5,'rgba(255,255,245,.35)',.8);
+  }
+  polygon(g,[[918,579],[1000,579],[1000,661]],'rgba(100,76,48,.18)');
+  polygon(g,[[918,579],[1000,579],[991,651]],'rgba(255,253,235,.82)');
   for(let i=0;i<1700;i++){
     const x=random()*1000,y=580+random()*676;
     rule(g,x,y,x+1+random()*6,y+random()*2-1,'rgba(83,63,37,.19)',.8);
@@ -205,12 +212,39 @@ function tactilePaper(g, random, paper) {
   g.restore();
 }
 // Crop once in source coordinates so landscape and portrait plates keep the photo's proportions.
+function notebook(g, crop, card, random) {
+  g.fillStyle = card.paper;
+  g.fillRect(0,0,1000,1333);
+  sheetGrain(g,random,24);
+  g.save();
+  g.translate(495,717); g.rotate(-.031);
+  g.shadowColor = 'rgba(48,34,21,.32)'; g.shadowBlur=6; g.shadowOffsetY=5;
+  g.fillStyle='#f8f4e7'; g.fillRect(-405,-323,810,646);
+  g.shadowColor='transparent';
+  const sx=g.canvas.width/1000, sy=g.canvas.height/1333;
+  const scale=Math.min(776*sx/crop.width,605*sy/crop.height);
+  const w=crop.width*scale/sx,h=crop.height*scale/sy;
+  g.drawImage(crop,-w/2,-h/2,w,h);
+  g.fillStyle='rgba(187,159,102,.62)';
+  g.rotate(.10); g.fillRect(-361,-318,133,37); g.fillRect(232,278,119,37);
+  g.restore();
+  g.strokeStyle=card.ink; g.lineWidth=1.6;
+  g.beginPath(); g.moveTo(68,1090); g.quadraticCurveTo(45,1062,86,1025);
+  g.lineTo(82,1041); g.moveTo(86,1025); g.lineTo(71,1031); g.stroke();
+  for(let i=0;i<2;i++)rule(g,550,352+i*4,910-i*23,346+i*5,card.accent,1);
+}
 function fullPhoto(g, source, id, card, width, height, accent, random, effect, focus) {
   const scale = Math.max(width / source.width, height / source.height);
   const sw = width / scale, sh = height / scale;
   const sx = (source.width - sw) / 2, sy = (source.height - sh) / 2;
   g.drawImage(source, sx, sy, sw, sh, 0, 0, 1000, 1333);
   if (effect === 'diffusion') diffusePhoto(g.canvas, focus);
+  if (id === 'handmade') {
+    const mounted = makeCanvas(width,height);
+    mounted.getContext('2d').drawImage(g.canvas,0,0);
+    notebook(g,mounted,card,random);
+    return;
+  }
   // Freeze the treated crop before drawing displaced strips from it.
   let treatedCrop;
   if (['surreal', 'collage', 'type'].includes(id)) {
@@ -234,7 +268,8 @@ function fullPhoto(g, source, id, card, width, height, accent, random, effect, f
     g.save();
     g.globalAlpha = .94;
     g.fillStyle = card.paper;
-    g.fillRect(57, 1088, 655, 220);
+    g.fillRect(0, 1088, 1000, 245);
+    rule(g,55,1101,945,1101,card.ink,1.4);
     g.restore();
   }
   if (id === 'tactile') tactilePaper(g, random, card.paper);

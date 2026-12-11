@@ -30,6 +30,20 @@ async function run() {
       await waitForPlate(before);
       return plate();
     }
+    // A changed ID or a few pixels of movement would still look like the same draft.
+    const structures = await page.evaluate(async () => {
+      const {layoutCard} = await import('/styles/cards.js');
+      const copy = {title:'FIELD NOTES',zh:'观潮手记'};
+      const card = (style,draw) => layoutCard(style,draw,copy);
+      const first = card('tactile',1), next = card('tactile',2);
+      return {
+        headlineTravel: card('editorial',1).title.y - card('editorial',0).title.y,
+        switchesLead: first.zh.em > first.title.em && next.title.em > next.zh.em,
+        separateColumns: next.title.x + next.title.w <= next.note.x
+      };
+    });
+    assert.ok(structures.headlineTravel > .5);
+    assert.ok(structures.switchesLead && structures.separateColumns);
     const sample = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
       canvas.width = 180; canvas.height = 240;

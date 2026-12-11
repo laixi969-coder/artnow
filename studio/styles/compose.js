@@ -21,7 +21,7 @@ export async function prepareStyleImage(source) {
 
 export function stylePlate(doc,image) {
   const {width,height}=doc, card=cards[doc.visualStyle];
-  const plateKey = ['effect-v1', doc.visualStyle, width, height, doc.accent, doc.imageEffect, doc.effectFocus, doc.paper].join(':');
+  const plateKey = ['effect-v2', doc.visualStyle, width, height, doc.accent, doc.imageEffect, doc.effectFocus, doc.paper].join(':');
   let plate = doc.elements.find(el=>el.id==='style-plate');
   if (plate?.plateKey !== plateKey) {
     const scale = Math.min(1, 1600 / Math.max(width, height));
