@@ -69,10 +69,11 @@ function fontInk(elements,photo,ink,onPanel=false) {
   });
   return {elements:output,legibility:weight?weighted/weight:1,failed};
 }
-function shapeDistance(elements,previous,W,H) {
+function shapeDistance(elements,previous,W,H,textOnly=false) {
   if(!previous?.elements?.length)return 1;
   let sum=0,n=0;
   for(const e of elements.filter(solid)) {
+    if(textOnly&&(e.locked||e.type!=='text'))continue;
     const p=previous.elements.find(x=>x.id===e.id||x.field&&x.field===e.field);
     if(!p)continue;
     sum+=Math.hypot((e.x+e.w/2-p.x-p.w/2)/W,(e.y+e.h/2-p.y-p.h/2)/H)+.3*(Math.abs(e.w-p.w)/W+Math.abs(e.h-p.h)/H);
@@ -154,10 +155,12 @@ export function generateLayout(input={}) {
     const pool=viable.filter(p=>p.novelty>=viable[0].novelty*.82),chosen=pool[seed%pool.length];
     return report(chosen.elements,chosen.id,referenceNames[chosen.variant],{reference:true,referenceKey:refKey});
   }
+  if(all.length&&!fields.length)return reject('可排版的文字均已锁定，请解锁至少一组文字再抽卡');
   if(!fields.length)return report(layers,'blank','空白画布');
   const allowPhoto=!!(bg||layers.some(e=>e.role==='background'&&e.type==='image'));
   const normal=['low-title','split-lead','center-label','side-column','masthead','footnote'];
-  let ids=allowPhoto?cycle(['photo-left','photo-right','photo-top','masthead','side-column'],seed%5):
+  const photoStrategies=['photo-left','photo-right','photo-top',...normal];
+  let ids=allowPhoto?cycle(photoStrategies,seed):
     cycle(normal,(seed+normal.length-1)%normal.length);
   if(!prev?.meta?.strategyId&&g.locked)ids=['center-label',...ids.filter(i=>i!=='center-label')];
   if(mode==='reference'&&!ref)ids=['masthead',...ids.filter(id=>id!=='masthead')];
@@ -185,8 +188,8 @@ export function generateLayout(input={}) {
       result.push({id:'reading-panel',type:'shape',role:'reading-panel',shape:'rect',...plate,fill:paper,stroke:'none',strokeWidth:0,opacity:1});
     }
     result.push(...painted.elements);
-    const novelty=shapeDistance(result,prev,W,H);
-    if(id===prev?.meta?.strategyId&&novelty<.012) {
+    const novelty=shapeDistance(result,prev,W,H,allowPhoto);
+    if((allowPhoto || id===prev?.meta?.strategyId) && novelty < (allowPhoto ? .035 : .012)) {
       attempts.push({id,reason:'当前约束下与上稿的版面相同'});return;
     }
     attempts.push({id,accepted:true});
@@ -207,14 +210,24 @@ export function generateLayout(input={}) {
       if(candidates.length&&!allowPhoto)break;
     }
   }
-  if(!candidates.length&&allowPhoto&&reader&&!g.locked) {
+  if(!candidates.length&&allowPhoto&&reader) {
     for(const space of spaces){
-      tryOne('open-field',space,true);
+      for(const id of [...ids,'open-field','text-flow'])tryOne(id,space,true);
       if(candidates.length)break;
     }
   }
   if(!candidates.length)return reject(attempts.at(-1)?.reason||'避让区与锁定对象占满了可用版心');
-  candidates.sort((a,b)=>b.score-a.score);
-  const chosen=candidates[0],id=chosen.id+(chosen.onPanel?'-panel':'');
+  candidates.sort((a,b)=>b.score-a.score||(allowPhoto?a.id.localeCompare(b.id):0));
+  // Keep the highest-scoring placement for each readable photo composition.
+  let chosen=candidates[0];
+  if(allowPhoto){
+    const byStrategy=new Map();
+    for(const candidate of candidates){
+      if(!byStrategy.has(candidate.id))byStrategy.set(candidate.id,candidate);
+    }
+    const pool=Array.from(byStrategy.values());
+    chosen=pool[seed%pool.length];
+  }
+  const id=chosen.id+(chosen.onPanel?'-panel':'');
   return report(chosen.elements,id,nameOf(chosen.id)+(chosen.onPanel?' · 阅读底色':''));
 }

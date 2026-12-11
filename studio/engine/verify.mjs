@@ -64,6 +64,24 @@ for(const [zone,expected] of [[rect(0,0,460,1200),'#11110f'],[rect(440,0,460,120
   assert.equal(doc.meta.photoSampled,true);assert.equal(doc.elements[0].type,'image');
   for(const t of textElements(doc)){assert.ok(!overlaps(footprint(t),zone));assert.equal(t.color,expected);}
 }
+// Check rendered geometry, since a new candidate ID can still repeat the previous layout.
+const geometry=doc=>JSON.stringify(textElements(doc).map(e=>[e.field,e.x,e.y,e.w,e.h,e.fontSize]));
+for(const textured of [false,true]){
+  const rgba=Array.from(data,(_,i)=>i%4===3?255:textured?(Math.floor(i/4)%2)*255:240);
+  const background={...photo,samples:{width:sw,height:sh,data:rgba}};
+  const params={width:900,height:1200,fields,background};
+  const batch=new Set();
+  let previous;
+  for(let seed=0;seed<6;seed++){
+    batch.add(geometry(accepted({...params,seed})));
+    const next=accepted({...params,previous,seed});
+    if(previous)assert.notEqual(geometry(next),geometry(previous));
+    assert.equal(next.elements[0].src,background.src);
+    complete(next,fields);
+    previous=next;
+  }
+  assert.ok(batch.size>=3,'照片候选应包含不同构图');
+}
 const reference={width:400,height:500,elements:[{id:'a',type:'text',role:'memo',x:25,y:40,w:125,h:22,fontSize:18,text:'盛夏阅读节',color:'#222222'},
   {id:'b',type:'text',role:'memo',x:195,y:383,w:135,h:29,fontSize:21,text:'另一组文本',color:'#222222'}]};
 const rr=accepted({width:400,height:500,reference});
