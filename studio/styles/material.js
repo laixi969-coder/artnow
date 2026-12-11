@@ -1,3 +1,4 @@
+import { editorialFrame, editorialLayout } from './editorial.js';
 // Draw the art plate independently of the editable type. Coordinates use a 1000 × 1333 sheet.
 export function makeCanvas(width, height) {
   const canvas = document.createElement('canvas');
@@ -263,15 +264,6 @@ function fullPhoto(g, source, id, card, width, height, accent, random, effect, f
     g.restore();
     ellipse(g, 555, 421, 325, 63, 'rgba(255,255,255,.52)', 2, -.24);
   }
-  if (id === 'editorial') {
-    // Keep the colophon readable over detailed photos, including after the type shifts column.
-    g.save();
-    g.globalAlpha = .94;
-    g.fillStyle = card.paper;
-    g.fillRect(0, 1088, 1000, 245);
-    rule(g,55,1101,945,1101,card.ink,1.4);
-    g.restore();
-  }
   if (id === 'tactile') tactilePaper(g, random, card.paper);
   if (id === 'collage' || id === 'type') {
     g.save();
@@ -303,12 +295,23 @@ function fullPhoto(g, source, id, card, width, height, accent, random, effect, f
   if (id === 'retro' || id === 'handmade' || id === 'collage')
     sheetGrain(g, random, id === 'handmade' ? 22 : 10);
 }
-export function makePlate(id, card, width, height, image, seed, accent, effect = 'none', focus = 'auto') {
+export function makePlate(id, card, width, height, image, seed, accent, effect = 'none', focus = 'auto', draw = 0, cropFocus = 'center') {
   const sheet = makeCanvas(width, height),
     g = sheet.getContext('2d');
   const sx = width / 1000,
     sy = height / 1333,
     random = randomFor(seed);
+  if (id === 'editorial' && image) {
+    const frame = editorialFrame(editorialLayout(draw), sheet.width, sheet.height,
+      image.width, image.height, cropFocus);
+    g.drawImage(image, ...frame);
+    if (effect === 'diffusion') diffusePhoto(sheet, focus);
+    g.globalCompositeOperation = 'destination-over';
+    g.fillStyle = card.paper;
+    g.fillRect(0,0,sheet.width,sheet.height);
+    g.globalCompositeOperation = 'source-over';
+    return sheet;
+  }
   g.scale(sx, sy);
 
   const shift = (random() - 0.5) * 50;

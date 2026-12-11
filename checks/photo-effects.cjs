@@ -73,7 +73,13 @@ async function run() {
     await page.waitForFunction(previous => JSON.stringify(Array.from(document.querySelectorAll(
       '#artboard [data-element^="style:"]'), n => [n.getAttribute('transform'),n.textContent])) !== JSON.stringify(previous),before);
     assert.equal(await plate(),centered);
-    await change('visualStyle','editorial');
+    const overview = await change('visualStyle','editorial');
+    await page.locator('[data-action=generate]').click();
+    await waitForPlate(overview);
+    const detailGeometry = await geometry();
+    await change('editorialFocus','right');
+    assert.deepEqual(await geometry(), detailGeometry);
+    assert.equal(await page.locator('[data-key=editorialFocus]').inputValue(),'right');
     assert.equal(await page.locator('[data-key=imageEffect]').inputValue(),'diffusion');
     assert.equal(await page.locator('[data-key=effectFocus]').inputValue(),'center');
     await change('visualStyle','');

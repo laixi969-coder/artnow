@@ -10,6 +10,7 @@ const editableKeys = [
   'visualStyle',
   'imageEffect',
   'effectFocus',
+  'editorialFocus',
   'customPalette',
   'elements',
   'meta',

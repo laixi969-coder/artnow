@@ -19,9 +19,10 @@ export async function prepareStyleImage(source) {
   return sample;
 }
 
-export function stylePlate(doc,image) {
+export function stylePlate(doc,image,draw = doc.seed || 0) {
   const {width,height}=doc, card=cards[doc.visualStyle];
-  const plateKey = ['effect-v2', doc.visualStyle, width, height, doc.accent, doc.imageEffect, doc.effectFocus, doc.paper].join(':');
+  const framing = doc.visualStyle === 'editorial' ? draw % 4 : 0;
+  const plateKey = ['effect-v3', framing, doc.editorialFocus, doc.visualStyle, width, height, doc.accent, doc.imageEffect, doc.effectFocus, doc.paper].join(':');
   let plate = doc.elements.find(el=>el.id==='style-plate');
   if (plate?.plateKey !== plateKey) {
     const scale = Math.min(1, 1600 / Math.max(width, height));
@@ -33,7 +34,7 @@ export function stylePlate(doc,image) {
       height * scale,
       image,
       1,
-      tinted, doc.imageEffect, doc.effectFocus,
+      tinted, doc.imageEffect, doc.effectFocus, framing, doc.editorialFocus,
     );
     plate = {
       id: 'style-plate',
@@ -76,7 +77,7 @@ export function composeStyle(doc, seed, image) {
     return { meta: { accepted: false, reason: error.message } };
   }
   const existing = new Map(doc.elements.map((el) => [el.id, el]));
-  const plate = stylePlate(doc,image);
+  const plate = stylePlate(doc,image,seed);
   const elements = [
     plate,
     ...design.groups.flatMap((group) =>

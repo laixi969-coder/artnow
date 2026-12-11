@@ -74,7 +74,9 @@ export function layoutPanel(d, s) {
   out += section('风格与配色',
     input('排版风格', 'visualStyle', d.visualStyle || '', {
       options: [['', '自由排版'], ...Object.entries(cards).map(([id, card]) => [id, card.name])]
-    }) + input('图像效果','imageEffect',d.imageEffect || 'none',{
+    }) + (d.visualStyle==='editorial' ? input('特写取景','editorialFocus',d.editorialFocus || 'center',{
+      options:[['center','中央'],['left','偏左'],['right','偏右'],['top','偏上'],['bottom','偏下']]
+    }) : '') + input('图像效果','imageEffect',d.imageEffect || 'none',{
       options:[['none','原图'],['diffusion','颗粒弥散']]
     }) + (d.imageEffect==='diffusion' ? input('主体保护','effectFocus',d.effectFocus || 'auto',{
       options:[['auto','自动保留轮廓'],['left','偏左主体'],['center','中央主体'],['right','偏右主体']]

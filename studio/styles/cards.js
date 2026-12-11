@@ -1,3 +1,4 @@
+import { editorialLayout } from './editorial.js';
 const slot = (x, y, w, h, em, face, weight, align = 'left', color = 'ink') => ({
   x,
   y,
@@ -53,7 +54,7 @@ export const cards = {
   },
   editorial: {
     name: '极简编辑美学',
-    rule: '两行标题共用左轴，译名跟随主标，长留白把题组与页脚分开。',
+    rule: '完整图版与局部特写交替，标题、图注和日期沿图窗边缘排布。',
     paper: '#F4F1E8',
     ink: '#1C2522',
     accent: '#546159',
@@ -127,6 +128,15 @@ export const defaultBrief = {
 // measure and scale while the role's original face, ink and reading order stay intact.
 export function layoutCard(style, draw, copy) {
   const card = cards[style];
+  if (style === 'editorial') {
+    const layout = editorialLayout(draw), result = {...card};
+    for (const role of ['title','zh','brand','note','date']) {
+      const [x,y,w,h] = layout[role];
+      result[role] = {...card[role],x,y,w,h};
+    }
+    if (layout.detail) result.title = {...result.title,face:'sourceserif',weight:580};
+    return result;
+  }
   if (!draw) return card;
   const column = (draw - 1) % 4;
   const rhythm = (Math.floor((draw - 1) / 4) * 0.61803398875) % 1;
@@ -153,13 +163,6 @@ export function layoutCard(style, draw, copy) {
   }
   const title = place(card.title, true),
     zh = place(card.zh);
-  if (style === 'editorial' && column === 0) {
-    // A running head over the photo; an English headline and narrow colophon at the foot.
-    return {...card, brand: caption(.055,.034,.46,.054),
-      zh: sub(.47,.027,.475,.079,'hanserif',550,'right'),
-      title: slot(.055,.848,.57,.105,.093+rhythm*.012,'sourceserif',550),
-      note: caption(.67,.834,.28,.083), date: caption(.67,.93,.28,.038)};
-  }
   if (style === 'tactile' && column === 0 && copy.zh && Array.from(copy.zh).length <= 20) {
     // Set the Chinese as a display line on the specimen label.
     return {...card, zh: slot(.068,.537,.86,.133,.134,'hanserif',700),

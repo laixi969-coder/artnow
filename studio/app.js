@@ -605,7 +605,7 @@ function textChange(e, value) {
 }
 function applyKey(k, value, el) {
   if (!k || k.startsWith('dialog.')) return;
-  if (k === 'imageEffect' || k === 'effectFocus') return updatePhoto({[k]:value});
+  if (k === 'imageEffect' || k === 'effectFocus' || k === 'editorialFocus') return updatePhoto({[k]:value});
   if (k === 'visualStyle') {
     const preset = cards[value];
     if (!preset) {
