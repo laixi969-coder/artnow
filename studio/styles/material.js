@@ -76,12 +76,24 @@ function fallbackObject() {
   }
   return c;
 }
-function treated(source, mode, accent) {
+function treated(source, mode, accent, fullBleed = false) {
   const longest = 850,
     scale = longest / Math.max(source.width, source.height);
   const c = makeCanvas(source.width * scale, source.height * scale),
     g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(source, 0, 0, c.width, c.height);
+  if (fullBleed) {
+    // Give transparent cutouts a continuous tonal field for the same ink treatment.
+    g.save();
+    g.globalCompositeOperation = 'destination-over';
+    const field = g.createLinearGradient(0, c.height, c.width, 0);
+    field.addColorStop(0, '#565656');
+    field.addColorStop(.6, '#bdbdbd');
+    field.addColorStop(1, '#eeeeee');
+    g.fillStyle = field;
+    g.fillRect(0, 0, c.width, c.height);
+    g.restore();
+  }
   const im = g.getImageData(0, 0, c.width, c.height),
     bytes = im.data,
     lum = new Float32Array(c.width * c.height);
@@ -92,6 +104,7 @@ function treated(source, mode, accent) {
   const inks = {
     surreal: ['#403279', '#F7DAAF'],
     brutal: ['#111B30', '#E5ECDC'],
+    editorial: ['#313D38', '#F3F1E9'],
     handmade: ['#78634D', '#F0E4C8'],
     collage: ['#173D53', '#C7D1C0'],
     retro: ['#253E44', '#E6C993'],
@@ -139,6 +152,45 @@ function torn(ctx, random, left, top, right, bottom, color, tilt = 0) {
   points.push([left, bottom], [left, top]);
   polygon(ctx, points, color);
 }
+// Crop once in source coordinates so landscape and portrait plates keep the photo's proportions.
+function fullPhoto(g, source, id, card, width, height, accent, random) {
+  const scale = Math.max(width / source.width, height / source.height);
+  const sw = width / scale, sh = height / scale;
+  const sx = (source.width - sw) / 2, sy = (source.height - sh) / 2;
+  function draw(offset = 0) {
+    g.drawImage(source, sx, sy, sw, sh, offset, 0, 1000, 1333);
+  }
+  const strength = {surreal: .68, brutal: .50, handmade: .81, editorial: .65,
+    collage: .60, type: .54, retro: .46}[id];
+  g.save();
+  g.globalAlpha = strength;
+  draw();
+  if (['surreal', 'collage', 'type'].includes(id)) {
+    g.save();
+    g.beginPath();
+    if (id === 'collage') {
+      g.moveTo(520, 0);
+      g.lineTo(1000, 0);
+      g.lineTo(1000, 1333);
+      for (let y = 1333; y >= 0; y -= 12) g.lineTo(520 - y * .17 + random() * 12, y);
+      g.closePath();
+    } else {
+      g.rect(0, id === 'type' ? 745 : 422, 1000, id === 'type' ? 78 : 46);
+    }
+    g.clip();
+    draw(id === 'collage' ? -65 : 48);
+    g.restore();
+  }
+  g.restore();
+  if (id === 'brutal') {
+    rule(g, 32, 84, 968, 84, card.ink, 8);
+    g.fillStyle = accent || card.accent;
+    g.fillRect(0, 1184, 1000, 149);
+  }
+  if (id === 'surreal') ellipse(g, 570, 426, 360, 79, 'rgba(230,218,251,.66)', 2, -.36);
+  if (id === 'retro' || id === 'handmade' || id === 'collage')
+    sheetGrain(g, random, id === 'handmade' ? 32 : 18);
+}
 export function makePlate(id, card, width, height, image, seed, accent) {
   const sheet = makeCanvas(width, height),
     g = sheet.getContext('2d');
@@ -148,8 +200,11 @@ export function makePlate(id, card, width, height, image, seed, accent) {
   g.scale(sx, sy);
 
   const shift = (random() - 0.5) * 50;
-  const source = image || (!['editorial', 'type'].includes(id) ? fallbackObject() : null);
-  const obj = source && id !== 'editorial' ? treated(source, id, accent) : source;
+  if (image) {
+    fullPhoto(g, treated(image, id, accent, true), id, card, width, height, accent, random);
+    return sheet;
+  }
+  const obj = ['editorial', 'type'].includes(id) ? null : treated(fallbackObject(), id, accent);
   function object(src, x, y, w, h, angle = 0) {
     if (!src) return;
     const scale = Math.min((w * sx) / src.width, (h * sy) / src.height);
@@ -235,8 +290,7 @@ export function makePlate(id, card, width, height, image, seed, accent) {
     g.lineWidth = 2;
     g.stroke();
     rule(g, 102, 1123, 218, 1120, '#705B48', 1.7);
-  } else if (id === 'editorial') {
-    if (image) object(image, 762, 1008, 149, 144, -0.06);
+
   } else if (id === 'collage') {
     torn(g, random, -30, 660, 797, 1006, accent || '#8E342F', -0.085);
     torn(g, random, 233, 616, 1040, 1094, '#284B60', -0.14);
@@ -274,7 +328,6 @@ export function makePlate(id, card, width, height, image, seed, accent) {
       g.lineWidth = 1.2;
       g.stroke();
     }
-    if (image) object(obj, 762, 910, 137, 142, -0.22);
   } else if (id === 'retro') {
     sheetGrain(g, random, 33);
     rule(g, 85, 125, 915, 125, card.ink, 3.6);

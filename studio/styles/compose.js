@@ -38,7 +38,7 @@ export function composeStyle(doc, seed, image) {
     return { meta: { accepted: false, reason: error.message } };
   }
   const existing = new Map(doc.elements.map((el) => [el.id, el]));
-  const plateKey = [doc.visualStyle, width, height, doc.accent].join(':');
+  const plateKey = ['full-photo-v1', doc.visualStyle, width, height, doc.accent].join(':');
   let plate = existing.get('style-plate');
   if (plate?.plateKey !== plateKey) {
     const scale = Math.min(1, 1600 / Math.max(width, height));

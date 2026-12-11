@@ -587,14 +587,19 @@ function applyKey(k, value, el) {
       });
       return;
     }
-    return applyVisualStyle(value, {
-      seed: 0,
-      paper: doc.visualStyle ? doc.paper : preset.paper,
-      ink: doc.visualStyle ? doc.ink : preset.ink,
-      accent: doc.visualStyle ? doc.accent : preset.accent,
-    });
+    const previous = cards[doc.visualStyle];
+    const customPalette = {...doc.customPalette};
+    const palette = {};
+    for (const key of ['paper', 'ink', 'accent']) {
+      // Recover customized colors in projects saved before palette edits were tracked.
+      if (previous && !doc.customPalette && doc[key]?.toLowerCase() !== previous[key].toLowerCase())
+        customPalette[key] = true;
+      palette[key] = customPalette[key] ? doc[key] : preset[key];
+    }
+    return applyVisualStyle(value, {seed: 0, ...palette, customPalette});
   }
-  if (doc.visualStyle && k === 'accent') return applyVisualStyle(doc.visualStyle, {accent: value});
+  if (doc.visualStyle && k === 'accent')
+    return applyVisualStyle(doc.visualStyle, {accent: value, customPalette: {...doc.customPalette, accent: true}});
   if (k === 'size') {
     if (value === 'fit-stage') {
       edit(() =>
@@ -632,6 +637,7 @@ function applyKey(k, value, el) {
     );
   }
   edit(() => {
+    if (k === 'paper' || k === 'ink') doc.customPalette = {...doc.customPalette, [k]: true};
     if (k === 'paper') {
       doc.paper = value;
       return;

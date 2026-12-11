@@ -8,6 +8,7 @@ const editableKeys = [
   'ink',
   'accent',
   'visualStyle',
+  'customPalette',
   'elements',
   'meta',
   'background',
