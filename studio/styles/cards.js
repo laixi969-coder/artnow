@@ -17,7 +17,7 @@ const sub = (x, y, w, h, face = 'hans', weight = 600, align = 'left', color = 'i
 export const cards = {
   surreal: {
     name: '数字超现实主义',
-    rule: '用照片自身的色光形成局部弥散，中央保留清晰细节。',
+    rule: '用局部错位与悬浮弧线打破照片原有的空间关系。',
     paper: '#17162B',
     ink: '#FAF2DF',
     accent: '#A99CEB',
@@ -87,6 +87,16 @@ export const cards = {
     note: caption(0.059, 0.879, 0.7, 0.058),
     date: caption(0.062, 0.943, 0.7, 0.041),
   },
+  tactile: {
+    name: '触感材质美学',
+    rule: '保留照片的自然纹理，以毛边纸签、纤维与接触阴影组织标题。',
+    paper: '#E6DDC8', ink: '#27231D', accent: '#88432B',
+    title: slot(.075, .53, .81, .19, .135, 'zillaslab', 760),
+    zh: sub(.08, .742, .76, .055, 'hanserif', 600),
+    brand: caption(.08, .465, .77, .044),
+    note: caption(.08, .845, .60, .065),
+    date: caption(.71, .857, .19, .05, 'right'),
+  },
   retro: {
     name: '复古印刷美学',
     rule: '衬线标题居中，在原色照片上叠印细网点与纸纹。',
@@ -145,9 +155,10 @@ export function layoutCard(style, draw, copy) {
     zh = place(card.zh);
   // A short translation can share the title band on the third draw. Longer
   // translations keep the full measure below it.
-  if (column === 2 && copy.title && copy.zh && Array.from(copy.zh).length <= 14) {
+  const splitBand = column === 2 || (column === 0 && ['tactile','editorial'].includes(style));
+  if (splitBand && copy.title && copy.zh && Array.from(copy.zh).length <= 14) {
     title.x = card.title.x;
-    title.w = card.title.w * 0.63;
+    title.w = card.title.w * (column === 0 ? 0.56 : 0.63);
     title.align = 'left';
     zh.x = card.title.x + card.title.w * 0.68;
     zh.w = card.title.w * 0.32;

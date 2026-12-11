@@ -140,37 +140,104 @@ function torn(ctx, random, left, top, right, bottom, color, tilt = 0) {
   points.push([left, bottom], [left, top]);
   polygon(ctx, points, color);
 }
+// Find a light source in the visible crop. Favor smooth light regions over detailed edges.
+export function diffusePhoto(canvas, focus = 'auto') {
+  const w = canvas.width, h = canvas.height;
+  const ctx = canvas.getContext('2d');
+  const sharp = ctx.getImageData(0, 0, w, h), pixels = sharp.data;
+  const small = makeCanvas(24, 24), sc = small.getContext('2d');
+  sc.drawImage(canvas, 0, 0, 24, 24);
+  const sample = sc.getImageData(0, 0, 24, 24).data;
+  const lum = (data, i) => .2126*data[i] + .7152*data[i+1] + .0722*data[i+2];
+  let best = -Infinity, lightX = .8, lightY = .2, lightIndex = 0;
+  for (let y=1; y<23; y++) for (let x=1; x<23; x++) {
+    const i=4*(24*y+x), value=lum(sample,i);
+    if (sample[i+3]<180) continue;
+    const variation=Math.abs(value-lum(sample,i-4))+Math.abs(value-lum(sample,i-96));
+    const score=value-variation*.8;
+    if (score>best) { best=score; lightX=(x+.5)/24; lightY=(y+.5)/24; lightIndex=i; }
+  }
+  if (!Number.isFinite(best)) return;
+  const blur = makeCanvas(w,h), bc = blur.getContext('2d');
+  bc.filter='blur('+Math.max(2,Math.min(w,h)*.035)+'px)';
+  bc.drawImage(canvas,0,0);
+  const soft=bc.getImageData(0,0,w,h).data, noise=randomFor(4729);
+  const dx=lightX-.5, dy=lightY-.5, length=Math.hypot(dx,dy);
+  const ux=length>.04?dx/length:.707, uy=length>.04?dy/length:-.707;
+  // Use the unmodified source for all edge measurements, including already-visited neighbors.
+  const output=ctx.createImageData(w,h);
+  const focusX = {left:.25, center:.5, right:.75}[focus];
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+    const i=4*(y*w+x), v=lum(pixels,i);
+    const edge=Math.max(Math.abs(v-lum(pixels,x?i-4:i)),Math.abs(v-lum(pixels,y?i-4*w:i)),
+      Math.abs(v-lum(soft,i))*.65);
+    const along=(x/w-.5)*ux+(y/h-.5)*uy;
+    const t=Math.min(1,Math.max(0,(along+.08)/.62));
+    const field=t*t*(3-2*t);
+    const protection=1/(1+(edge/14)**2);
+    const keep = focusX === undefined ? 1 : Math.min(1, ((x/w-focusX)/.28)**2 + ((y/h-.5)/.42)**2);
+    const amount=field*protection*keep, transition=4*field*(1-field)*protection*keep;
+    const grain=(noise()-.5)*62*transition;
+    for(let c=0;c<3;c++){
+      const haze=.62*soft[i+c]+.38*sample[lightIndex+c];
+      output.data[i+c]=pixels[i+c]+amount*(haze-pixels[i+c])+grain;
+    }
+    output.data[i+3]=pixels[i+3];
+  }
+  ctx.putImageData(output,0,0);
+}
+function tactilePaper(g, random, paper) {
+  g.save();
+  g.beginPath();
+  g.moveTo(-4,588);
+  for(let x=0;x<=1008;x+=5) g.lineTo(x,580+12*Math.sin(x*.009)+random()*9);
+  g.lineTo(1008,1248);
+  for(let x=1008;x>=-4;x-=5) g.lineTo(x,1242+random()*9);
+  g.closePath();
+  g.shadowColor='rgba(35,26,15,.35)'; g.shadowBlur=5; g.shadowOffsetY=4;
+  g.fillStyle=paper; g.fill();
+  g.shadowColor='transparent'; g.clip();
+  sheetGrain(g,random,28);
+  for(let i=0;i<1700;i++){
+    const x=random()*1000,y=580+random()*676;
+    rule(g,x,y,x+1+random()*6,y+random()*2-1,'rgba(83,63,37,.19)',.8);
+  }
+  g.restore();
+}
 // Crop once in source coordinates so landscape and portrait plates keep the photo's proportions.
-function fullPhoto(g, source, id, card, width, height, accent, random) {
+function fullPhoto(g, source, id, card, width, height, accent, random, effect, focus) {
   const scale = Math.max(width / source.width, height / source.height);
   const sw = width / scale, sh = height / scale;
   const sx = (source.width - sw) / 2, sy = (source.height - sh) / 2;
-  function draw(offset = 0) {
-    g.drawImage(source, sx, sy, sw, sh, offset, 0, 1000, 1333);
+  g.drawImage(source, sx, sy, sw, sh, 0, 0, 1000, 1333);
+  if (effect === 'diffusion') diffusePhoto(g.canvas, focus);
+  // Freeze the treated crop before drawing displaced strips from it.
+  let treatedCrop;
+  if (['surreal', 'collage', 'type'].includes(id)) {
+    treatedCrop = makeCanvas(width, height);
+    treatedCrop.getContext('2d').drawImage(g.canvas, 0, 0);
   }
-  draw();
+  function draw(offset) {
+    g.drawImage(treatedCrop, offset, 0, 1000, 1333);
+  }
   if (id === 'surreal') {
-    // Diffuse the photo's own light in two local areas, keeping the center in focus.
-    const bloom = makeCanvas(width, height), b = bloom.getContext('2d');
-    const blur = Math.max(2, Math.min(width, height) * .035);
-    b.filter = 'blur(' + blur + 'px)';
-    b.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
-    b.filter = 'none';
-    const mask = makeCanvas(width, height), m = mask.getContext('2d');
-    for (const [x, y, size] of [[.76, .24, .58], [.13, .76, .46]]) {
-      const glow = m.createRadialGradient(width*x, height*y, 0, width*x, height*y, Math.min(width,height)*size);
-      glow.addColorStop(0, 'rgba(255,255,255,.94)');
-      glow.addColorStop(1, 'rgba(255,255,255,0)');
-      m.fillStyle = glow;
-      m.fillRect(0, 0, width, height);
-    }
-    b.globalCompositeOperation = 'destination-in';
-    b.drawImage(mask, 0, 0);
     g.save();
-    g.globalCompositeOperation = 'source-atop';
-    g.drawImage(bloom, 0, 0, 1000, 1333);
+    g.beginPath();
+    g.rect(0, 400, 1000, 48);
+    g.clip();
+    draw(32);
+    g.restore();
+    ellipse(g, 555, 421, 325, 63, 'rgba(255,255,255,.52)', 2, -.24);
+  }
+  if (id === 'editorial') {
+    // Keep the colophon readable over detailed photos, including after the type shifts column.
+    g.save();
+    g.globalAlpha = .94;
+    g.fillStyle = card.paper;
+    g.fillRect(57, 1088, 655, 220);
     g.restore();
   }
+  if (id === 'tactile') tactilePaper(g, random, card.paper);
   if (id === 'collage' || id === 'type') {
     g.save();
     g.beginPath();
@@ -201,7 +268,7 @@ function fullPhoto(g, source, id, card, width, height, accent, random) {
   if (id === 'retro' || id === 'handmade' || id === 'collage')
     sheetGrain(g, random, id === 'handmade' ? 22 : 10);
 }
-export function makePlate(id, card, width, height, image, seed, accent) {
+export function makePlate(id, card, width, height, image, seed, accent, effect = 'none', focus = 'auto') {
   const sheet = makeCanvas(width, height),
     g = sheet.getContext('2d');
   const sx = width / 1000,
@@ -211,9 +278,10 @@ export function makePlate(id, card, width, height, image, seed, accent) {
 
   const shift = (random() - 0.5) * 50;
   if (image) {
-    fullPhoto(g, image, id, card, width, height, accent, random);
+    fullPhoto(g, image, id, card, width, height, accent, random, effect, focus);
     return sheet;
   }
+  if (id === 'tactile') { tactilePaper(g, random, card.paper); return sheet; }
   const obj = ['editorial', 'type'].includes(id) ? null : treated(fallbackObject(), id, accent);
   function object(src, x, y, w, h, angle = 0) {
     if (!src) return;

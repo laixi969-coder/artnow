@@ -1,6 +1,6 @@
 import { cards } from './cards.js';
 import { contents, typeset } from './typography.js';
-import { makeCanvas, makePlate } from './material.js';
+import { makeCanvas, makePlate, diffusePhoto } from './material.js';
 
 const context = makeCanvas(1, 1).getContext('2d');
 let sample;
@@ -19,6 +19,44 @@ export async function prepareStyleImage(source) {
   return sample;
 }
 
+export function stylePlate(doc,image) {
+  const {width,height}=doc, card=cards[doc.visualStyle];
+  const plateKey = ['effect-v1', doc.visualStyle, width, height, doc.accent, doc.imageEffect, doc.effectFocus, doc.paper].join(':');
+  let plate = doc.elements.find(el=>el.id==='style-plate');
+  if (plate?.plateKey !== plateKey) {
+    const scale = Math.min(1, 1600 / Math.max(width, height));
+    const tinted = doc.accent !== card.accent ? doc.accent : undefined;
+    const canvas = makePlate(
+      doc.visualStyle,
+      {...card, paper:doc.paper},
+      width * scale,
+      height * scale,
+      image,
+      1,
+      tinted, doc.imageEffect, doc.effectFocus,
+    );
+    plate = {
+      id: 'style-plate',
+      plateKey,
+      type: 'image',
+      role: 'background',
+      x: 0,
+      y: 0,
+      w: width,
+      h: height,
+      locked: true,
+      src: canvas.toDataURL('image/webp', 0.94),
+    };
+  }
+  return plate;
+}
+export function freePhoto(image,effect,focus) {
+  const scale=Math.min(1,1800/Math.max(image.width,image.height));
+  const canvas=makeCanvas(image.width*scale,image.height*scale);
+  canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+  if(effect==='diffusion') diffusePhoto(canvas,focus);
+  return canvas.toDataURL('image/webp',.96);
+}
 export function composeStyle(doc, seed, image) {
   const card = cards[doc.visualStyle];
   const { width, height, fields } = doc;
@@ -38,33 +76,7 @@ export function composeStyle(doc, seed, image) {
     return { meta: { accepted: false, reason: error.message } };
   }
   const existing = new Map(doc.elements.map((el) => [el.id, el]));
-  const plateKey = ['original-color-v2', doc.visualStyle, width, height, doc.accent].join(':');
-  let plate = existing.get('style-plate');
-  if (plate?.plateKey !== plateKey) {
-    const scale = Math.min(1, 1600 / Math.max(width, height));
-    const tinted = doc.accent !== card.accent ? doc.accent : undefined;
-    const canvas = makePlate(
-      doc.visualStyle,
-      card,
-      width * scale,
-      height * scale,
-      image,
-      1,
-      tinted,
-    );
-    plate = {
-      id: 'style-plate',
-      plateKey,
-      type: 'image',
-      role: 'background',
-      x: 0,
-      y: 0,
-      w: width,
-      h: height,
-      locked: true,
-      src: canvas.toDataURL('image/webp', 0.94),
-    };
-  }
+  const plate = stylePlate(doc,image);
   const elements = [
     plate,
     ...design.groups.flatMap((group) =>

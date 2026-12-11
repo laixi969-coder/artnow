@@ -72,9 +72,13 @@ export function layoutPanel(d, s) {
     button('paste', '粘贴全文', '', 'inline-link')
   );
   out += section('风格与配色',
-    input('视觉风格', 'visualStyle', d.visualStyle || '', {
+    input('排版风格', 'visualStyle', d.visualStyle || '', {
       options: [['', '自由排版'], ...Object.entries(cards).map(([id, card]) => [id, card.name])]
-    }) + (d.visualStyle ? ['ink', 'accent'].map(key =>
+    }) + input('图像效果','imageEffect',d.imageEffect || 'none',{
+      options:[['none','原图'],['diffusion','颗粒弥散']]
+    }) + (d.imageEffect==='diffusion' ? input('主体保护','effectFocus',d.effectFocus || 'auto',{
+      options:[['auto','自动保留轮廓'],['left','偏左主体'],['center','中央主体'],['right','偏右主体']]
+    }) : '') + (d.visualStyle ? ['ink', 'accent'].map(key =>
       '<div class="sub-row"><label for="palette-' + key + '">' + (key === 'ink' ? '文字色' : '强调色') +
       '</label><input type="color" id="palette-' + key + '" data-key="' + key + '" value="' +
       html(d[key]) + '"></div>').join('') : '')

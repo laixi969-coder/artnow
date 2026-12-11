@@ -1,4 +1,4 @@
-import { composeStyle, prepareStyleImage } from './styles/compose.js';
+import { composeStyle, prepareStyleImage, stylePlate, freePhoto } from './styles/compose.js';
 import { cards } from './styles/cards.js';
 import { diagnosticSummary } from './diagnostics.js';
 import { referenceMedia } from './reference-media.js';
@@ -489,17 +489,44 @@ function fitResult(d, seed, previous) {
   if (d.background) {
     const old = previous?.elements.find((e) => e.role === 'background'),
       next = result.elements.find((e) => e.role === 'background');
+    if (old && next && d.imageEffect==='diffusion' && !d.visualStyle) next.src=old.src;
     if (old && next)
       for (const k of ['cropX', 'cropY', 'cropZoom', 'opacity', 'mask', 'hidden'])
         if (k in old) next[k] = old[k];
   }
   return result;
 }
+let plateRequest = 0;
+async function updatePhoto(setting = {}) {
+  const request=++plateRequest, original=doc, started=revision;
+  const candidate={...doc,...setting}, src=candidate.background?.src;
+  let plate, rendered=src;
+  if(candidate.visualStyle){
+    plate=stylePlate(candidate,await prepareStyleImage(src));
+  }else if(src && candidate.imageEffect==='diffusion'){
+    rendered=freePhoto(await prepareStyleImage(src),candidate.imageEffect,candidate.effectFocus);
+  }
+  if(request!==plateRequest || original!==doc || started!==revision)return;
+  edit(()=>{
+    Object.assign(doc,setting);
+    const old=doc.elements.find(el=>el.role==='background');
+    if(plate){
+      doc.elements=doc.elements.filter(el=>el.role!=='background');
+      doc.elements.unshift(plate);
+    }else if(old && old.id!=='style-plate'){
+      old.src=rendered || old.src;
+    }else{
+      doc.elements=doc.elements.filter(el=>el.id!=='style-plate');
+      if(src){setBackground(doc.background);doc.elements[0].src=rendered;}
+    }
+  });
+}
 async function applyVisualStyle(preset, setting) {
+  const request=++plateRequest;
   const candidate = {...doc, ...setting, visualStyle: preset};
   const original = doc, started = revision;
   const image = await prepareStyleImage(candidate.background?.src);
-  if (doc !== original || started !== revision) return;
+  if (request!==plateRequest || doc !== original || started !== revision) return;
   const result = composeStyle(candidate, setting?.seed ?? doc.seed, image);
   if (!result.meta.accepted) return message(result.meta.reason);
   begin();
@@ -578,14 +605,11 @@ function textChange(e, value) {
 }
 function applyKey(k, value, el) {
   if (!k || k.startsWith('dialog.')) return;
+  if (k === 'imageEffect' || k === 'effectFocus') return updatePhoto({[k]:value});
   if (k === 'visualStyle') {
     const preset = cards[value];
     if (!preset) {
-      edit(() => {
-        doc.visualStyle = null;
-        doc.elements = doc.elements.filter(el => el.id !== 'style-plate');
-      });
-      return;
+      return updatePhoto({visualStyle:null});
     }
     const previous = cards[doc.visualStyle];
     const customPalette = {...doc.customPalette};
@@ -598,6 +622,8 @@ function applyKey(k, value, el) {
     }
     return applyVisualStyle(value, {seed: 0, ...palette, customPalette});
   }
+  if (['editorial','tactile'].includes(doc.visualStyle) && k==='paper')
+    return updatePhoto({paper:value,customPalette:{...doc.customPalette,paper:true}});
   if (doc.visualStyle && k === 'accent')
     return applyVisualStyle(doc.visualStyle, {accent: value, customPalette: {...doc.customPalette, accent: true}});
   if (k === 'size') {
@@ -1332,7 +1358,7 @@ async function imageFile(f, action) {
       doc.video = null;
       setBackground(photo);
     });
-    if (doc.visualStyle) await applyVisualStyle(doc.visualStyle);
+    if (doc.visualStyle || doc.imageEffect==='diffusion') await updatePhoto();
     return;
   }
   if (action === 'replace-image' || action === 'fill-frame') {
@@ -1342,9 +1368,11 @@ async function imageFile(f, action) {
       Object.assign(e, { type: 'image', src: photo.src, cropZoom: 1, cropX: 0, cropY: 0 });
       if (e.role === 'background') {
         doc.background = photo;
+        delete e.plateKey;
         doc.video = null;
       }
     });
+    if (e.role === 'background' && (doc.visualStyle || doc.imageEffect === 'diffusion')) await updatePhoto();
     return;
   }
   const w = doc.width * 0.42,
@@ -1440,6 +1468,7 @@ async function videoBackground(f) {
     setBackground(photo);
     doc.video = { src, name: f.name, duration: Math.min(3, video.duration || 3) };
   });
+  if(doc.visualStyle || doc.imageEffect==='diffusion') await updatePhoto();
   video.removeAttribute('src');
   video.load();
 }
