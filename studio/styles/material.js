@@ -96,7 +96,7 @@ function treated(source, mode, accent) {
     editorial: ['#313D38', '#F3F1E9'],
     handmade: ['#78634D', '#F0E4C8'],
     collage: ['#173D53', '#C7D1C0'],
-    retro: ['#253E44', '#E6C993'],
+    retro: ['#214344', '#E8D7AA'],
     type: ['#3C3564', '#EEE6EF'],
   };
   const dark = rgb(accent || inks[mode][0]),
@@ -118,13 +118,13 @@ function treated(source, mode, accent) {
           0,
           Math.min(
             1,
-            0.4 + v * 0.57 - edge * 2.5 - (Math.sin((x + y * 0.46) * 1.35) > 0.48 ? (1 - v) * 0.24 : 0),
+            1.06 - edge * 4.7 - (1-v) * .18 - (Math.sin((x+y*.46)*.85) > .2 ? (1-v)*.41 : 0),
           ),
         );
       if (mode === 'collage') t = Math.max(0, Math.min(1, (v - 0.2) * 1.55 + Math.sin(y * 1.2) * 0.12));
       if (mode === 'retro') {
-        const px = (x * 0.946 + y * 0.325) / 8,
-          py = (y * 0.946 - x * 0.325) / 8;
+        const px = (x * 0.946 + y * 0.325) / 13,
+          py = (y * 0.946 - x * 0.325) / 13;
         const radius = Math.hypot(px - Math.floor(px) - 0.5, py - Math.floor(py) - 0.5);
         t = Math.max(0, Math.min(1, (radius - (1 - v) * 0.83) * 9 + 0.55));
       }
@@ -212,7 +212,6 @@ function tactilePaper(g, random, paper) {
   }
   g.restore();
 }
-// Crop once in source coordinates so landscape and portrait plates keep the photo's proportions.
 function notebook(g, crop, card, random) {
   g.fillStyle = card.paper;
   g.fillRect(0,0,1000,1333);
@@ -234,66 +233,14 @@ function notebook(g, crop, card, random) {
   g.lineTo(82,1041); g.moveTo(86,1025); g.lineTo(71,1031); g.stroke();
   for(let i=0;i<2;i++)rule(g,550,352+i*4,910-i*23,346+i*5,card.accent,1);
 }
-function fullPhoto(g, source, id, card, width, height, accent, random, effect, focus) {
-  const scale = Math.max(width / source.width, height / source.height);
-  const sw = width / scale, sh = height / scale;
-  const sx = (source.width - sw) / 2, sy = (source.height - sh) / 2;
-  g.drawImage(source, sx, sy, sw, sh, 0, 0, 1000, 1333);
-  if (effect === 'diffusion') diffusePhoto(g.canvas, focus);
-  if (id === 'handmade') {
-    const mounted = makeCanvas(width,height);
-    mounted.getContext('2d').drawImage(g.canvas,0,0);
-    notebook(g,mounted,card,random);
-    return;
-  }
-  // Freeze the treated crop before drawing displaced strips from it.
-  let treatedCrop;
-  if (['surreal', 'collage', 'type'].includes(id)) {
-    treatedCrop = makeCanvas(width, height);
-    treatedCrop.getContext('2d').drawImage(g.canvas, 0, 0);
-  }
-  function draw(offset) {
-    g.drawImage(treatedCrop, offset, 0, 1000, 1333);
-  }
-  if (id === 'surreal') {
-    g.save();
-    g.beginPath();
-    g.rect(0, 400, 1000, 48);
-    g.clip();
-    draw(32);
-    g.restore();
-    ellipse(g, 555, 421, 325, 63, 'rgba(255,255,255,.52)', 2, -.24);
-  }
-  if (id === 'tactile') tactilePaper(g, random, card.paper);
-  if (id === 'collage' || id === 'type') {
-    g.save();
-    g.beginPath();
-    if (id === 'collage') {
-      g.moveTo(520, 0);
-      g.lineTo(1000, 0);
-      g.lineTo(1000, 1333);
-      for (let y = 1333; y >= 0; y -= 12) g.lineTo(520 - y * .17 + random() * 12, y);
-      g.closePath();
-    } else {
-      g.rect(0, 745, 1000, 78);
-    }
-    g.clip();
-    draw(id === 'collage' ? -65 : 48);
-    g.restore();
-  }
-  if (id === 'brutal') {
-    rule(g, 32, 84, 968, 84, card.ink, 8);
-    g.fillStyle = accent || card.accent;
-    g.fillRect(0, 1184, 1000, 149);
-  }
-  if (id === 'retro') {
-    const dots = makeCanvas(6, 6), d = dots.getContext('2d');
-    ellipse(d, 3, 3, 1.1, 1.1, 'rgba(0,0,0,.28)');
-    g.fillStyle = g.createPattern(dots, 'repeat');
-    g.fillRect(0, 0, 1000, 1333);
-  }
-  if (id === 'retro' || id === 'handmade' || id === 'collage')
-    sheetGrain(g, random, id === 'handmade' ? 22 : 10);
+// Protect the uploaded image. All optical and print treatments use a separate plate.
+export function preparePhoto(image, effect, focus) {
+  if (effect !== 'diffusion') return image;
+  const factor = Math.min(1, 1400 / Math.max(image.width, image.height));
+  const canvas = makeCanvas(image.width * factor, image.height * factor);
+  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+  diffusePhoto(canvas, focus);
+  return canvas;
 }
 export function makePlate(id, card, width, height, image, seed, accent, effect = 'none', focus = 'auto', draw = 0, cropFocus = 'center') {
   const sheet = makeCanvas(width, height),
@@ -315,12 +262,10 @@ export function makePlate(id, card, width, height, image, seed, accent, effect =
   g.scale(sx, sy);
 
   const shift = (random() - 0.5) * 50;
-  if (image) {
-    fullPhoto(g, image, id, card, width, height, accent, random, effect, focus);
-    return sheet;
-  }
-  if (id === 'tactile') { tactilePaper(g, random, card.paper); return sheet; }
-  const obj = ['editorial', 'type'].includes(id) ? null : treated(fallbackObject(), id, accent);
+  const photo = preparePhoto(image || fallbackObject(), effect, focus);
+  const obj = id === 'tactile' ? photo : treated(photo, id, accent);
+  g.fillStyle = card.paper;
+  g.fillRect(0, 0, 1000, 1333);
   function object(src, x, y, w, h, angle = 0) {
     if (!src) return;
     const scale = Math.min((w * sx) / src.width, (h * sy) / src.height);
@@ -338,25 +283,32 @@ export function makePlate(id, card, width, height, image, seed, accent, effect =
     g.restore();
   }
   if (id === 'surreal') {
-    const halo = g.createRadialGradient(588, 392, 8, 585, 392, 560);
-    halo.addColorStop(0, '#77729A');
-    halo.addColorStop(0.53, '#433957');
-    halo.addColorStop(1, 'rgba(67,57,87,0)');
-    g.fillStyle = halo;
-    g.fillRect(0, 0, 1000, 1333);
-    ellipse(g, 500, 704, 320, 22, 'rgba(145,143,211,.2)');
-    ellipse(g, 495, 705, 235, 11, accent || '#A097BE', 1.6);
-    object(obj, 230 + shift, 137, 580, 532, -0.21 + shift / 500);
-    g.save();
-    g.beginPath();
-    g.rect(0, 405, 1000, 30);
-    g.clip();
-    g.fillStyle = '#554B6C';
-    g.fillRect(249, 405, 517, 30);
-    object(obj, 280 + shift, 137, 580, 532, -0.21 + shift / 500);
-    g.restore();
-    ellipse(g, 570, 426, 360, 79, 'rgba(230,218,251,.7)', 2, -0.36);
-    sheetGrain(g, random, 15);
+    const sea = 655;
+    const sky = g.createRadialGradient(705, 240, 12, 620, 380, 820);
+    sky.addColorStop(0, '#E1D7CB');
+    sky.addColorStop(.36, '#968CA8');
+    sky.addColorStop(1, card.paper);
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 1000, sea);
+    const water = g.createLinearGradient(0, sea, 0, 1180);
+    water.addColorStop(0, '#847C99');
+    water.addColorStop(.5, '#433D59');
+    water.addColorStop(1, card.paper);
+    g.fillStyle = water;
+    g.fillRect(0, sea, 1000, 1333-sea);
+    object(obj, 300, 95, 500, 465, -.16);
+    // Read the reflection from the same lit object, inverted and progressively broken by ripples.
+    const surface = makeCanvas(width, height);
+    surface.getContext('2d').drawImage(sheet, 0, 0);
+    for (let y=0; y<410; y+=4) {
+      const sourceY = sea - 1 - y*1.32;
+      const offset = Math.sin(y*.37)*(.8+y*.012);
+      g.globalAlpha = .65*(1-y/410);
+      g.drawImage(surface,0,sourceY*sy,width,3*sy,offset,sea+y,1000,3);
+    }
+    g.globalAlpha = 1;
+    ellipse(g, 565, sea+4, 238, 5, 'rgba(245,240,251,.35)', 1);
+    sheetGrain(g, random, 10);
   } else if (id === 'brutal') {
     g.fillStyle = '#121712';
     g.fillRect(32, 82, 936, 9);
@@ -384,29 +336,9 @@ export function makePlate(id, card, width, height, image, seed, accent, effect =
     g.fillRect(0, 1184, 1000, 149);
     rule(g, 0, 1184, 1000, 1184, '#11120F', 9);
   } else if (id === 'handmade') {
-    sheetGrain(g, random, 35);
-    for (let i = 0; i < 170; i++) {
-      const x = random() * 1000,
-        y = random() * 1333;
-      rule(g, x, y, x + 1 + random() * 4, y + random() * 2, 'rgba(101,72,49,.18)', 0.8);
-    }
-    for (let k = 0; k < 7; k++) {
-      g.beginPath();
-      g.moveTo(80, 1023 + k * 6);
-      g.bezierCurveTo(225, 1002 + k * 7, 249, 918 + k * 4, 409, 931 + k * 5);
-      g.strokeStyle = k % 2 ? 'rgba(106,95,73,.33)' : 'rgba(125,79,54,.27)';
-      g.lineWidth = 0.95;
-      g.stroke();
-    }
-    object(obj, 273 + shift, 574, 603, 539, -0.16 + shift / 450);
-    g.beginPath();
-    g.moveTo(688, 1084);
-    g.quadraticCurveTo(769, 1119, 856, 1075);
-    g.strokeStyle = accent || '#9F5442';
-    g.lineWidth = 2;
-    g.stroke();
-    rule(g, 102, 1123, 218, 1120, '#705B48', 1.7);
-
+    notebook(g, obj, card, random);
+    // An enlarged drawing and a smaller rotated study share the same graphite treatment.
+    object(obj, 95, 886, 160, 146, .26);
   } else if (id === 'collage') {
     torn(g, random, -30, 660, 797, 1006, accent || '#8E342F', -0.085);
     torn(g, random, 233, 616, 1040, 1094, '#284B60', -0.14);
@@ -423,7 +355,22 @@ export function makePlate(id, card, width, height, image, seed, accent, effect =
     g.shadowBlur = 1.2;
     g.shadowOffsetX = -4;
     g.shadowOffsetY = 3;
-    object(obj, 242 + shift, 560, 650, 541, 0.16);
+    // A separate contact print and a torn swatch keep a documentary relationship to the source.
+    g.save();
+    g.translate(86,716);
+    g.rotate(-.14);
+    g.fillStyle = '#282B29';
+    g.fillRect(0,0,348,264);
+    for(let x=12; x<330; x+=34) {
+      g.fillStyle = '#DAD3BD';
+      g.fillRect(x,7,17,8);
+      g.fillRect(x,246,17,8);
+    }
+    g.beginPath(); g.rect(10,23,328,213); g.clip();
+    g.filter = 'grayscale(1)';
+    object(photo,-34,-60,410,350,-.25);
+    g.restore();
+    object(obj, 340 + shift, 614, 545, 473, 0.16);
     g.restore();
     g.save();
     g.translate(704, 616);
@@ -433,10 +380,37 @@ export function makePlate(id, card, width, height, image, seed, accent, effect =
     for (let j = 4; j < 37; j += 6) rule(g, 0, j, 150, j, 'rgba(119,101,72,.21)', 1);
     g.restore();
     sheetGrain(g, random, 24);
+  } else if (id === 'tactile') {
+    // Raking illumination across a close crop; the caption sits on a separate raised sheet.
+    g.save();
+    g.beginPath();
+    g.rect(0,0,1000,690);
+    g.clip();
+    const scale = Math.max(width / photo.width, height*.66 / photo.height) * 1.30;
+    const dw = photo.width*scale/sx, dh = photo.height*scale/sy;
+    g.drawImage(photo,(1000-dw)/2,(690-dh)*.46,dw,dh);
+    const light = g.createLinearGradient(0,0,920,440);
+    light.addColorStop(0,'rgba(255,231,183,.20)');
+    light.addColorStop(.45,'rgba(130,90,50,0)');
+    light.addColorStop(1,'rgba(33,22,14,.30)');
+    g.fillStyle=light; g.fillRect(0,0,1000,690);
+    g.restore();
+    torn(g,random,-15,570,1020,1271,'#80664B');
+    for(let x=0;x<1000;x+=11) {
+      const y=566+8*Math.sin(x*.009);
+      ellipse(g,x,y+10,4,10,'#40392C');
+      rule(g,x-3,y+2,x+2,y+13,'#C9AD86',2);
+    }
+    tactilePaper(g,random,card.paper);
   } else if (id === 'type') {
+    // A narrow specimen strip beneath the dominant letterforms.
+    g.save();
+    g.beginPath(); g.rect(0,982,1000,147); g.clip();
+    object(obj,-110,768,1220,610,-.12);
+    g.restore();
     g.fillStyle = accent || '#C6EF55';
     g.fillRect(0, 729, 1000, 25);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 14; i++) {
       g.beginPath();
       g.moveTo(-30, 1052 + i * 2.2);
       g.bezierCurveTo(260, 980 - i * 4, 551, 1165 - i * 2, 1012, 892 + i * 2);
@@ -448,15 +422,17 @@ export function makePlate(id, card, width, height, image, seed, accent, effect =
     sheetGrain(g, random, 33);
     rule(g, 85, 125, 915, 125, card.ink, 3.6);
     rule(g, 85, 131, 915, 131, card.ink, 1.2);
-    ellipse(g, 500, 850, 265, 225, accent || '#B55D3A');
-    g.save();
-    g.globalCompositeOperation = 'destination-out';
-    ellipse(g, 500, 850, 247, 207, '#000000');
-    g.restore();
+    ellipse(g, 500, 850, 265, 225, accent || card.accent, 7);
+    ellipse(g, 500, 850, 251, 211, card.ink, 1.8);
     g.save();
     g.translate(6, 4);
-    g.globalAlpha = 0.31;
-    object(obj, 276 + shift / 3, 644, 462, 415, -0.04);
+    const overprint = makeCanvas(obj.width,obj.height);
+    const oc = overprint.getContext('2d');
+    oc.drawImage(obj,0,0);
+    oc.globalCompositeOperation = 'source-in';
+    oc.fillStyle = accent || card.accent;
+    oc.fillRect(0,0,obj.width,obj.height);
+    object(overprint, 276 + shift / 3, 644, 462, 415, -0.04);
     g.restore();
     object(obj, 270 + shift / 3, 640, 462, 415, -0.04);
     for (const x of [122, 878]) {

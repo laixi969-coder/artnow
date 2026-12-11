@@ -502,7 +502,7 @@ async function updatePhoto(setting = {}) {
   const candidate={...doc,...setting}, src=candidate.background?.src;
   let plate, rendered=src;
   if(candidate.visualStyle){
-    plate=stylePlate(candidate,await prepareStyleImage(src));
+    plate=stylePlate(candidate,await prepareStyleImage(src,candidate.visualStyle,candidate.styleSource));
   }else if(src && candidate.imageEffect==='diffusion'){
     rendered=freePhoto(await prepareStyleImage(src),candidate.imageEffect,candidate.effectFocus);
   }
@@ -525,7 +525,7 @@ async function applyVisualStyle(preset, setting) {
   const request=++plateRequest;
   const candidate = {...doc, ...setting, visualStyle: preset};
   const original = doc, started = revision;
-  const image = await prepareStyleImage(candidate.background?.src);
+  const image = await prepareStyleImage(candidate.background?.src,preset,candidate.styleSource);
   if (request!==plateRequest || doc !== original || started !== revision) return;
   const result = composeStyle(candidate, setting?.seed ?? doc.seed, image);
   if (!result.meta.accepted) return message(result.meta.reason);
@@ -606,6 +606,14 @@ function textChange(e, value) {
 function applyKey(k, value, el) {
   if (!k || k.startsWith('dialog.')) return;
   if (k === 'imageEffect' || k === 'effectFocus' || k === 'editorialFocus') return updatePhoto({[k]:value});
+  if (k === 'styleSource') {
+    if(value==='import') {
+      render();
+      return file('image/*', f => imageFile(f,'background'));
+    }
+    return updatePhoto({styleSource:value});
+  }
+  if (k === 'composition') return applyVisualStyle(doc.visualStyle,{composition:value,seed:0});
   if (k === 'visualStyle') {
     const preset = cards[value];
     if (!preset) {
@@ -622,7 +630,7 @@ function applyKey(k, value, el) {
     }
     return applyVisualStyle(value, {seed: 0, ...palette, customPalette});
   }
-  if (['editorial','tactile'].includes(doc.visualStyle) && k==='paper')
+  if (doc.visualStyle && k==='paper')
     return updatePhoto({paper:value,customPalette:{...doc.customPalette,paper:true}});
   if (doc.visualStyle && k === 'accent')
     return applyVisualStyle(doc.visualStyle, {accent: value, customPalette: {...doc.customPalette, accent: true}});
@@ -1357,6 +1365,7 @@ async function imageFile(f, action) {
     edit(() => {
       doc.video = null;
       setBackground(photo);
+      if (doc.visualStyle) doc.styleSource = 'upload';
     });
     if (doc.visualStyle || doc.imageEffect==='diffusion') await updatePhoto();
     return;
@@ -1628,6 +1637,16 @@ async function action(name, el, evt) {
     case 'copy-preview':
       await navigator.clipboard.writeText(el.dataset.value);
       dialogStatus('已复制本机预览链接');
+      break;
+    case 'style-gallery':
+      modal('看图选风格','<div class="style-gallery">'+Object.entries(cards).map(([id,card])=>
+        '<button type="button" data-action="choose-style" data-value="'+id+'" aria-pressed="'+(doc.visualStyle===id)+'">'+
+        '<img src="./styles/previews/'+id+'.jpg" alt=""><span>'+html(card.name)+'</span></button>'
+      ).join('')+'</div>');
+      break;
+    case 'choose-style':
+      close();
+      await applyKey('visualStyle',el.dataset.value);
       break;
     case 'export':
       exportDialog();

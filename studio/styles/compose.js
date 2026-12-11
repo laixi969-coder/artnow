@@ -1,41 +1,60 @@
-import { cards } from './cards.js';
+import { compositionFrames, samplePlates } from './directions.js';
+import { drawDirection, drawSample, frameDirection } from './direction-art.js';
+import { cards, layoutCard } from './cards.js';
 import { contents, typeset } from './typography.js';
-import { makeCanvas, makePlate, diffusePhoto } from './material.js';
+import { makeCanvas, makePlate, diffusePhoto, preparePhoto } from './material.js';
 
 const context = makeCanvas(1, 1).getContext('2d');
-let sample;
-export async function prepareStyleImage(source) {
-  if (source && source !== 'sample') {
+const samples = new Map();
+const originalStyles = new Set(['surreal','brutal','handmade','editorial','collage','type','tactile','retro']);
+
+export async function prepareStyleImage(source, style, sourceMode) {
+  if (source && source !== 'sample' && sourceMode !== 'demo') {
     const image = new Image();
     image.src = source;
     await image.decode();
     return image;
   }
-  if (!sample) {
-    sample = new Image();
-    sample.src = new URL('./scallop.png', import.meta.url);
+  const name = samplePlates.has(style) ? 'plates/' + style + '.jpg' : 'scallop.png';
+  if (!samples.has(name)) {
+    const image = new Image();
+    image.src = new URL(name, import.meta.url);
+    samples.set(name, image);
   }
-  await sample.decode();
-  return sample;
+  const image = samples.get(name);
+  await image.decode();
+  return image;
 }
 
 export function stylePlate(doc,image,draw = doc.seed || 0) {
-  const {width,height}=doc, card=cards[doc.visualStyle];
-  const framing = doc.visualStyle === 'editorial' ? draw % 4 : 0;
-  const plateKey = ['effect-v3', framing, doc.editorialFocus, doc.visualStyle, width, height, doc.accent, doc.imageEffect, doc.effectFocus, doc.paper].join(':');
+  const {width,height,visualStyle:id} = doc;
+  const card = {...cards[id],paper:doc.paper,accent:doc.accent,ink:doc.ink};
+  const kind = doc.composition || 'native';
+  const framed = compositionFrames[kind];
+  const upload = Boolean(doc.background?.src && doc.background.src !== 'sample' && doc.styleSource !== 'demo');
+  const demo = !upload && samplePlates.has(id);
+  const framing = framed ? draw % 3 : id === 'editorial' ? draw % 4 : 0;
+  const plateKey = ['plate-v5',kind,upload,framing,doc.editorialFocus,id,width,height,
+    doc.ink,doc.accent,doc.imageEffect,doc.effectFocus,doc.paper].join(':');
   let plate = doc.elements.find(el=>el.id==='style-plate');
   if (plate?.plateKey !== plateKey) {
     const scale = Math.min(1, 1600 / Math.max(width, height));
-    const tinted = doc.accent !== card.accent ? doc.accent : undefined;
-    const canvas = makePlate(
-      doc.visualStyle,
-      {...card, paper:doc.paper},
-      width * scale,
-      height * scale,
-      image,
-      1,
-      tinted, doc.imageEffect, doc.effectFocus, framing, doc.editorialFocus,
-    );
+    let canvas = makeCanvas(width*scale,height*scale);
+    if (originalStyles.has(id) && (!demo || id === 'editorial')) {
+      const tint = doc.accent !== cards[id].accent ? doc.accent : undefined;
+      canvas=makePlate(id,card,canvas.width,canvas.height,image,1,tint,doc.imageEffect,doc.effectFocus,framing,doc.editorialFocus);
+    } else {
+      const photo=preparePhoto(image,doc.imageEffect,doc.effectFocus);
+      if (originalStyles.has(id)) drawSample(canvas,id,card,photo);
+      else drawDirection(canvas,id,card,photo,upload);
+    }
+    if(framed) {
+      const output=makeCanvas(canvas.width,canvas.height);
+      // Photographic styles can reframe the original image directly, without a second set of margins.
+      const subject=demo || (originalStyles.has(id) && id==='editorial') ? preparePhoto(image,doc.imageEffect,doc.effectFocus) : canvas;
+      frameDirection(output,subject,framed,kind,card,draw,doc.editorialFocus);
+      canvas=output;
+    }
     plate = {
       id: 'style-plate',
       plateKey,
@@ -59,8 +78,8 @@ export function freePhoto(image,effect,focus) {
   return canvas.toDataURL('image/webp',.96);
 }
 export function composeStyle(doc, seed, image) {
-  const card = cards[doc.visualStyle];
   const { width, height, fields } = doc;
+  const card = layoutCard(doc.visualStyle,seed,fields,doc.composition);
   let design;
   try {
     design = typeset(
@@ -72,6 +91,7 @@ export function composeStyle(doc, seed, image) {
       seed,
       null,
       seed,
+      doc.composition,
     );
   } catch (error) {
     return { meta: { accepted: false, reason: error.message } };

@@ -229,8 +229,8 @@ function gridFor(W, H) {
   };
 }
 
-export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0) {
-  const card = layoutCard(style, draw, prepared.copy),
+export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, kind = 'native') {
+  const card = layoutCard(style, draw, prepared.copy, kind),
     groups = [],
     roles = {};
   for (const role of core) {

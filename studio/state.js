@@ -8,6 +8,8 @@ const editableKeys = [
   'ink',
   'accent',
   'visualStyle',
+  'styleSource',
+  'composition',
   'imageEffect',
   'effectFocus',
   'editorialFocus',

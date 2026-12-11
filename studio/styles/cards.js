@@ -1,3 +1,4 @@
+import { directionCards, compositionCard } from './directions.js';
 import { editorialLayout } from './editorial.js';
 const slot = (x, y, w, h, em, face, weight, align = 'left', color = 'ink') => ({
   x,
@@ -18,7 +19,7 @@ const sub = (x, y, w, h, face = 'hans', weight = 600, align = 'left', color = 'i
 export const cards = {
   surreal: {
     name: '数字超现实主义',
-    rule: '用局部错位与悬浮弧线打破照片原有的空间关系。',
+    rule: '让主体悬在光源与水线之间，用破碎的倒影建立第二层空间。',
     paper: '#17162B',
     ink: '#FAF2DF',
     accent: '#A99CEB',
@@ -100,7 +101,7 @@ export const cards = {
   },
   retro: {
     name: '复古印刷美学',
-    rule: '衬线标题居中，在原色照片上叠印细网点与纸纹。',
+    rule: '衬线刊头居中，用随明暗变化的网点、套色框和纸纹重构照片。',
     paper: '#E8D7AA',
     ink: '#223C43',
     accent: '#9C4330',
@@ -110,6 +111,7 @@ export const cards = {
     note: caption(0.08, 0.847, 0.84, 0.054, 'center'),
     date: caption(0.09, 0.923, 0.82, 0.04, 'center'),
   },
+  ...directionCards(slot, caption),
 };
 export const defaultBrief = {
   name: '潮间档案',
@@ -126,8 +128,9 @@ export const defaultBrief = {
 
 // Keep type inside the clear bands of each artwork plate. Alternate the title axis,
 // measure and scale while the role's original face, ink and reading order stay intact.
-export function layoutCard(style, draw, copy) {
-  const card = cards[style];
+export function layoutCard(style, draw, copy, kind = 'native') {
+  const card = compositionCard(cards[style], kind, slot, caption);
+  if (kind && kind !== 'native') return card;
   if (style === 'editorial') {
     const layout = editorialLayout(draw), result = {...card};
     for (const role of ['title','zh','brand','note','date']) {
@@ -136,6 +139,12 @@ export function layoutCard(style, draw, copy) {
     }
     if (layout.detail) result.title = {...result.title,face:'sourceserif',weight:580};
     return result;
+  }
+  if (style === 'type' && draw % 4 === 0 && copy.zh && Array.from(copy.zh).length <= 6 && copy.title) {
+    return {...card,
+      zh: slot(.035,.14,.93,.368,.306,'hanserif',900,'left'),
+      title: slot(.049,.535,.89,.175,.093,'archivoexp',850),
+    };
   }
   if (!draw) return card;
   const column = (draw - 1) % 4;

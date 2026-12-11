@@ -1,3 +1,4 @@
+import { compositionOptions } from './styles/directions.js';
 import { cards } from './styles/cards.js';
 import { html, artwork, PALETTE, number } from './artwork.js';
 import {
@@ -74,7 +75,11 @@ export function layoutPanel(d, s) {
   out += section('风格与配色',
     input('排版风格', 'visualStyle', d.visualStyle || '', {
       options: [['', '自由排版'], ...Object.entries(cards).map(([id, card]) => [id, card.name])]
-    }) + (d.visualStyle==='editorial' ? input('特写取景','editorialFocus',d.editorialFocus || 'center',{
+    }) + (d.visualStyle ? input('图像来源','styleSource',
+      d.styleSource==='demo' || !d.background?.src ? 'demo' : 'upload',{
+      options:[['demo','风格示范图'],...(d.background?.src ? [['upload','我的底图']] : []),['import','导入我的底图…']]
+    }) + input('构图方式','composition',d.composition || 'native',{options:compositionOptions}) : '') +
+    (d.visualStyle && (d.visualStyle==='editorial' || d.composition==='detail') ? input('特写取景','editorialFocus',d.editorialFocus || 'center',{
       options:[['center','中央'],['left','偏左'],['right','偏右'],['top','偏上'],['bottom','偏下']]
     }) : '') + input('图像效果','imageEffect',d.imageEffect || 'none',{
       options:[['none','原图'],['diffusion','颗粒弥散']]
@@ -83,7 +88,8 @@ export function layoutPanel(d, s) {
     }) : '') + (d.visualStyle ? ['ink', 'accent'].map(key =>
       '<div class="sub-row"><label for="palette-' + key + '">' + (key === 'ink' ? '文字色' : '强调色') +
       '</label><input type="color" id="palette-' + key + '" data-key="' + key + '" value="' +
-      html(d[key]) + '"></div>').join('') : '')
+      html(d[key]) + '"></div>').join('') : ''),
+    button('style-gallery','看图选风格','','inline-link')
   );
   out += section(
     '排版设置',

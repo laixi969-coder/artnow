@@ -1131,3 +1131,10 @@ button.lime:hover:not(:disabled), button.generate:hover:not(:disabled), button.p
 button:focus-visible, :focus-visible { outline-color: #3456bd; }
 
 #artboard:focus-visible { outline: 2px solid var(--lime); outline-offset: 4px; }
+
+dialog:has(.style-gallery) { width: min(850px, 94vw); }
+.style-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 14px; }
+.style-gallery button { padding: 3px; text-align: left; color: var(--ink); border: 1px solid transparent; }
+.style-gallery button[aria-pressed="true"] { border-color: var(--lime); }
+.style-gallery img { width: 100%; aspect-ratio: 3/4; display: block; object-fit: cover; }
+.style-gallery span { display: block; padding: 6px 2px 2px; font-size: 12px; }
