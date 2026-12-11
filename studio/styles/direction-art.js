@@ -83,7 +83,7 @@ function nativeArt(g,id,card,image,upload) {
       break;
     case 'digital':
       rect(g,77,311,846,662,ink);rect(g,87,321,826,642,'#556C4D');
-      rect(g,112,348,776,587,'#B7C785');pixelImage(g,image);
+      rect(g,112,348,776,587,'#B7C785');if (image) pixelImage(g,image);
       for(let y=349;y<933;y+=7)rect(g,112,y,776,1,'#1B2B1928');
       for(let x=78;x<282;x+=23)rect(g,x,1155,15,16,accent);
       break;
@@ -151,18 +151,18 @@ function nativeArt(g,id,card,image,upload) {
       break;
   }
 }
-export function drawDirection(canvas,id,card,image,upload) {
+export function drawDirection(canvas,id,card,image,upload,paintPaper=true) {
   const g=canvas.getContext('2d');
   g.save();g.scale(canvas.width/1000,canvas.height/1333);
-  rect(g,0,0,1000,1333,card.paper);
+  if (paintPaper) rect(g,0,0,1000,1333,card.paper);
   nativeArt(g,id,card,image,upload);
   g.restore();
 }
 
-export function drawSample(canvas,id,card,image) {
+export function drawSample(canvas,id,card,image,paintPaper=true) {
   const g=canvas.getContext('2d');
   g.save();g.scale(canvas.width/1000,canvas.height/1333);
-  rect(g,0,0,1000,1333,card.paper);
+  if (paintPaper) rect(g,0,0,1000,1333,card.paper);
   switch(id) {
     case 'brutal':
       rect(g,33,82,934,8,card.ink);
@@ -194,10 +194,10 @@ export function drawSample(canvas,id,card,image) {
   g.restore();
 }
 
-export function frameDirection(canvas,source,frame,kind,card,draw,focus) {
+export function frameDirection(canvas,source,frame,kind,card,draw,focus,paintPaper=true) {
   const g=canvas.getContext('2d');
   g.save();g.scale(canvas.width/1000,canvas.height/1333);
-  rect(g,0,0,1000,1333,card.paper);
+  if (paintPaper) rect(g,0,0,1000,1333,card.paper);
   const [x,y,w,h]=frame.map((v,i)=>v*(i%2 ? 1333 : 1000));
   const fx=focus==='left' ? .20 : focus==='right' ? .80 : .5;
   const fy=focus==='top' ? .20 : focus==='bottom' ? .80 : .5;

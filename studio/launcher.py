@@ -12,7 +12,7 @@ from pathlib import Path
 from server import default_folder
 
 ROOT = Path(__file__).resolve().parent
-MARKER = b'<meta name="application-name" content="ArtNow">'
+MARKER = b'<meta name="application-name" content="ARTNOW">'
 def studio_url(port):
     return f"http://127.0.0.1:{port}/"
 
@@ -24,7 +24,7 @@ def running(port):
         return False
 
 def main():
-    parser = argparse.ArgumentParser(description="Start ArtNow")
+    parser = argparse.ArgumentParser(description="Start ARTNOW")
     parser.add_argument("--no-open", action="store_true")
     args = parser.parse_args()
     folder = default_folder()

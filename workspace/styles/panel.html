@@ -1,0 +1,77 @@
+<link rel="stylesheet" href="/styles/panel.css" />
+<header>
+  <strong>视觉风格</strong><button type="button" id="close" aria-label="关闭视觉风格">×</button>
+</header>
+<section aria-label="选择排版风格">
+  <div id="styles" role="group" aria-label="视觉风格列表"></div>
+</section>
+<div class="workspace">
+  <label>构图<select id="composition"></select></label>
+  <label>图像效果<select id="image-effect"><option value="none">原图</option><option value="diffusion">颗粒弥散</option></select></label>
+  <label id="focus-row" hidden>主体保护<select id="effect-focus"><option value="auto">自动保留轮廓</option><option value="left">偏左主体</option><option value="center">中央主体</option><option value="right">偏右主体</option></select></label>
+  <details class="palette-options">
+    <summary>配色</summary>
+    <div class="palette-fields">
+      <label>底色<input type="color" id="style-paper"></label>
+      <label>文字色<input type="color" id="style-ink"></label>
+      <label>强调色<input type="color" id="style-accent"></label>
+      <button type="button" id="palette-reset">恢复风格默认配色</button>
+    </div>
+  </details>
+  <details class="options">
+    <summary>文案、图片与画幅</summary>
+    <form id="brief">
+      <div class="form-title">
+        <h2>稿件内容</h2>
+        <button type="button" id="import">导入工程文案</button
+        ><input type="file" id="project-input" accept=".json" hidden />
+      </div>
+      <div id="source-pages" hidden>
+        <label>工程页<select id="source-page"></select></label
+        ><button type="button" id="source-open">应用所选工程页</button>
+      </div>
+      <label>主标题<textarea id="title" rows="2"></textarea></label>
+      <label>副标题<input id="zh" type="text" /></label>
+      <label>栏题<input id="brand" type="text" /></label>
+      <label>说明<textarea id="note" rows="2"></textarea></label>
+      <label>日期<input id="date" type="text" /></label>
+      <div class="size">
+        <label>宽度 · px<input id="width" type="number" min="10" max="7200" required /></label
+        ><label>高度 · px<input id="height" type="number" min="10" max="7200" required /></label>
+      </div>
+      <label
+        >图像<select id="asset">
+          <option value="sample">风格示范图</option>
+          <option value="none">纯排版与图形</option>
+          <option value="upload">使用我的图片</option>
+        </select></label
+      >
+      <input
+        type="file"
+        id="photo"
+        accept="image/png,image/jpeg,image/webp"
+        aria-label="上传图片"
+        hidden
+      />
+      <button class="primary" type="submit">生成样稿</button>
+    </form>
+  </details>
+  <section class="proof" aria-live="polite" aria-busy="true">
+    <div class="proof-title">
+      <h2 id="style-name">极简编辑美学</h2>
+      <span id="status" role="status">正在排版</span>
+    </div>
+    <div id="stage" aria-label="样稿预览"></div>
+    <p id="direction"></p>
+    <button id="restore" type="button" hidden>恢复套用前的版面</button>
+    <div class="actions">
+      <button class="primary" type="button" id="open" disabled>应用风格</button
+      ><button type="button" id="dismiss">取消</button>
+      <details class="downloads">
+        <summary>导出</summary>
+        <button type="button" id="png" disabled>下载 PNG</button
+        ><button type="button" id="project" disabled>下载工程</button>
+      </details>
+    </div>
+  </section>
+</div>
