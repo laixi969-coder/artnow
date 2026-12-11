@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="application-name" content="ArtNow">
+  <meta name="theme-color" content="#eae7e0">
+  <title>ArtNow · 海报工作台</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="wordmark" href="./" aria-label="ArtNow 工作台">ArtNow<span class="mark-dot"></span></a>
+    <span class="brand-divider"></span><span class="workspace-title">海报工作台</span>
+    <div class="document-title"><span id="save-dot"></span><input aria-label="项目名称" id="project-name" value="观潮手记" maxlength="100"></div>
+    <nav class="top-actions" aria-label="项目操作">
+      <button data-action="new"><i data-i="plus"></i><span>新建</span></button>
+      <button data-action="projects"><i data-i="folder"></i><span>项目</span></button>
+      <button data-action="save"><i data-i="save"></i><span>保存</span></button>
+      <button class="lime" data-action="export"><i data-i="download"></i>导出</button>
+    </nav>
+  </header>
+  <main class="workspace">
+    <aside class="left-pane">
+      <div class="panel-tabs" role="tablist" aria-label="方案和图层">
+        <button role="tab" data-action="candidates" id="candidates-tab">方案</button>
+        <button role="tab" data-action="layers" id="layers-tab">图层<span id="layer-count"></span></button>
+      </div>
+      <div id="left-content" class="scroll-region"></div>
+      <div class="left-footer"><button data-action="shortcuts"><i data-i="keys"></i>快捷键</button></div>
+    </aside>
+    <section class="canvas-pane" aria-label="画布区域">
+      <div class="toolbar">
+        <div class="tools" aria-label="画布工具">
+          <button data-action="select" data-tip="选择 / V" aria-label="选择"><i data-i="pointer"></i></button>
+          <button data-action="text" data-tip="添加文字 / T" aria-label="添加文字"><i data-i="text"></i></button>
+          <button data-action="shape" data-tip="插入图形" aria-label="插入图形"><i data-i="shapes"></i></button>
+          <button data-action="image" data-tip="插入图片" aria-label="插入图片"><i data-i="image"></i></button>
+          <button data-action="path" data-tip="路径文字 / P" aria-label="路径文字"><i data-i="pen"></i></button>
+          <button data-action="zone" data-tip="绘制避让区 / A" aria-label="绘制避让区"><i data-i="zone"></i></button>
+        </div>
+        <div class="toolbar-end">
+          <button data-action="diagnose" data-tip="版面诊断" aria-label="版面诊断"><i data-i="layers"></i></button>
+          <button data-action="guides" data-tip="网格 / G" aria-label="显示网格"><i data-i="grid"></i></button>
+          <span class="tool-divider"></span>
+          <button data-action="undo" data-tip="撤销" aria-label="撤销"><i data-i="undo"></i></button>
+          <button data-action="redo" data-tip="重做" aria-label="重做"><i data-i="redo"></i></button>
+        </div>
+      </div>
+      <div id="stage" class="stage">
+        <div id="board-wrap"><div class="artboard-label"><span id="board-name"></span><span id="board-size"></span></div><div id="artboard" tabindex="0" aria-label="可编辑海报"></div></div>
+      </div>
+      <div class="canvas-footer"><div class="foot-info"><b class="indicator"></b><span id="canvas-status"></span></div><div class="zoom-tools"><button data-action="zoom-out" aria-label="缩小">−</button><button data-action="fit" id="zoom" title="适应窗口">适应</button><button data-action="zoom-in" aria-label="放大">+</button><button data-action="fit" aria-label="适应窗口"><i data-i="fit"></i></button></div></div>
+    </section>
+    <aside class="right-pane">
+      <div class="panel-tabs right-tabs" role="tablist" aria-label="排版和属性">
+        <button role="tab" id="layout-tab" data-action="layout">排版</button>
+        <button role="tab" id="props-tab" data-action="props">属性</button>
+      </div>
+      <div id="right-content" class="scroll-region"></div>
+      <div class="generate-box"><button class="generate" data-action="generate"><i data-i="cards"></i><strong>抽一张</strong><kbd>⌘ ↵</kbd></button></div>
+    </aside>
+  </main>
+  <dialog id="dialog"><div class="dialog-inner"><div class="dialog-head"><h2 id="dialog-title"></h2><button data-action="close" aria-label="关闭"><i data-i="close"></i></button></div><div id="dialog-body"></div></div></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="file-pick" hidden>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
