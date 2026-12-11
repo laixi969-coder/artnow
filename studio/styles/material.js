@@ -76,24 +76,12 @@ function fallbackObject() {
   }
   return c;
 }
-function treated(source, mode, accent, fullBleed = false) {
+function treated(source, mode, accent) {
   const longest = 850,
     scale = longest / Math.max(source.width, source.height);
   const c = makeCanvas(source.width * scale, source.height * scale),
     g = c.getContext('2d', { willReadFrequently: true });
   g.drawImage(source, 0, 0, c.width, c.height);
-  if (fullBleed) {
-    // Give transparent cutouts a continuous tonal field for the same ink treatment.
-    g.save();
-    g.globalCompositeOperation = 'destination-over';
-    const field = g.createLinearGradient(0, c.height, c.width, 0);
-    field.addColorStop(0, '#565656');
-    field.addColorStop(.6, '#bdbdbd');
-    field.addColorStop(1, '#eeeeee');
-    g.fillStyle = field;
-    g.fillRect(0, 0, c.width, c.height);
-    g.restore();
-  }
   const im = g.getImageData(0, 0, c.width, c.height),
     bytes = im.data,
     lum = new Float32Array(c.width * c.height);
@@ -160,12 +148,30 @@ function fullPhoto(g, source, id, card, width, height, accent, random) {
   function draw(offset = 0) {
     g.drawImage(source, sx, sy, sw, sh, offset, 0, 1000, 1333);
   }
-  const strength = {surreal: .68, brutal: .50, handmade: .81, editorial: .65,
-    collage: .60, type: .54, retro: .46}[id];
-  g.save();
-  g.globalAlpha = strength;
   draw();
-  if (['surreal', 'collage', 'type'].includes(id)) {
+  if (id === 'surreal') {
+    // Diffuse the photo's own light in two local areas, keeping the center in focus.
+    const bloom = makeCanvas(width, height), b = bloom.getContext('2d');
+    const blur = Math.max(2, Math.min(width, height) * .035);
+    b.filter = 'blur(' + blur + 'px)';
+    b.drawImage(source, sx, sy, sw, sh, 0, 0, width, height);
+    b.filter = 'none';
+    const mask = makeCanvas(width, height), m = mask.getContext('2d');
+    for (const [x, y, size] of [[.76, .24, .58], [.13, .76, .46]]) {
+      const glow = m.createRadialGradient(width*x, height*y, 0, width*x, height*y, Math.min(width,height)*size);
+      glow.addColorStop(0, 'rgba(255,255,255,.94)');
+      glow.addColorStop(1, 'rgba(255,255,255,0)');
+      m.fillStyle = glow;
+      m.fillRect(0, 0, width, height);
+    }
+    b.globalCompositeOperation = 'destination-in';
+    b.drawImage(mask, 0, 0);
+    g.save();
+    g.globalCompositeOperation = 'source-atop';
+    g.drawImage(bloom, 0, 0, 1000, 1333);
+    g.restore();
+  }
+  if (id === 'collage' || id === 'type') {
     g.save();
     g.beginPath();
     if (id === 'collage') {
@@ -175,21 +181,25 @@ function fullPhoto(g, source, id, card, width, height, accent, random) {
       for (let y = 1333; y >= 0; y -= 12) g.lineTo(520 - y * .17 + random() * 12, y);
       g.closePath();
     } else {
-      g.rect(0, id === 'type' ? 745 : 422, 1000, id === 'type' ? 78 : 46);
+      g.rect(0, 745, 1000, 78);
     }
     g.clip();
     draw(id === 'collage' ? -65 : 48);
     g.restore();
   }
-  g.restore();
   if (id === 'brutal') {
     rule(g, 32, 84, 968, 84, card.ink, 8);
     g.fillStyle = accent || card.accent;
     g.fillRect(0, 1184, 1000, 149);
   }
-  if (id === 'surreal') ellipse(g, 570, 426, 360, 79, 'rgba(230,218,251,.66)', 2, -.36);
+  if (id === 'retro') {
+    const dots = makeCanvas(6, 6), d = dots.getContext('2d');
+    ellipse(d, 3, 3, 1.1, 1.1, 'rgba(0,0,0,.28)');
+    g.fillStyle = g.createPattern(dots, 'repeat');
+    g.fillRect(0, 0, 1000, 1333);
+  }
   if (id === 'retro' || id === 'handmade' || id === 'collage')
-    sheetGrain(g, random, id === 'handmade' ? 32 : 18);
+    sheetGrain(g, random, id === 'handmade' ? 22 : 10);
 }
 export function makePlate(id, card, width, height, image, seed, accent) {
   const sheet = makeCanvas(width, height),
@@ -201,7 +211,7 @@ export function makePlate(id, card, width, height, image, seed, accent) {
 
   const shift = (random() - 0.5) * 50;
   if (image) {
-    fullPhoto(g, treated(image, id, accent, true), id, card, width, height, accent, random);
+    fullPhoto(g, image, id, card, width, height, accent, random);
     return sheet;
   }
   const obj = ['editorial', 'type'].includes(id) ? null : treated(fallbackObject(), id, accent);

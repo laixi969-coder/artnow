@@ -17,7 +17,7 @@ const sub = (x, y, w, h, face = 'hans', weight = 600, align = 'left', color = 'i
 export const cards = {
   surreal: {
     name: '数字超现实主义',
-    rule: '用悬浮、反射和错位切片制造失重感，标题落在暗部。',
+    rule: '用照片自身的色光形成局部弥散，中央保留清晰细节。',
     paper: '#17162B',
     ink: '#FAF2DF',
     accent: '#A99CEB',
@@ -89,7 +89,7 @@ export const cards = {
   },
   retro: {
     name: '复古印刷美学',
-    rule: '衬线标题居中，双色网点与轻微套印偏移集中在图像区，小字保持清晰。',
+    rule: '衬线标题居中，在原色照片上叠印细网点与纸纹。',
     paper: '#E8D7AA',
     ink: '#223C43',
     accent: '#9C4330',
