@@ -19,7 +19,7 @@ assert.equal(first.meta.strategyId,'low-title');
 for(const [width,height] of [[1920,1080],[1080,1440],[420,420]]) {
   const strategies=new Set();
   let previous;
-  for(let seed=1;seed<=6;seed++) {
+  for(let seed=1;seed<=12;seed++) {
     const doc=accepted({...options,width,height,seed,previous});
     complete(doc,fields);strategies.add(doc.meta.strategyId);
     const text=textElements(doc);
@@ -27,7 +27,7 @@ for(const [width,height] of [[1920,1080],[1080,1440],[420,420]]) {
     for(let i=0;i<text.length;i++)for(let j=0;j<i;j++)assert.ok(!overlaps(footprint(text[i]),footprint(text[j])),text[i].field+' / '+text[j].field);
     previous=doc;
   }
-  assert.equal(strategies.size,6);
+  assert.equal(strategies.size,12);
 }
 const grid={locked:true,columns:8,margin:64,gutter:12};
 const snapped=accepted({...options,grid});assert.equal(snapped.meta.yLines.length,17);assert.equal(snapped.meta.columns,8);
@@ -89,6 +89,15 @@ const rr2=accepted({width:400,height:500,reference,previous:rr,seed:2});
 assert.equal(rr.meta.strategyId,'ref-original');assert.notEqual(rr2.meta.strategyId,rr.meta.strategyId);
 assert.deepEqual(textElements(rr).map(e=>e.text),textElements(rr2).map(e=>e.text));
 assert.notDeepEqual(textElements(rr).map(e=>[e.x,e.y]),textElements(rr2).map(e=>[e.x,e.y]));
+const referencePositions = new Set();
+let currentReference = rr;
+for (let draw = 0; draw < 12; draw++) {
+  const items = textElements(currentReference);
+  referencePositions.add(JSON.stringify(items.map(e => [e.x,e.y])));
+  assert.deepEqual(items.map(e => e.text), reference.elements.map(e => e.text));
+  currentReference = accepted({width:400,height:500,reference,previous:currentReference,seed:draw+1});
+}
+assert.equal(referencePositions.size,12);
 const augmented=accepted({width:400,height:500,reference,fields:{title:'新增说明'}});
 assert.deepEqual(new Set(textElements(augmented).map(e=>keyText(e.text))),new Set(['新增说明','盛夏阅读节','另一组文本']));
-console.log('通过：多画幅与六种构图、确定性、无交叠、锁定与回退、完整长文、场次读序、照片取色、参考全稿与新增字段。');
+console.log('通过：多画幅与十二种构图、确定性、无交叠、锁定与回退、完整长文、场次读序、照片取色、参考全稿与新增字段。');

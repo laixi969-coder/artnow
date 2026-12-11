@@ -7,6 +7,8 @@ const WIDE=1.16;
 export const STRUCTURES=[
   ['low-title','压底巨字'],['split-lead','左轴双栏'],['center-label','中轴展签'],
   ['side-column','侧栏题页'],['masthead','通栏刊头'],['footnote','底栏目录'],
+  ['index-rail','左栏索引'],['stepped','阶梯标题'],['lower-diptych','底部双栏'],
+  ['crosshead','横贯中题'],['upper-register','上栏题注'],['corner-caption','对角题签'],
   ['photo-left','照片左侧留白'],['photo-right','照片右侧留白'],['photo-top','照片上沿'],['open-field','连续留白'],['text-flow','连续文本'],
 ];
 export const nameOf=id=>STRUCTURES.find(row=>row[0]===id)?.[1]||id;
@@ -43,6 +45,28 @@ function definition(id,ratio) {
     return {title:frame(0,wide?.135:.18,wide?.82:1,.40,{max:.3,lines:3,style:'serif'}),
       sub:frame(.12,.56,.88,.135,{max:.108,align:'right',lines:2}),
       lanes:[single(0,.76,1,.23)],body:wide?.035:.033,rule:[0,.723,1,.002],style:'serif'};
+  case 'index-rail':
+    return {title:frame(.32,.24,.68,.40,{max:.28,lines:3}),sub:frame(.32,.69,.68,.23,{max:.12}),
+      lanes:[single(0,.04,.25,.86)],rule:[.285,0,.002,1],body:.03};
+  case 'stepped':
+    return {title:frame(0,.04,.71,.34,{max:.27,lines:3}),sub:frame(.30,.42,.70,.23,{max:.14}),
+      lanes:[single(.52,.70,.48,.30)],body:.033};
+  case 'lower-diptych':
+    return {title:frame(0,.58,.56,.41,{max:.24,lines:3,valign:'bottom'}),
+      sub:frame(.61,.58,.39,.41,{max:.14,valign:'bottom'}),
+      lanes:[single(0,.03,.43,.40),single(.54,.03,.46,.40,'right')],body:.035,rule:[0,.52,1,.002]};
+  case 'crosshead':
+    return {title:frame(0,.35,1,.29,{max:.30,lines:2,align:'center'}),
+      sub:frame(.32,.74,.68,.25,{max:.13,align:'right'}),
+      lanes:[single(0,0,.43,.27),single(.54,0,.46,.27,'right')],body:.03};
+  case 'upper-register':
+    return {title:frame(0,.41,.60,.47,{max:.28,lines:4}),
+      sub:frame(.64,.58,.36,.29,{max:.13,lines:3}),
+      lanes:[single(0,0,.64,.27),single(.7,0,.30,.27,'right')],body:.032,rule:[0,.32,1,.002]};
+  case 'corner-caption':
+    return {title:frame(.36,0,.64,.42,{max:.28,lines:3,align:'right'}),
+      sub:frame(0,.51,.52,.24,{max:.13}),
+      lanes:[single(.55,.57,.45,.42,'right','bottom'),single(0,.80,.48,.19)],body:.032};
   case 'photo-right':case 'photo-left': {
     const right=id==='photo-right', w=wide?.47:.60, x=right?1-w:0,justify=right?'right':'left';
     return {title:frame(x,.025,w,.35,{max:.18,align:justify,lines:4}),
@@ -71,14 +95,18 @@ function headline(f,settings,area,layout,primary) {
   const min=layout.base*(primary?.025:.016);
   const stretch=settings.condense && f.text.length<=26 && !isChinese(f.text) && !f.text.includes('\n')?settings.condense:1;
   const measure=stretch>1?{...target,w:target.w*stretch}:target;
-  const fit=fitText(f.text,measure,{family,weight:primary?(layout.style==='serif'?700:800):650,
+  const options={family,weight:primary?(layout.style==='serif'?700:800):650,
     min,max:layout.base*settings.max,lines:settings.lines||3,lineHeight:primary?1:1.08,
-    align:settings.align||'left',valign:settings.valign||'top',split:settings.split});
+    align:settings.align||'left',valign:settings.valign||'top',split:settings.split};
+  let fit=fitText(f.text,measure,options);
   if(!fit) return null;
   if(stretch>1) {
     if(fit.w>target.w && !fit.text.includes('\n')) {
       fit.w=target.w; fit.lineWidths=[target.w/1.016];
-    } else if(fit.w>target.w) return null;
+    } else if(fit.w>target.w) {
+      fit=fitText(f.text,target,options);
+      if(!fit) return null;
+    }
     fit.x=target.x+(settings.align==='center'?(target.w-fit.w)/2:settings.align==='right'?target.w-fit.w:0);
   }
   return {align:settings.align,valign:settings.valign,items:[asElement(f,fit,primary?'headline':'subhead',layout.ink)]};

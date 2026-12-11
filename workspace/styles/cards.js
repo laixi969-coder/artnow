@@ -1,3 +1,4 @@
+import { cycleDraw, extendedLayout } from './draw-layouts.js';
 import { directionCards, compositionCard } from './directions.js';
 import { editorialLayout } from './editorial.js';
 const slot = (x, y, w, h, em, face, weight, align = 'left', color = 'ink') => ({
@@ -138,6 +139,9 @@ export function layoutCard(style, draw, copy, kind = 'native') {
       card[role] = {...card[role],x,y,w,h};
     }
   }
+  draw = cycleDraw(draw);
+  const extended = extendedLayout(card, draw, copy);
+  if (extended) return extended;
   if (native && style === 'type' && draw % 4 === 0 && copy.zh && Array.from(copy.zh).length <= 6 && copy.title) {
     return {...card,
       zh: slot(.035,.14,.93,.368,.306,'hanserif',900,'left'),

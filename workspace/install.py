@@ -25,11 +25,27 @@ def install(root):
                                      styles / 'material.js', root / 'tools/style_metrics.py')):
         raise SystemExit('请选择包含 server.py 和 site/styles 的排版工作台目录。')
 
+    for name in ('layout.js', 'strategies.js', 'reference.js'):
+        shutil.copy2(STUDIO / 'engine' / name, root.parent / 'studio/engine' / name)
+    # The host supplies the original portfolio frames alongside the shared layout engine.
+    update(root / 'render-design.mjs', [
+        ("  const lockBatch=request.count===4&&!settings.first;",
+         "  const last = request.recent?.at(-1);\n"
+         "  const start = op === 'swap' && request.seed == null && Number.isSafeInteger(last?.drawIndex)"
+         " ? last.drawIndex + 1 : seed;"),
+        ("const serial=(seed+index+trial)>>>0;", "const serial=(start+index+trial)>>>0;"),
+        ("const variants=lockBatch?['a','b','c','inset']:['a','b','c',null,null,null];",
+         "const variants = request.count===4 && !settings.first && index>=2 ? ['a','b','c'] : ['a','b','c','inset',...Array(12).fill(null)];"),
+        ("generateLayout({width,height,seed:serial,fields,excludedPhotoStrategies,grid:grid||nativeRoom,",
+         "generateLayout({width,height,seed:serial,fields,excludedPhotoStrategies,"
+         "previousReferenceId:op==='swap' ? drafts.at(-1)?.design.signature.structure || last?.structure : null,grid:grid||nativeRoom,"),
+        ("signature:{positions:groups.slice", "signature:{drawIndex:serial,positions:groups.slice"),
+    ])
     for source in (HERE / 'styles').iterdir():
         if source.is_file():
             shutil.copy2(source, styles / source.name)
     shutil.copy2(HERE / 'style-compose.mjs', root)
-    for name in ('directions.js', 'editorial.js', 'direction-art.js'):
+    for name in ('directions.js', 'editorial.js', 'direction-art.js', 'draw-layouts.js'):
         shutil.copy2(STUDIO / 'styles' / name, styles)
     for name in ('plates', 'previews'):
         shutil.copytree(STUDIO / 'styles' / name, styles / name, dirs_exist_ok=True)

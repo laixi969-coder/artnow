@@ -1,3 +1,4 @@
+import { cycleDraw, extendedLayout } from './draw-layouts.js';
 import { directionCards, compositionCard } from './directions.js';
 import { editorialLayout } from './editorial.js';
 const slot = (x, y, w, h, em, face, weight, align = 'left', color = 'ink') => ({
@@ -129,18 +130,22 @@ export const defaultBrief = {
 // Keep type inside the clear bands of each artwork plate. Alternate the title axis,
 // measure and scale while the role's original face, ink and reading order stay intact.
 export function layoutCard(style, draw, copy, kind = 'native') {
-  const card = compositionCard(cards[style], kind, slot, caption);
-  if (kind && kind !== 'native') return card;
-  if (style === 'editorial') {
+  draw = cycleDraw(draw);
+  const native = kind === 'native';
+  let card = compositionCard(cards[style], kind, slot, caption);
+  if (native && style === 'editorial') {
     const layout = editorialLayout(draw), result = {...card};
     for (const role of ['title','zh','brand','note','date']) {
       const [x,y,w,h] = layout[role];
       result[role] = {...card[role],x,y,w,h};
     }
     if (layout.detail) result.title = {...result.title,face:'sourceserif',weight:580};
-    return result;
+    if (draw <= 4) return result;
+    card = result;
   }
-  if (style === 'type' && draw % 4 === 0 && copy.zh && Array.from(copy.zh).length <= 6 && copy.title) {
+  const extended = extendedLayout(card, draw, copy);
+  if (extended) return extended;
+  if (native && style === 'type' && draw % 4 === 0 && copy.zh && Array.from(copy.zh).length <= 6 && copy.title) {
     return {...card,
       zh: slot(.035,.14,.93,.368,.306,'hanserif',900,'left'),
       title: slot(.049,.535,.89,.175,.093,'archivoexp',850),
@@ -172,14 +177,14 @@ export function layoutCard(style, draw, copy, kind = 'native') {
   }
   const title = place(card.title, true),
     zh = place(card.zh);
-  if (style === 'tactile' && column === 0 && copy.zh && Array.from(copy.zh).length <= 20) {
+  if (native && style === 'tactile' && column === 0 && copy.zh && Array.from(copy.zh).length <= 20) {
     // Set the Chinese as a display line on the specimen label.
     return {...card, zh: slot(.068,.537,.86,.133,.134,'hanserif',700),
       title: slot(.072,.698,.83,.071,.064+rhythm*.009,'dmmono',540),
       brand: caption(.07,.466,.77,.05), note: caption(.07,.817,.56,.092),
       date: caption(.70,.827,.22,.057,'right')};
   }
-  if (style === 'tactile' && column === 1) {
+  if (native && style === 'tactile' && column === 1) {
     // Narrow display column beside an independent register of specimen data.
     return {...card, title: slot(.065,.522,.48,.31,.159-rhythm*.014,'zillaslab',780),
       zh: sub(.625,.568,.30,.092,'hanserif',600),
@@ -189,7 +194,7 @@ export function layoutCard(style, draw, copy, kind = 'native') {
   // A short translation can share the title band on the third draw. Longer
   // translations keep the full measure below it.
   const splitBand = column === 2 || (column === 0 && ['tactile','editorial'].includes(style));
-  if (splitBand && copy.title && copy.zh && Array.from(copy.zh).length <= 14) {
+  if (native && splitBand && copy.title && copy.zh && Array.from(copy.zh).length <= 14) {
     title.x = card.title.x;
     title.w = card.title.w * (column === 0 ? 0.56 : 0.63);
     title.align = 'left';

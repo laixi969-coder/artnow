@@ -113,10 +113,12 @@ export function generateLayout(input={}) {
   if(ref) {
     const variantKeys=Object.keys(referenceNames);
     const refKey=String(ref.id||ref.key||hash(JSON.stringify([ref.width,ref.height,ref.elements.map(e=>e&&[e.id,e.type,e.text,e.x,e.y,e.w,e.h])])));
-    const iteration=prev?.meta?.strategyId?.startsWith('ref-')&&prev.meta.referenceKey===refKey;
-    const modes=iteration?cycle(variantKeys.slice(1),seed).concat('original'):variantKeys;
+    const previousId = opts.previousReferenceId ||
+      (prev?.meta?.referenceKey === refKey ? prev.meta.strategyId : null);
+    const previousIndex = variantKeys.findIndex(key => 'ref-' + key === previousId);
+    const iteration = previousIndex >= 0;
+    const modes = iteration ? cycle(variantKeys, previousIndex + 1) : variantKeys;
     const extra=referenceRemainder(fields,ref,fixed);
-    const viable=[];
     // An unmodified reference can have text at the trim edge or intentional overprint.
     const rg=g.locked?g:{...g,area:rect(0,0,W,H)};
     for(const variant of modes) {
@@ -147,18 +149,15 @@ export function generateLayout(input={}) {
       const elements=[...refBg,...layers,...source], novelty=shapeDistance(elements,prev,W,H);
       if(iteration&&novelty<.035){attempts.push({id,reason:'与上一个参考构图过近'});continue;}
       attempts.push({id,accepted:true});
-      viable.push({id,variant,elements,novelty});
-      if(!iteration)break;
+      return report(elements,id,referenceNames[variant],{reference:true,referenceKey:refKey});
     }
-    if(!viable.length)return reject(attempts.at(-1)?.reason||'原稿在当前约束下没有可用的参考构图');
-    viable.sort((a,b)=>b.novelty-a.novelty);
-    const pool=viable.filter(p=>p.novelty>=viable[0].novelty*.82),chosen=pool[seed%pool.length];
-    return report(chosen.elements,chosen.id,referenceNames[chosen.variant],{reference:true,referenceKey:refKey});
+    return reject(attempts.at(-1)?.reason||'原稿在当前约束下没有可用的参考构图');
   }
   if(all.length&&!fields.length)return reject('可排版的文字均已锁定，请解锁至少一组文字再抽卡');
   if(!fields.length)return report(layers,'blank','空白画布');
   const allowPhoto=!!(bg||layers.some(e=>e.role==='background'&&e.type==='image'));
-  const normal=['low-title','split-lead','center-label','side-column','masthead','footnote'];
+  const normal=['low-title','split-lead','center-label','side-column','masthead','footnote',
+    'index-rail','stepped','lower-diptych','crosshead','upper-register','corner-caption'];
   const photoStrategies=['photo-left','photo-right','photo-top',...normal];
   let ids=allowPhoto?cycle(photoStrategies,seed):
     cycle(normal,(seed+normal.length-1)%normal.length);
@@ -168,6 +167,7 @@ export function generateLayout(input={}) {
   const spaces=emptyRects(g.area,obstacles).slice(0,7);
   const candidates=[];
   const tryOne=(id,area,onPanel=false)=>{
+    if(allowPhoto&&opts.excludedPhotoStrategies?.has(id))return;
     const fonts=families(opts.fontPair,planStyle(id));
     const blocks=buildStrategy(id,fields,area,{fonts,base,ink,spacing,ratio:area.w/area.h,style:planStyle(id)});
     if(!blocks) {attempts.push({id,reason:'文字按最小可读字号仍放不进这一组版面'});return;}

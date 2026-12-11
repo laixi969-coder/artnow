@@ -1,7 +1,9 @@
 import {bounds,footprint,overlaps,rect} from './geometry.js';
 import {fitText,keyText} from './typography.js';
 
-export const referenceNames={original:'参考原占位',mirror:'参考左右换位',bands:'参考上下换位',axis:'参考共边对齐',inset:'参考留白对位'};
+export const referenceNames={original:'参考原占位',mirror:'参考左右换位',bands:'参考上下换位',axis:'参考共边对齐',inset:'参考留白对位',
+  reverse:'参考对角换位', clockwise:'参考顺向转位', counter:'参考逆向转位',
+  leftRail:'参考左侧栏', rightRail:'参考右侧栏', topRail:'参考上题带', bottomRail:'参考下题带'};
 
 export function referenceBlocks(ref,mode,W,H,area,fixed,ink) {
   const sw=Number(ref.width)||W, sh=Number(ref.height)||H, sx=W/sw,sy=H/sh;
@@ -47,6 +49,19 @@ export function referenceBlocks(ref,mode,W,H,area,fixed,ink) {
     if(mode==='inset'){
       x=box.x+box.w/2<W/2?area.x+area.w*.095:area.x+area.w-box.w-area.w*.055;
       y=box.y+box.h/2<H/2?box.y+area.h*.07:box.y-area.h*.06;
+    }
+    // Reposition whole groups. Text orientation and intentional overlaps within a group stay intact.
+    const u = Math.max(0, Math.min(1, (box.x + box.w/2) / W));
+    const v = Math.max(0, Math.min(1, (box.y + box.h/2) / H));
+    const targets = {
+      reverse:[1-u,1-v], clockwise:[1-v,u], counter:[v,1-u],
+      leftRail:[.04+.25*u,v], rightRail:[.71+.25*u,v],
+      topRail:[u,.03+.30*v], bottomRail:[u,.67+.30*v],
+    };
+    if (targets[mode]) {
+      const [across, down] = targets[mode];
+      x = area.x + across * (area.w - box.w);
+      y = area.y + down * (area.h - box.h);
     }
     blocks.push({items:items.map(e=>({...e,x:e.x+x-box.x,y:e.y+y-box.y})),align:items[0].align});
   }
