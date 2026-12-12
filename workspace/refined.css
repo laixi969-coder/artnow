@@ -486,3 +486,23 @@ html.desk-refined .editing-desk #panel-layout .canvas-style-trigger {display:non
   #layer-actions button {min-height:38px}
   #layer-actions button svg {flex:none}
 }
+
+/* Pair each typeface name with the actual title or selected layer. */
+html.desk-refined .font-picker {
+  width:352px;color-scheme:light;background:var(--sheet);color:var(--sheet-ink);
+  --ink:var(--sheet-ink);--slate:var(--sheet-muted);--selection:#253eaa;
+  border:1px solid var(--sheet-rule);border-radius:8px;box-shadow:0 10px 34px #1c171633;
+}
+html.desk-refined .font-picker-tabs {border-color:var(--sheet-rule)}
+html.desk-refined .font-picker-tab {color:var(--sheet-muted)}
+html.desk-refined .font-picker-tab:is(:hover,[aria-selected=true]),
+html.desk-refined .font-picker-row:is(:hover,:focus-within) {background:#e3e7fd;color:#213bb1}
+html.desk-refined .font-picker-choose {min-height:44px;gap:4px}
+html.desk-refined .font-picker-choose[aria-pressed=true] {color:#213bb1}
+html.desk-refined .font-picker-name {flex:1;min-width:0;font-size:13px}
+html.desk-refined .font-sample {
+  flex:0 1 46%;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  font-size:20px;line-height:1.45;font-weight:400;font-synthesis:none;
+}
+html.desk-refined .font-picker-star {color:var(--sheet-muted)}
+html.desk-refined .font-picker-star[aria-pressed=true] {color:#963547}

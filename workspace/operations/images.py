@@ -9,7 +9,7 @@ import threading
 from editor_api import decode_image
 from editor_vision import size_of
 from storage import Problem
-from . import models
+from . import models, atlas
 
 _active = set()
 _lock = threading.Lock()
@@ -17,6 +17,11 @@ _lock = threading.Lock()
 
 def endpoint(row):
     protocol = row['protocol']
+    if protocol=='atlas' or atlas.official(row['url']):
+        if not atlas.official(row['url']):
+            raise Problem('atlas_url','Atlas Cloud 协议仅支持 https://api.atlascloud.ai 官方地址。')
+        scheme,host,port,_ = models.url_parts(row['url'],suffix='')
+        return scheme,host,port,atlas.GENERATE
     if protocol == 'gemini':
         if not re.fullmatch(r'[a-zA-Z0-9_.-]+', row['model']):
             raise Problem('model', '请填写 Gemini 模型 ID，省略 models/ 前缀。')
@@ -83,6 +88,13 @@ def decode(protocol, data, info):
 
 def generate(row, raw, prompt, info):
     scheme,host,port,path = endpoint(row)
+    if atlas.official(row['url']):
+        result = atlas.edit(row,raw,prompt)
+        try:
+            return decode('atlas',{'data':[{'b64_json':result}]},info)
+        except (ValueError,TypeError,Problem,IndexError,KeyError):
+            info['code'] = 'invalid_response'
+            raise Problem('invalid_response','Atlas Cloud 未返回可用的内嵌图片，请到平台核对任务，避免重复计费。',502) from None
     headers,body = encode(row,raw,prompt)
     cls = http.client.HTTPSConnection if scheme=='https' else http.client.HTTPConnection
     conn = cls(host,port,timeout=180)

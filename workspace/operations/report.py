@@ -97,7 +97,7 @@ def report(store, days):
                 activity(uid,ts,'suggestions')
                 continue
             name = row['model']
-            idx = (role,name,row['provider'])
+            idx = (role,name,row['provider'],row['platform'])
             stats, series, timings = groups.setdefault(idx,(Counter(),defaultdict(Counter),[]))
             latency.append(row['duration'])
             timings.append(row['duration'])
@@ -124,9 +124,9 @@ def report(store, days):
     def percentile(values):
         return sorted(values)[math.ceil(len(values)*.95)-1] if values else None
 
-    models = [{'role':role,'name':name,'provider':provider,'stats':stats,'p95':percentile(times),
+    models = [{'role':role,'name':name,'provider':provider,'platform':platform,'stats':stats,'p95':percentile(times),
                'series':[series[d] for d in calendar]}
-              for (role,name,provider),(stats,series,times) in groups.items()]
+              for (role,name,provider,platform),(stats,series,times) in groups.items()]
     users = []
     for uid,active in visitors.items():
         for day in active:

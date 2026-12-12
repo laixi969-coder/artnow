@@ -6,6 +6,22 @@ import { drawDirection, drawSample, frameDirection } from './direction-art.js';
 import { editorialFrame, editorialLayout } from './editorial.js';
 import { diffusePhoto, makeCanvas, makePlate } from './material.js';
 
+import { protectStyle } from './people.js';
+
+async function detectPeople(plate,W,H) {
+  const scale=Math.min(1,960/Math.max(plate.width,plate.height));
+  const preview=makeCanvas(Math.max(1,Math.round(plate.width*scale)),Math.max(1,Math.round(plate.height*scale)));
+  preview.getContext('2d').drawImage(plate,0,0,preview.width,preview.height);
+  try {
+    const response=await fetch('/v1/photos/people',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({image:preview.toDataURL('image/jpeg',.9)})});
+    if (!response.ok) return null;
+    const result=await response.json();
+    if (!result.available) return null;
+    return result.zones.map(zone=>({...zone,points:zone.points.map(({x,y})=>({x:x*W,y:y*H}))}));
+  } catch { return null; }
+}
+
 const faceCache = new Map();
 async function loadFonts(texts) {
   let reply = await fetch('/v1/fonts/glyph-sets', {
@@ -105,7 +121,7 @@ export async function renderStyle({
   seed = 1,
   draw = 0,
   composition = 'native',
-  generatedPlate = false, asset = null, effect = 'none', focus = 'auto',
+  avoidPeople = true, generatedPlate = false, asset = null, effect = 'none', focus = 'auto',
   colors = {},
   textColor = null,
   sourceGroups = null,
@@ -132,7 +148,10 @@ export async function renderStyle({
   const background = plate.toDataURL('image/webp', 0.96);
   const design = typeset(ctx, style, prepared, W, H, seed, undefined, draw, composition),
     grid = design.grid;
+  const zones = avoidPeople && asset && asset!=='sample' ? await detectPeople(plate,W,H) : [];
+  if (zones?.length) protectStyle(design,zones,W,H);
   Object.assign(design.stats, {
+    avoidPeople, peopleFit:design.stats.peopleFit || (zones ? 'none':'unavailable'),
     stylePaperLayer: true,
     generatedPlate, styleSource: asset, imageEffect:effect, effectFocus:focus,
     styleColors: { ...colors },
@@ -166,7 +185,7 @@ export async function renderStyle({
     paper: card.paper,
     color: textColor || { mode: 'custom', hex: card.ink, alpha: 1 },
     image: background,
-    zones: [],
+    zones: zones || [],
     design,
     edition: 1,
     settings: {

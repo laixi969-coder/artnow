@@ -21,10 +21,11 @@ const duration = ms => ms==null?'—':ms<1000?Math.round(ms)+' ms':(ms/1000).toF
 const date = t => new Date(t*1000).toLocaleString('zh-CN',{hour12:false});
 const cost = s => s.calls && (s.unknown||0)<s.calls ? cash(s.cost||0) : '—';
 const success = t => percent(t.calls-(t.failures||0),t.calls);
-const groupName = m=>m.name+' · '+roles[m.role]+' / '+modes[m.provider];
+const platform = m=>m.platform||modes[m.provider];
+const groupName = m=>m.name+' · '+roles[m.role]+' / '+platform(m);
 const metric = key => data.series.map(item=>item[key]||0);
 const view = $('view');
-let data, days=30, current='overview', charts=[], sequence=0, timer, dirty=false;
+let data, usageStale=false, days=30, current='overview', charts=[], sequence=0, timer, dirty=false;
 const section = () => Object.hasOwn(labels,location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
 function iconsIn(root) {
   root.querySelectorAll('[data-icon]').forEach(el=>el.style.setProperty('--img','url("/admin/icons/'+el.dataset.icon+'.svg")'));
@@ -47,10 +48,23 @@ function logout() {
   document.body.replaceChildren();
   location.replace('/workspace/');
 }
+let entryExpired=false;
+function showExpiredEntry() {
+  entryExpired=true;
+  $('login').hidden=false;
+  $('entry-note').hidden=true;
+  $('secret').value=$('confirmation').value='';
+  for(const field of $('login-form').elements) field.disabled=true;
+  $('login-error').textContent='登录入口已失效。请重新双击「打开 ArtNow 后台.command」，在新页面完成验证。';
+}
 async function api(path,body) {
   const res=await fetch('/ops/'+path,{method:body?'POST':'GET',
     headers:{'X-ArtNow-Admin':'1','Content-Type':'application/json'},
     body:body?JSON.stringify(body):undefined});
+  if(res.status===404 && (path==='login' || (path==='access' && !data))) {
+    showExpiredEntry();
+    throw Error($('login-error').textContent);
+  }
   const value = await res.json();
   if (!res.ok) {
     if ((res.status===401 || res.status===404) && path!=='login') logout();
@@ -65,6 +79,7 @@ async function load() {
     const response = await api('overview?days='+days);
     if(version!==sequence) return;
     data=response;
+    usageStale=false;
     $('login').hidden=true;
     $('console').hidden=false;
     render();
@@ -79,6 +94,7 @@ async function start() {
   if (access.active) return load();
   $('login').hidden=false;
   $('email').value=access.email;
+  $('remember').checked=access.remembered;
   if (access.setup) {
     $('login-title').textContent='设置超级管理员密码';
     $('confirm-block').hidden=false;
@@ -87,17 +103,38 @@ async function start() {
     $('secret').minLength=10;
     $('login-form').querySelector('button').textContent='设置密码并登录';
   }
+  // Read-only checks never extend the server's entry lifetime.
+  const checkEntry=async()=>{
+    if(entryExpired || document.hidden || $('login').hidden || $('login-form').querySelector('button').disabled) return;
+    try {
+      const current=await api('access');
+      if(current.active) location.reload();
+      else if(current.setup!==access.setup) showExpiredEntry();
+    } catch { /* A transient network error can be retried on submit. */ }
+  };
+  const expiryCheck=setInterval(()=>{
+    if(entryExpired || $('login').hidden) {
+      clearInterval(expiryCheck);
+      document.removeEventListener('visibilitychange',checkEntry);
+    } else checkEntry();
+  },60000);
+  document.addEventListener('visibilitychange',checkEntry);
   $('login-form').onsubmit=async e=>{
     e.preventDefault();
     const button=e.target.querySelector('button');
+    if(entryExpired || button.disabled) return;
     button.disabled=true;
+    $('login-error').textContent='';
     try {
+      const current=await api('access');
+      if(current.active) return location.reload();
+      if(current.setup!==access.setup) return showExpiredEntry();
       await api('login',{email:$('email').value,password:$('secret').value,
-        confirmation:$('confirmation').value,setup:access.setup});
+        confirmation:$('confirmation').value,setup:access.setup,remember:$('remember').checked});
       $('secret').value=$('confirmation').value='';
       await load();
     } catch(err){$('login-error').textContent=err.message;}
-    finally{button.disabled=false;}
+    finally{button.disabled=entryExpired;}
   };
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
@@ -135,7 +172,7 @@ window.addEventListener('hashchange',()=>{
   if(!data) return;
   $('message').hidden=true;
   if(!canLeave()){history.replaceState(null,'','#'+current);return;}
-  render();
+  if(usageStale) load(); else render();
   window.scrollTo(0,0);
 });
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true;}});
@@ -216,7 +253,7 @@ const items = (obj,fields)=>Object.entries(fields).map(([key,label])=>[label,obj
 function modelTable() {
   return table('各模型运行情况',['模型 / 来源','用途','调用','成功率','输入 Token','输出 Token','P95 耗时','已计费用','未计价'],
     data.models.map(m=>{const t=m.stats;return [
-      esc(m.name)+'<small>'+esc(modes[m.provider])+'</small>',roles[m.role],num(t.calls),success(t),
+      esc(m.name)+'<small>'+esc(platform(m))+'</small>',roles[m.role],num(t.calls),success(t),
       t.missingTokens===t.calls?'—':num(t.tokensIn),t.missingTokens===t.calls?'—':num(t.tokensOut),
       duration(m.p95),cost(t),num(t.unknown)];}),
     '调用按实际请求计，包括重试、备用识别和管理员测试。Token 仅累计有记录的部分。P95 表示 95% 的请求在该时间内完成。');
@@ -294,7 +331,7 @@ function usage(t) {
 function logs() {
   return table('最近调用',['时间','模型 / 用途','来源','账号','输入 / 输出 Token','耗时','费用','状态'],
     data.logs.map(r=>[date(r.at),esc(r.model)+'<small>'+roles[r.role]+' · '+esc(actions[r.task]||r.task)+'</small>',
-      modes[r.provider],esc(r.owner),[r.input_tokens,r.output_tokens].map(v=>v==null?'—':num(v)).join(' / '),
+      esc(platform(r)),esc(r.owner),[r.input_tokens,r.output_tokens].map(v=>v==null?'—':num(v)).join(' / '),
       duration(r.duration),cash(r.cost),r.ok?'<span class="text-success">成功</span>':'<span class="text-danger">'+esc(r.error)+'</span>']),
     '显示最近 200 次调用。未计价显示为 —。此处不记录提示词、图片或生成内容。',
     '<div class="d-flex gap-2"><input class="form-control form-control-sm" id="find" placeholder="模型、用户或状态" aria-label="搜索调用"><button class="btn btn-sm" id="csv">下载 CSV</button></div>');
@@ -308,47 +345,104 @@ function toggle(name,label) {
 function saveRow() {
   return '<div class="save-row full"><span class="meta">保存后仅影响新请求，历史账单不变。</span><button type="button" id="reset" class="btn">还原</button><button class="btn btn-primary" type="submit">保存设置</button></div>';
 }
-function settings() {
-  const fields = Object.entries(roles).map(([role,name])=>{
-    const conf=data.config[role];
-    const isPhoto=role==='vision', isImage=role==='image';
-    return `<article class="card">
-      <div class="card-header"><h2 class="card-title">${icon(isPhoto||isImage?'photo-scan':'text-size')}　${name}</h2>
-      <button type="button" data-test="${role}" class="btn btn-sm">测试已保存配置</button></div>
-      <div class="card-body">
-        <div class="meta">${isImage?'仅在用户确认后发送参考图与提示词。支持官方服务和兼容中转。':isPhoto?'读取缩小的图片并给出画面描述、标题与短句。':'用于改写、换文案及可选的识图后润色。'}</div>
-        <label>运行方式<select name="${role}.mode" class="form-select">
-          ${isImage?'':'<option value="local">本机 · '+(isPhoto?'Qwen3-VL-2B':'本地文字服务')+'</option>'}
-          <option value="api">${isImage?'官方或中转接口':'OpenAI 兼容接口'}</option>
+function providerInfo(value) {
+  try {
+    const {hostname,host,origin,pathname}=new URL(value);
+    if(origin==='https://api.atlascloud.ai') return {label:'Atlas Cloud',protocol:'atlas'};
+    if(hostname==='api.openai.com') return {label:'OpenAI',protocol:'openai'};
+    if(hostname==='generativelanguage.googleapis.com') return {label:'Google Gemini',protocol:'gemini'};
+    if(/^ark\.[a-z0-9-]+\.volces\.com$/.test(hostname)) return {label:'火山方舟',protocol:'seedream'};
+    return {label:host,protocol:pathname.endsWith(':generateContent')?'gemini':null};
+  } catch {return {};}
+}
+function serviceFields(role,prefix,conf) {
+  const isPhoto=role==='vision', isImage=role==='image', name=roles[role];
+  return `<div class="card-body">
+    <div class="remote" id="${prefix}-remote">
+      <label>接口地址<input type="url" class="form-control" name="${prefix}.url" maxlength="500" autocomplete="off" list="${prefix}-addresses" value="${conf.mode==='api'?esc(conf.url):''}" placeholder="粘贴平台提供的 API 地址"></label>
+      <datalist id="${prefix}-addresses">
+        <option value="https://api.atlascloud.ai/api/v1">Atlas Cloud</option>
+        <option value="https://api.openai.com/v1">OpenAI</option>
+        ${isImage?'<option value="https://ark.cn-beijing.volces.com/api/v3">火山方舟</option><option value="https://generativelanguage.googleapis.com/v1beta">Google Gemini</option>':''}
+      </datalist>
+      <div class="model-entry">
+        <div class="model-head"><label for="${prefix}-key">API 密钥</label>
+          <button hidden type="button" class="btn btn-link btn-sm" data-verify="${prefix}" title="只读验证，不生成内容">验证密钥</button>
+        </div>
+        <input id="${prefix}-key" autocomplete="new-password" type="password" class="form-control" name="${prefix}.key" maxlength="2048">
+        <div role="status" class="feedback-line" id="${prefix}-verification"></div>
+      </div>
+      <div class="model-entry">
+        <div class="model-head"><label for="${prefix}-model">模型</label>
+          <button class="btn btn-link btn-sm" type="button" data-sync="${prefix}">${icon('refresh')}同步最新模型</button>
+        </div>
+        <div class="model-picker">
+          <input class="form-control" id="${prefix}-model" name="${prefix}.model" maxlength="128" autocomplete="off" value="${conf.mode==='api'?esc(conf.model):''}" placeholder="同步后选择，或填写模型 ID">
+          <button hidden type="button" class="btn btn-icon" data-pick aria-expanded="false" aria-controls="${prefix}-choices" aria-label="展开或收起模型列表">⌄</button>
+        </div>
+        <div class="model-choices" id="${prefix}-choices" hidden>
+          <input type="search" id="${prefix}-filter" class="form-control form-control-sm" placeholder="搜索模型" aria-label="搜索${name}模型">
+          <select id="${prefix}-list" class="form-select" aria-label="选择${name}模型"></select>
+        </div>
+        <div id="${prefix}-result" role="status" class="meta feedback-line"></div>
+      </div>
+    </div>
+    <div id="${prefix}-probe" class="probe">
+      <button type="button" data-test="${prefix}" class="btn btn-sm btn-outline-primary">测试连接</button>
+      <span class="meta" id="${prefix}-notice"></span>
+      <div role="status" class="feedback-line" id="${prefix}-test"></div>
+    </div>
+    <details class="model-advanced" id="${prefix}-advanced">
+      <summary>高级设置</summary>
+      <div class="advanced-body">
+        <label>服务方式<select name="${prefix}.mode" class="form-select">
+          ${isImage?'':'<option value="local">使用本机模型</option>'}
+          <option value="api">使用 API</option>
           <option value="off">${isImage?'关闭生图':isPhoto?'仅快速推荐':'关闭文字模型'}</option>
         </select></label>
-        <div class="remote" id="${role}-remote">
-          ${isImage?`<label>接口格式<select name="image.protocol" class="form-select">
+        <div id="${prefix}-options" class="advanced-body">
+          <label>平台别名<input class="form-control" name="${prefix}.name" maxlength="60" value="${esc(conf.name)}" placeholder="选填，默认根据地址识别"></label>
+          ${isImage?`<label>接口格式<select name="${prefix}.protocol" class="form-select">
             <option value="openai">GPT Image · OpenAI Images Edits</option>
             <option value="seedream">Seedream · 火山方舟</option>
             <option value="gemini">Nano Banana · Gemini</option>
-          </select></label><div class="meta" id="image-format"></div>`:''}
-          <label>模型 ID<input class="form-control" name="${role}.model" maxlength="128" value="${conf.mode==='api'?esc(conf.model):''}" placeholder="服务商提供的模型 ID"></label>
-          <label>接口地址<input type="url" class="form-control" name="${role}.url" value="${conf.mode==='api'?esc(conf.url):''}" placeholder="https://example.com/v1"></label>
-          <label>API 密钥<input autocomplete="new-password" type="password" class="form-control" name="${role}.key" placeholder="${conf.hasKey?'已配置 · 留空保留':'允许本机免密服务留空'}"></label>
-          ${conf.hasKey?'<label class="form-check"><input type="checkbox" class="form-check-input" name="'+role+'.clearKey">清除已保存的密钥</label>':''}
-          <div class="meta">更换地址或接口格式须重新填密钥。切回本机或关闭会移除该接口配置。</div>
+            <option value="atlas">Atlas Cloud · 参考图编辑</option>
+          </select></label><div class="meta" id="${prefix}-format"></div>`:''}
+          ${conf.hasKey?'<label class="form-check"><input type="checkbox" class="form-check-input" name="'+prefix+'.clearKey">清除已保存的密钥</label>':''}
+          <div class="meta">更换地址或协议需重填密钥。停用或切回本机并保存后会清除密钥。</div>
         </div>
-        <div id="${role}-local" class="meta"></div>
-        <div class="pair" id="${role}-rates">
-          ${amount(role+'.input','输入 · 元 / 百万 Token',conf.rates.input)}
-          ${amount(role+'.output','输出 · 元 / 百万 Token',conf.rates.output)}
-          ${amount(role+'.call','固定费用 · 元 / 次',conf.rates.call)}
-          ${isPhoto||isImage?amount(role+'.image','图像费用 · 元 / 张',conf.rates.image):''}
+        <div class="pair" id="${prefix}-rates">
+          ${amount(prefix+'.input','输入 · 元 / 百万 Token',conf.rates.input)}
+          ${amount(prefix+'.output','输出 · 元 / 百万 Token',conf.rates.output)}
+          ${amount(prefix+'.call','固定费用 · 元 / 次',conf.rates.call)}
+          ${isPhoto||isImage?amount(prefix+'.image','图像费用 · 元 / 张',conf.rates.image):''}
+          <span class="meta full">各项费率相加，留空为未计价，免费填 0。按 Token 计费时避免重复填写图片费。</span>
         </div>
-      </div><div class="card-footer" id="${role}-test">测试会发起实际请求并计入用量。${isImage?'用内置山景图生成 1 张，可能产生费用。':isPhoto?'使用内置山景图。':'使用内置英文短句。'}</div></article>`;
-  }).join('');
-  return `<form class="settings" id="config">
-    <div class="help full">按人民币填入真实费率。各项相加，图像已按 Token 计费时请勿重复填单图费。全部留空为未计价，明确免费可填 0。配置外部接口后，相应内容会发送至所选服务。</div>
+      </div>
+    </details>
+  </div>`;
+}
+function settings() {
+  const fields=Object.entries(roles).map(([role,name])=>
+    `<article class="card service-card" id="${role}-card">
+      <div class="card-header"><h2 class="card-title">${icon(role==='text'?'text-size':'photo-scan')}　${name}</h2>
+        <button type="button" class="btn btn-sm btn-outline-primary" data-add="${role}">＋ 接入 API</button>
+      </div>
+      <div class="profile-list" aria-label="${name}配置"></div>
+      <div class="profile-actions">
+        <button type="button" data-default class="btn btn-sm btn-primary">设为默认</button>
+        <button type="button" data-clone class="btn btn-sm">同平台新增</button>
+        <button type="button" data-remove class="btn btn-sm btn-ghost-danger">移除</button>
+      </div>
+      <div class="profiles"></div>
+    </article>`).join('');
+  return `<form class="settings model-settings" id="config" novalidate>
+    <div class="help full">每类可接入多个平台。设为默认并保存后，工作台才会使用该模型。</div>
     ${fields}
+    <div class="model-extras full">
     ${card('费用提醒',amount('budget','月预算 · 元',data.config.budget)+'<span class="meta">总览和成本分析中显示本月已计费用与预算进度。</span>')}
     ${card('最近设置变更',data.audit.slice(0,4).map(row=>'<div class="barline"><span>'+date(row.at)+'</span><span>'+esc(row.details.split(',').map(s=>actions[s]||s).join('、')||'保存配置')+'</span></div>').join('')||'<span class="meta">暂无变更</span>')}
-    ${saveRow()}</form>`;
+    </div>${saveRow()}</form>`;
 }
 function skills(t) {
   return `<form class="settings" id="config">
@@ -366,92 +460,343 @@ function skills(t) {
     ${card('技能调用趋势',chart([['带技能的模型请求',metric('skillCalls')]],{type:'bar'}),'wide')}
     ${card('调用覆盖',bars([['使用技能',t.skillCalls],['所有模型请求',t.calls]]),'narrow')}`;
 }
+// Each profile keeps its own form, test result and model list while editing.
+function bindProfiles(form,role,input,number) {
+  const card=$(role+'-card'), find=selector=>card.querySelector(selector);
+  const list=find('.profile-list'), panes=find('.profiles');
+  const makeDefault=find('[data-default]'), clone=find('[data-clone]'), remove=find('[data-remove]');
+  let primary, selected, counter=0;
+  const entries=[];
+  function refresh() {
+    for(const item of entries) {
+      item.pane.hidden=item!==selected;
+      item.button.setAttribute('aria-pressed',String(item===selected));
+      item.badge.hidden=entries.length<2||item!==primary;
+    }
+    makeDefault.hidden=remove.hidden=selected===primary;
+    clone.hidden=selected.field('mode').value!=='api'||!selected.field('url').value||!selected.field('model').value;
+    find('.profile-actions').hidden=makeDefault.hidden && clone.hidden;
+    find('[data-add]').textContent=entries.some(e=>e.field('mode').value==='api')?'＋ 新增':'＋ 接入 API';
+  }
+  function add(conf,copyFrom,typedKey,available) {
+    const prefix=counter===0?role:role+'-'+counter;
+    counter++;
+    const field=k=>input(prefix+'.'+k);
+    const pane=document.createElement('section');
+    pane.innerHTML=serviceFields(role,prefix,conf);
+    panes.append(pane);
+    iconsIn(pane);
+    const button=document.createElement('button');
+    button.type='button';
+    button.dataset.profile=prefix;
+    button.innerHTML='<span><b></b><small></small></span><span class="profile-state"><span class="badge bg-blue-lt">默认</span><small></small></span>';
+    const badge=button.querySelector('.badge');
+    list.append(button);
+    function draft() {
+      const item={id:conf.id,copyFrom,rates:{}};
+      for(const key of ['name','mode','model','url','key']) item[key]=field(key).value.trim();
+      item.clearKey=!!field('clearKey')?.checked;
+      if(role==='image') item.protocol=field('protocol').value;
+      for(const k of ['input','output','call','image']) item.rates[k]=number(prefix+'.'+k);
+      return item;
+    }
+    const entry={conf,field,pane,button,badge,draft};
+    entries.push(entry);
+    if(!primary) primary=selected=entry;
+    button.onclick=()=>{selected=entry;refresh();};
+    if(typedKey) field('key').value=typedKey;
+    entry.catalog=bindService(form,role,prefix,conf,input,draft,pane,
+                              button.querySelector('.profile-state small'),available);
+    function label() {
+      const mode=field('mode').value;
+      const platform=providerInfo(field('url').value);
+      const remote=mode==='api';
+      const title=remote?field('name').value.trim()||platform.label||'新模型':mode==='local'?'本机模型':role==='vision'?'快速推荐':'未启用';
+      const subtitle=remote?field('model').value.trim()||'待选择':mode==='local'?(role==='vision'?'从底图提取画面内容':'为画稿撰写和改写文案'):role==='vision'?'根据画面色彩推荐文案':'接入后可根据底图生成风格图';
+      button.querySelector('b').textContent=title;
+      button.querySelector('small').textContent=subtitle;
+      button.title=title+' · '+subtitle;
+      if(selected===entry) refresh();
+    }
+    pane.addEventListener('input',label);
+    pane.addEventListener('change',label);
+    label();
+    return entry;
+  }
+  for(const conf of [data.config[role],...data.config.alternates[role]]) add(conf);
+  function create(same) {
+    const conf={id:crypto.randomUUID(),mode:'api',protocol:'openai',rates:{}};
+    let source,typedKey;
+    if(same) {
+      const row=selected.draft();
+      Object.assign(conf,{name:row.name,url:row.url,protocol:row.protocol});
+      if(!row.clearKey) {
+        typedKey=row.key;
+        if(selected.conf.hasKey && selected.conf.url===row.url.replace(/\/+$/,'') && selected.conf.protocol===row.protocol) {
+          source=row.copyFrom||row.id;
+          conf.hasKey=true;
+          conf.url=selected.conf.url;
+        }
+      }
+    }
+    dirty=true;
+    selected=add(conf,source,typedKey,same?selected.catalog():null);
+    refresh();
+    list.scrollTop=list.scrollHeight;
+    selected.field(same?'model':'url').focus();
+  }
+  find('[data-add]').onclick=()=>create(false);
+  clone.onclick=()=>create(true);
+  makeDefault.onclick=()=>{dirty=true;primary=selected;refresh();};
+  remove.onclick=()=>{
+    if(selected===primary || !confirm('移除当前模型配置？保存设置后生效，历史调用记录会保留。')) return;
+    dirty=true;
+    entries.splice(entries.indexOf(selected),1);
+    selected.pane.remove();
+    selected.button.remove();
+    selected=primary;
+    refresh();
+  };
+  refresh();
+  return {
+    save(payload) {
+      payload[role]=primary.draft();
+      payload.alternates[role]=entries.filter(item=>item!==primary).map(item=>item.draft());
+    },
+    reveal(field) {entries.find(entry=>entry.pane.contains(field))?.button.click();}
+  };
+}
+
 function bindForm() {
   const form=$('config');
   if (!form) return;
   const input=name=>form.elements.namedItem(name);
   const number=name=>input(name)?.value?Number(input(name).value):null;
   const settingsPage=current==='settings';
-  if (settingsPage) for (const role of Object.keys(roles)) {
-    const select=input(role+'.mode');
-    const conf=data.config[role];
-    function update() {
-      const remote=select.value==='api';
-      $(role+'-remote').hidden=!remote;
-      $(role+'-rates').hidden=select.value==='off';
-      for(const field of ['url','model']) {
-        const control=input(role+'.'+field);
-        control.disabled=!remote;
-        control.required=remote;
-      }
-      $(role+'-local').hidden=remote;
-      $(role+'-local').textContent=select.value==='off'?'该模型不发起调用。':conf.mode==='local'?
-        [conf.model,conf.url].filter(Boolean).join(' · '):'保存后使用本机默认配置。';
-    }
-    if(role==='image'){
-      const protocol=input('image.protocol');
-      protocol.value=conf.protocol;
-      const describe=()=>{
-        const [base,hint]={
-          openai:['https://api.openai.com/v1','/images/edits · multipart · Bearer · 返回 b64_json'],
-          seedream:['https://ark.cn-beijing.volces.com/api/v3','/images/generations · 2K · Bearer · 返回 b64_json'],
-          gemini:['https://generativelanguage.googleapis.com/v1beta','/models/{模型 ID}:generateContent · x-goog-api-key · 返回 inlineData']
-        }[protocol.value];
-        input('image.url').placeholder=base;
-        $('image-format').textContent='填写基础地址，自动补齐 '+hint;
-      };
-      protocol.onchange=()=>{
-        describe();
-        for(const k of ['model','url','key','input','output','call','image']) input('image.'+k).value='';
-      };
-      describe();
-    }
-    select.value=conf.mode;
-    select.onchange=()=>{
-      for(const key of ['input','output','call','image']) if(input(role+'.'+key)) input(role+'.'+key).value='';
-      update();
-    };
-    update();
-  }
-  form.oninput=()=>{dirty=true;};
+  const groups=settingsPage?Object.keys(roles).map(role=>bindProfiles(form,role,input,number)):[];
+  form.oninput=e=>{if(e.target.name) dirty=true;};
   $('reset').onclick=()=>{dirty=false;render();};
   form.onsubmit=async e=>{
     e.preventDefault();
     const payload=structuredClone(data.config);
     if (settingsPage) {
       payload.budget=number('budget');
-      payload.image.protocol=input('image.protocol').value;
-      for(const role of Object.keys(roles)) {
-        const item=payload[role];
-        for(const key of ['mode','model','url','key']) item[key]=input(role+'.'+key).value;
-        item.clearKey=input(role+'.clearKey')?.checked||false;
-        for(const k of ['input','output','call','image']) item.rates[k]=number(role+'.'+k);
+      const invalid=form.querySelector(':invalid');
+      if(invalid) {
+        groups.forEach(group=>group.reveal(invalid));
+        const details=invalid.closest('details');
+        if(details) details.open=true;
+        invalid.reportValidity();
+        return;
       }
+      groups.forEach(group=>group.save(payload));
     } else {
       for(const key of ['skill','refine']) payload[key]=input(key).checked;
     }
     const save=form.querySelector('[type=submit]');
     save.disabled=true;
+    form.inert=true;
     try {
       await api('config',payload);
       dirty=false;
       await load();
       notify('已保存，新请求将使用更新后的设置。');
     } catch(err){notify(err.message,true);}
-    finally{save.disabled=false;}
+    finally{save.disabled=false;form.inert=false;}
   };
-  form.querySelectorAll('[data-test]').forEach(b=>b.onclick=async()=>{
-    if (dirty) return notify('请先保存设置，再测试新配置。',true);
-    if(b.dataset.test==='image'&&!confirm('测试会将内置山景图发送至已保存的服务并生成 1 张图片，可能产生费用。继续吗？')) return;
-    b.disabled=true;
-    const role=b.dataset.test, msg=$(role+'-test');
-    msg.textContent='正在发送测试请求…';
+}
+
+function bindService(form,role,prefix,conf,input,draft,pane,status,available) {
+  const el=key=>pane.querySelector('#'+prefix+'-'+key), field=key=>input(prefix+'.'+key);
+  const revision=data.config.revision;
+  const mode=field('mode'), url=field('url'), key=field('key'), model=field('model');
+  const sync=pane.querySelector('[data-sync]'), test=pane.querySelector('[data-test]');
+  const list=el('list'), filter=el('filter'), choices=el('choices');
+  const result=el('result'), sample=el('test');
+  const verify=pane.querySelector('[data-verify]'), verification=el('verification');
+  const atlasURL=()=>providerInfo(url.value).protocol==='atlas';
+  const pick=pane.querySelector('[data-pick]');
+  function setList(open) {
+    choices.hidden=!open;
+    pick.setAttribute('aria-expanded',String(open));
+    if(open) {
+      filter.value='';
+      showMatches();
+    }
+  }
+  pick.onclick=()=>setList(choices.hidden);
+  choices.onkeydown=e=>{
+    if(e.key==='Escape'){e.preventDefault();setList(false);model.focus();}
+  };
+  const protocol=field('protocol'), clear=field('clearKey');
+  let ids=[], syncedAt, epoch=0, testEpoch=0, pending=false;
+  const message=(node,text,state='')=>{node.textContent=text;node.dataset.state=state;};
+  function testMessage(text,state='') {
+    message(sample,text,state);
+    message(status,state==='ok'?'已连通':state==='error'?'测试失败':text?'测试中':'',state);
+    status.title=text;
+  }
+  const last=conf.lastTest;
+  if(last) testMessage('上次测试'+(last.ok?'已连通':'失败')+' · '+date(last.at)+' · '+duration(last.ms),last.ok?'ok':'error');
+  function invalidate(listToo) {
+    testEpoch++;
+    testMessage('');
+    if(!listToo) return;
+    epoch++;
+    message(verification,'');
+    ids=[];
+    setList(false);pick.hidden=true;
+    list.replaceChildren();
+    filter.value='';
+    message(result,'');
+  }
+  function controls() {
+    const remote=mode.value==='api', off=mode.value==='off';
+    const atlas=remote&&atlasURL();
+    verify.hidden=!atlas;
+    verify.disabled=pending;
+    el('options').hidden=!remote;
+    el('notice').textContent=remote?(role==='image'?'试生成 1 张，可能收费':role==='vision'?'识别示例图，可能收费':'试写短句，可能收费'):'仅在本机测试';
+    const same=conf.hasKey && url.value.trim().replace(/\/+$/,'')===conf.url && (!protocol || protocol.value===conf.protocol);
+    el('remote').hidden=!remote;
+    el('rates').hidden=el('probe').hidden=off;
+    url.disabled=model.disabled=!remote;
+    for(const rate of el('rates').querySelectorAll('input')) rate.disabled=off;
+    url.required=model.required=remote;
+    if(clear) {
+      clear.closest('label').hidden=!same;
+      if(!same) clear.checked=false;
+    }
+    key.disabled=!!clear?.checked;
+    key.placeholder=clear?.checked?'保存后清除':same?'已保存，留空保留':atlas?'填写 Atlas Cloud 模型密钥':'粘贴 API 密钥';
+    test.disabled=off||pending;
+    sync.disabled=!remote||pending;
+  }
+  function showMatches() {
+    const q=filter.value.trim().toLowerCase();
+    const matches=ids.filter(id=>id.toLowerCase().includes(q));
+    list.replaceChildren(new Option(matches.length?'选择模型（'+matches.length+'）':'没有匹配的模型',''),
+      ...matches.map(id=>new Option(id,id)));
+    list.disabled=!matches.length;
+    if(matches.includes(model.value)) list.value=model.value;
+  }
+  function showCatalog(response) {
+    ids=response.models;
+    syncedAt=response.at;
+    pick.hidden=false;
+    filter.hidden=ids.length<=8;
+    setList(true);
+    message(result,'已同步 '+ids.length+' 个'+(atlasURL()?'公开':'')+'模型','ok');
+    result.title=date(syncedAt)+(response.ms==null?'':' · '+duration(response.ms));
+  }
+  if(available) showCatalog(available);
+  filter.oninput=showMatches;
+  filter.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();list.focus();}};
+  list.onchange=()=>{
+    if(!list.value) return;
+    model.value=list.value;
+    model.dispatchEvent(new Event('input',{bubbles:true}));
+    setList(false);
+  };
+  function describe() {
+    const [base,hint]={
+      openai:['https://api.openai.com/v1','/images/edits · Bearer'],
+      seedream:['https://ark.cn-beijing.volces.com/api/v3','/images/generations · Bearer'],
+      gemini:['https://generativelanguage.googleapis.com/v1beta','/models/{模型 ID}:generateContent · x-goog-api-key'],
+      atlas:['https://api.atlascloud.ai/api/v1','/model/generateImage · Bearer']
+    }[protocol.value];
+    url.placeholder=base;
+    el('format').textContent=protocol.value==='atlas'?'自动上传参考图并等待单张编辑结果。':'填写基础地址，自动补齐 '+hint;
+  }
+  function detectFormat() {
+    if(!protocol) return;
+    const detected=providerInfo(url.value).protocol;
+    if(detected || protocol.value==='atlas') protocol.value=detected||'openai';
+    describe();
+  }
+  if(protocol) {
+    protocol.value=conf.protocol;
+    protocol.onchange=()=>{
+      const detected=providerInfo(url.value).protocol;
+      if((detected && detected!==protocol.value)||protocol.value==='atlas') url.value='';
+      if(protocol.value==='atlas') url.value='https://api.atlascloud.ai/api/v1';
+      key.value='';
+      describe();invalidate(true);controls();
+    };
+    detectFormat();
+  }
+  mode.value=conf.mode;
+  mode.onchange=()=>{
+    for(const k of ['input','output','call','image']) if(field(k)) field(k).value='';
+    invalidate(true);controls();
+  };
+  for(const control of [url,key,clear]) if(control) control.oninput=()=>{
+    if(control===url || clear?.checked) key.value='';
+    if(control===url) {
+      if(protocol && !providerInfo(url.value).protocol && providerInfo(conf.url).protocol) protocol.value='openai';
+      detectFormat();
+    }
+    if(control!==url && atlasURL()) {
+      message(verification,'');
+      epoch++;
+      invalidate(false);
+      if(!ids.length) message(result,'');
+    } else invalidate(true);
+    controls();
+  };
+  model.oninput=()=>{
+    invalidate(false);setList(false);
+    list.value=ids.includes(model.value)?model.value:'';
+  };
+  controls();
+  async function probe(listing) {
+    if(pending || mode.value==='off') return;
+    if(mode.value==='api' && (!url.reportValidity() || (!listing && !model.reportValidity()))) return;
+    if(!listing && role==='image' && !confirm('将内置山景图发往当前填写的服务，实际生成 1 张图片，可能产生费用。继续测试？')) return;
+    const feedback=listing?(text,state)=>message(result,text,state):testMessage;
+    const version=listing?epoch:testEpoch;
+    const valid=()=>pane.isConnected && version===(listing?epoch:testEpoch);
+    pending=true;
+    controls();
+    feedback(listing?'正在同步模型列表…':'正在测试连接…');
     try {
-      const r=await api('test',{role,confirmed:role==='image',revision:data.config.revision});
-      msg.textContent='已连通 · '+duration(r.ms)+' · '+r.sample;
-    } catch(e){msg.textContent=e.message;}
-    finally {b.disabled=false;}
-  });
+      const response=await api(listing?'models':'test',{
+        role,revision,draft:listing && atlasURL()?{...draft(),key:'',clearKey:true}:draft(),confirmed:!listing && role==='image'
+      });
+      if(!valid()) return;
+      if(listing) {
+        showCatalog(response);
+      } else {
+        feedback('已连通 · '+duration(response.ms)+' · '+response.sample,'ok');
+      }
+    } catch(err) {
+      if(valid()) feedback((err instanceof TypeError?'连接中断，请检查工作台服务。':err.message)+
+        (listing && ids.length?' 仍显示上次同步的列表。':''),'error');
+    } finally {
+      if(!listing) usageStale=true;
+      pending=false;
+      if(pane.isConnected) controls();
+    }
+  }
+  verify.onclick=async()=>{
+    if(pending || !atlasURL() || !url.reportValidity()) return;
+    const version=epoch;
+    pending=true;
+    controls();
+    message(verification,'正在验证密钥…');
+    try {
+      await api('verify',{role,revision,draft:draft()});
+      if(version===epoch) message(verification,'密钥有效','ok');
+    } catch(err) {
+      if(version===epoch) message(verification,err.message,'error');
+    } finally {
+      pending=false;
+      if(pane.isConnected) controls();
+    }
+  };
+  sync.onclick=()=>probe(true);
+  test.onclick=()=>probe(false);
+  return ()=>ids.length?{models:ids,at:syncedAt}:null;
 }
 function render() {
   current=section();
@@ -466,7 +811,7 @@ function render() {
   });
   $('range').hidden=current==='settings';
   $('range').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.days===days)));
-  $('period').innerHTML='<span>'+(current==='settings'?'配置识图、文字服务与成本核算':data.days[0]+' 至 '+data.days.at(-1))+'</span><span>更新于 '+date(data.generated)+'</span>';
+  $('period').innerHTML='<span>'+(current==='settings'?'管理默认模型与费用':data.days[0]+' 至 '+data.days.at(-1))+'</span><span>更新于 '+date(data.generated)+'</span>';
   view.innerHTML={overview,models,cost:costs,usage,users,logs,settings,skills}[current](data.totals);
   iconsIn(view);
   queue.forEach(draw=>draw());
@@ -484,4 +829,4 @@ function render() {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
 }
-start().catch(logout);
+start().catch(()=>{if(!entryExpired) logout();});

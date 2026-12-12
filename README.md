@@ -23,6 +23,12 @@ python3 studio/launcher.py
 
 画布、项目存取以及 PNG、SVG 导出可以本地运行。原生 OCR 和实况照片辅助功能需要 macOS。视频导出需要额外的系统工具。
 
+## 人物避让与风格预览
+
+在 macOS 完整工作台中上传或更换底图，系统会在本机检测人脸、人体和人物轮廓。视觉风格面板对裁切处理后的底图重新检测，可通过「避开人物」开关控制。应用风格、再次抽卡时，自动排版的文字会避开检测区域。空间不足时，尝试精简文案或换个构图。识别可能遗漏小人物或特殊造型，可用工具栏的「画避让区」补画范围。人物检测使用本机 Swift 和 Vision，无需生图 API。
+
+「应用风格」固定在面板下方。生图服务关闭时可复制提示词或导入图片，管理员配置好生图服务后，点击「重新检查」即可更新按钮状态。检查操作不会发送图片或发起生图。
+
 ## ARTNOW 排版工作台集成
 
 已有完整排版工作台的环境可以把同一套风格接入「视觉风格」面板。传入包含 `server.py` 和 `site/styles` 的工作台目录，执行后重新启动该工作台。
@@ -39,6 +45,12 @@ python3 workspace/install.py ../artnow-workbench/whole
 
 「再次抽卡」会先提交正在输入的文字，再对模板内容重新排版。手动添加的文字、图片、符号及编组按原位置保留，无需逐层上锁。系统会在候选版式中优先选择遮挡较少的方案，拥挤的画面仍可能需要微调。前后翻稿会还原每一稿各自的状态。可在安装目录执行 `node checks/layers.cjs` 验证编辑和保存重开。
 
+### 字体试排
+
+在桌面工作台选中文字，打开「画面外观 → 字体搭配」。内置字体旁会用选中文字试排，未选中文字时取当前稿件的标题。浏览和切换分类不会修改作品，点选字体才应用。
+
+工作台新增创意猎人峻黑体和站酷快乐体，适合紧凑的大标题和轻松的短句。字体文件来自 TruPic 的 `server/fonts`，原始文件和随附的 [峻黑体许可](workspace/fonts/HunterNarrowCN-OFL.txt)、[快乐体许可](workspace/fonts/ZCOOLKuaiLe-OFL.txt) 一起安装。已有作品保留原字体标识。可在安装目录运行 `node checks/font-samples.cjs` 验证试排、重新打开作品和四种格式的导出。
+
 ### 看图写文案与作品集扉页
 
 在[工作台](http://127.0.0.1:8778/workspace/)打开[看图写文案](http://127.0.0.1:8778/workspace/#caption)，上传、拖入或粘贴一张 JPG、PNG、WebP 或 AVIF。选中文、中英双语或英文，点选并修改标题和短句后再排版。浏览器先生成长边不超过 832 像素的预览图。默认在本机看图，启用外部接口后会先提示。进入排版时才使用原文件，沿用已有上传积分规则。
@@ -54,12 +66,13 @@ python3 workspace/install.py ../artnow-workbench/whole
 
 只有明确点击生成时才发送长边不超过 1536 像素的 JPEG 参考图与当前提示词。对比原图后可下载或「采用风格图」。在视觉风格面板还需点「应用风格」才会改动画布。文案仍是可编辑图层。未开通服务也可复制提示词，再导入外部生成图。关闭等待无法撤销已发出的请求，系统不自动重试。
 
-「模型设置 → 风格生图」默认关闭，每次启用一个模型。选择服务商实际支持的协议，填入基础地址、模型 ID、密钥和人民币费率。中转站需要兼容以下一种请求和响应格式。
+「模型设置 → 风格生图」默认关闭，可添加多个平台和模型。设为默认并保存后，工作台仅使用该配置。选择服务商实际支持的协议，填入基础地址、模型 ID、密钥和人民币费率。中转站需要兼容以下一种请求和响应格式。
 
 | 协议 | 路径 | 鉴权及返回格式 |
 | --- | --- | --- |
 | [GPT Image](https://developers.openai.com/api/reference/resources/images/methods/edit) | `/v1/images/edits` | Bearer，multipart 文件，返回 `data[0].b64_json` |
 | [Seedream](https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh) | `/api/v3/images/generations` | Bearer，2K 单图，返回 `data[0].b64_json` |
+| [Atlas Cloud](https://www.atlascloud.ai/docs/en/models/image) | `/api/v1/model/generateImage` | Bearer，先上传参考图，异步查询任务，要求模型支持内嵌图片输出 |
 | [Gemini](https://ai.google.dev/gemini-api/docs/image-generation) | `/v1beta/models/{模型 ID}:generateContent` | `x-goog-api-key`，返回 `inlineData` |
 
 可用含版本号的自定义基础地址。服务只接收内嵌图片数据，不自动下载返回链接。管理员测试会使用内置山景图并计入用量。按 Token 计费时生成前无法预估精确费用。可在安装目录运行 `node checks/style-image.cjs` 在独立临时环境用回环模拟服务检查全流程。
@@ -72,13 +85,13 @@ python3 workspace/install.py ../artnow-workbench/whole
 python3 workspace/setup_vision.py
 ```
 
-模型保存在工作台本机数据目录的 `models` 下，亦可通过 `ARTNOW_MODEL_DIR` 指定路径。仅分析时启动推理进程。大模型不可用时，macOS 配合 Swift 和 Vision 在本机识别主体，结合色彩推荐预写文案，界面会标明来源。其他平台缺少识图组件时只能按颜色推荐。
+模型保存在工作台本机数据目录的 `models` 下，亦可通过 `ARTNOW_MODEL_DIR` 指定路径。仅分析时启动推理进程。大模型不可用时，macOS 配合 Swift 和 Vision 在本机识别主体，结合色彩推荐预写文案。其他平台缺少识图组件时只能按颜色推荐。
 
 从已集成的工作台目录运行 `node checks/image-copy.cjs` 验证上传、切换语言、编辑、历史与样稿应用。需 Chrome 和 Playwright。可用 `PLAYWRIGHT_MODULE` 指定模块路径，设置 `REQUIRE_QWEN=1` 以验证实际模型推理。
 
 ### 超级管理员后台
 
-双击仓库根目录的「打开 ArtNow 后台.command」，可启动相邻的 `artnow-workbench/whole` 工作台并打开一次性登录入口。自选工作台安装目录时，进入该目录执行 `python3 admin_open.py`。首次打开由本机所有者为预设的唯一超级管理员设置密码。以后需要从同一启动器打开并输入密码。没有默认密码。
+双击仓库根目录的「打开 ArtNow 后台.command」，可启动相邻的 `artnow-workbench/whole` 工作台并打开一次性登录入口。自选工作台安装目录时，进入该目录执行 `python3 admin_open.py`。首次打开由本机所有者为预设的唯一超级管理员设置密码。没有默认密码。登录时可在个人设备勾选「在此浏览器保留登录入口 30 天」，之后从同一浏览器打开[模型设置](http://127.0.0.1:8778/admin/#settings) 仍需有效管理会话或密码。如未勾选、更换浏览器、账号切换或入口过期，请重新用启动器打开。若端口被占用，以启动器打开的网址为准。在安装目录运行 `python3 admin_open.py --settings` 可在登录后直接进入模型设置。
 
 - 工作台只监听本机回环地址。普通创作账号看不到管理入口，直接访问后台页面、资源或数据接口均返回 404。登录入口 60 秒内可打开一次，须在打开后 10 分钟内完成验证。管理会话有效期 8 小时，退出、切换工作台账号或重启服务后失效。首次设置依赖本机操作系统账号权限，请勿与其他用户共享该系统账号。
 - macOS 数据目录为 `~/Library/Application Support/ArtNow Workbench/`。`artnow-operator.json` 保存随机盐与 scrypt 密码校验值，`models-config.json` 中的服务商密钥以明文保存，两个文件只允许当前系统用户读写。请勿分享这些文件或提交到仓库。
@@ -86,7 +99,23 @@ python3 workspace/setup_vision.py
 
 #### 模型与 Agent Skill
 
-「模型设置」分别选择看图识别和文字生成的服务。默认使用本地 Qwen3-VL 与工作台自带的本地文字接口。可切换到 OpenAI 兼容的 Chat Completions 接口，填写 HTTPS 基地址（如 `https://example.com/v1`）、模型 ID 和密钥。本机调试支持 HTTP 回环地址。保存后用「测试已保存配置」实测，识图用内置山景，文字用英文短句，均计入用量。更换地址请重填密钥。
+「看图识别」「文字生成」「风格生图」各自支持多个平台和模型。默认使用本机识图与本机文字服务，生图默认停用。看图与文字支持 OpenAI 兼容的 Chat Completions 接口，生图接口格式见上表。
+
+1. 点「接入 API」或「新增」，填写 HTTPS 接口地址（如 `https://example.com/v1`）和密钥。系统根据地址识别平台和接口格式。「高级设置」可修改平台别名、服务方式、接口格式和费率。本机调试可用 HTTP 回环地址。点「同平台新增」可复用同一地址和协议下的凭据与本次已同步的列表，模型 ID 和费率单独设置。保存后各条配置的密钥独立，更换地址或协议需重填。
+2. 点「同步最新模型」读取当前密钥可见的列表，不发送图片或生成请求。支持 [OpenAI 兼容列表](https://developers.openai.com/api/reference/resources/models/methods/list)、[火山方舟](https://console.volcengine.com/ark/region%3Acn-beijing/docs/models-api) 与 [Gemini 分页列表](https://ai.google.dev/api/models)。列表未区分全部模型能力，可搜索选择或直接手填 ID，刷新列表不会自动更换模型。
+3. 点「测试连接」实测当前填写的配置，无需先保存。识图和生图使用内置山景，文字使用英文短句。生图需确认后才生成 1 张。测试计入用量，服务商可能收费。配置对应的上次测试状态保留 90 天，更换密钥、地址、协议或模型后需重新测试。
+4. 「设为默认」后点「保存设置」使新请求生效。切换编辑和测试不会改动工作台的默认配置。每类只调用该类的默认项，不轮询其他平台。要移除默认项，请先指定其他配置为默认。
+
+##### Atlas Cloud
+
+三类都可填写 `https://api.atlascloud.ai/api/v1` 或 `https://api.atlascloud.ai/v1`。工作台自动按[官方接口划分](https://www.atlascloud.ai/docs/en/models/get-start)选择对话与生图地址。风格生图由后台自动选择 Atlas Cloud 参考图编辑协议。
+
+- 「同步最新模型」读取[公开模型目录](https://api.atlascloud.ai/api/v1/models)，不向平台发送密钥。按 `model` 字段取 ID，按用途和公开可见性筛选。识图要求支持图片输入，文字要求支持文本输入，生图列出图像编辑候选项。
+- 「验证密钥」只查询[账户接口](https://www.atlascloud.ai/docs/en/public-api/balance)，不向页面返回余额。请使用模型 API 密钥。权限和出图效果需通过「测试连接」另行核对，调用可能收费。
+- 生图前检查模型的公开参数定义，要求支持单张参考图、提示词和 Base64 返回。确认生成后将图片传到[临时上传接口](https://www.atlascloud.ai/docs/en/upload-files)，只提交一次任务，随后[查询任务状态](https://www.atlascloud.ai/docs/en/predictions)。遇到超时请先核对平台任务再决定是否重试。
+- 在安装目录运行 `python3 -B checks/atlas-cloud.py` 检查模拟返回。设置 `ARTNOW_TEST_ATLAS_LIVE=1` 运行 `node checks/model-sync.cjs` 可额外检查官方公开目录，不使用个人密钥。
+
+##### 文案技能
 
 「Agent Skills」默认启用内置的 [hiccai-wenan](https://github.com/laixi969-coder/hiccai-wenan) v4.4.0。服务读取 `workspace/skills/hiccai-wenan/SKILL.md` 及媒体格式参考，按任务选取海报规则，额外加入英语原生短句要求和双语结构校验。识图模型一次生成三组中英文稿，前端切换语言无需重复推理。同一标签页的最近一张图片以摘要匹配，10 分钟内可复用结果。点「换一组」可重新生成，「上一组」可找回刚改过的文案。可选「识图后调用文字模型润色」，文字模型仅接收描述和初稿。单独改写文案也会使用该技能。快速推荐使用预写文案，不计为技能生成。
 
@@ -94,5 +123,5 @@ python3 workspace/setup_vision.py
 
 - 按服务器本地自然日查看最近 7、30 或 90 天。用户按本机账号统计，明细使用匿名编号。留存分母排除尚未度过观察日的账号。作品统计以数据库保留的记录为准。
 - 模型调用按实际尝试记录，含失败、重试和管理员测试。快速推荐保留在明细中，单独统计，不计入模型调用、模型用户或未计价费用。命中缓存不产生新模型请求。看图文案写入区分自动填入和手动选择，均不代表最终导出。调用表不存图片、提示词和文案。调用明细支持搜索和导出最近 200 条 CSV。
-- 单次费用按人民币计算，等于固定费、图片张数乘单图费、输入和输出 Token 各自按百万计费之和。仅填写实际计价的项目，避免图片与 Token 重复计费。全部留空或缺少计费所需用量时显示未计价，免费可明确填 0。历史请求保留当时费率。预算只作提醒，费用估算请与服务商账单核对。工作台积分单独统计。
-- 模型调用从安装本版开始记录。历史作品、用户与事件按已有数据统计。后台测试可在工作台安装目录运行 `node checks/operations.cjs`，使用独立数据库和本机模拟接口。
+- 单次费用按人民币计算，等于固定费、图片张数乘单图费、输入和输出 Token 各自按百万计费之和。仅填写实际计价的项目，避免图片与 Token 重复计费。全部留空或缺少计费所需用量时显示未计价，免费可明确填 0。按用途、模型 ID 和当时的平台名称（未填时为接口主机）分别汇总，建议不同平台使用不同名称。历史请求保留当时费率。预算只作提醒，费用估算请与服务商账单核对。工作台积分单独统计。
+- 模型调用从安装本版开始记录。历史作品、用户与事件按已有数据统计。后台测试可在工作台安装目录运行 `node checks/operations.cjs` 和 `node checks/model-sync.cjs`，使用独立数据库和本机模拟接口。

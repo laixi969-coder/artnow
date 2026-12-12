@@ -61,6 +61,7 @@ async function run(){
     await ui.fill(title,'EDITED');
     await ui.click('#caption-stylize');
     await ui.getByText(/尚未启用生图/).waitFor();
+    assert.doesNotMatch(await ui.innerText('#si-policy'),/管理员|模型|接口/);
     assert(await ui.isDisabled('#si-generate'));
     assert.equal(await ui.locator('#si-style option').count(),21);
     assert.equal(await ui.inputValue('#si-style'),'original');
@@ -77,6 +78,9 @@ async function run(){
     await ui.getByText(/已恢复原图/).waitFor();
     assert.equal(await ui.inputValue(title),'EDITED');
     assert.equal(calls.length,0);
+    await ui.click('#caption-stylize');
+    await ui.waitForSelector('#si-refresh:visible');
+    const unsent=await ui.inputValue('#si-prompt');
     await enter();
     const password=crypto.randomBytes(30).toString('hex');
     await p.fill('#secret',password);
@@ -94,6 +98,7 @@ async function run(){
     };
     await nav('settings');
     const field=k=>'[name="image.'+k+'"]';
+    await p.click('#image-advanced summary');
     await p.selectOption(field('mode'),'api');
     for(const [k,v] of Object.entries({model:'image-demo',url:endpoint,key:'fixture-secret',image:'0.25'}))
       await p.fill(field(k),v);
@@ -107,8 +112,15 @@ async function run(){
     assert.equal(policy.fee,0.25);
     assert.equal((await post(route,{revision:cfg.revision})).status(),400);
     assert.equal((await post(route,{revision:0,confirmed:true})).status(),409);
-    await ui.click('#caption-stylize');
+    await ui.click('#si-refresh');
     await ui.waitForSelector('#si-generate:enabled');
+    assert.doesNotMatch(await ui.innerText('#style-image-dialog'),/image-demo|127\.0\.0\.1/);
+    assert.match(await ui.innerText('#si-policy'),/0\.25.*参考图和提示词.*外部/);
+    await ui.click('#si-recipient summary');
+    assert.match(await ui.innerText('#si-destination'),/127\.0\.0\.1/);
+    await ui.click('#si-recipient summary');
+    assert.equal(await ui.inputValue('#si-prompt'),unsent);
+    assert.equal(calls.length,0);
     const seen=new Set();
     for(const id of await ui.locator('#si-style option').evaluateAll(xs=>xs.map(x=>x.value))){
       await ui.selectOption('#si-style',id);
@@ -151,6 +163,7 @@ async function run(){
     await ui.fill('#si-prompt','FAIL-ME');
     await ui.click('#si-generate');
     await ui.getByText(/未返回可用/).waitFor();
+    assert.doesNotMatch(await ui.innerText('#si-status'),/模型|HTTP|接口/);
     assert(await ui.isHidden('#si-use'));
     await ui.click('#si-cancel');
     assert.equal(await ui.inputValue('#copy-title'),'EDITED');

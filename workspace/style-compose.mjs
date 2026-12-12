@@ -1,3 +1,4 @@
+import { protectStyle } from './site/styles/people.js';
 import { footprint, overlaps } from '../studio/engine/geometry.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -90,8 +91,7 @@ export function composeVisualStyle({
       throw error;
     }
     applyLocks(design, request.lockedGroups);
-    if (shuffle) {
-      const movable = design.groups.filter((g) => !g.locked && !g.hidden);
+    {
       const fixed = design.groups
         .filter((g) => g.locked && !g.hidden)
         .map((g) =>
@@ -103,11 +103,17 @@ export function composeVisualStyle({
           }),
         );
       const obstacles = zones.concat(fixed);
-      if (
+      try {
+        protectStyle(design,request.zones||[],W,H,obstacles);
+      } catch (error) {
+        if (shuffle && error instanceof RangeError) continue;
+        throw error;
+      }
+      const movable = design.groups.filter((g) => !g.locked && !g.hidden);
+      if (shuffle && (
         !movable.length ||
         movable.some((g) => g.items.some((item) => obstacles.some((box) => overlaps(item.box, box))))
-      )
-        continue;
+      )) continue;
     }
     drafts.push({ design });
   }

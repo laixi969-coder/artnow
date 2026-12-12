@@ -12,6 +12,7 @@
   <form class="card card-body" id="login-form">
     <img alt="ArtNow" width="142" src="/styles/gallery-wordmark.svg">
     <h1 id="login-title">登录运营后台</h1>
+    <p id="entry-note" class="text-secondary">请在打开入口后 10 分钟内完成验证。过期后请重新双击「打开 ArtNow 后台.command」。</p>
     <label class="form-label" for="email">超级管理员账号</label>
     <input type="email" name="email" id="email" class="form-control" autocomplete="username" readonly>
     <label class="form-label mt-3" for="secret">密码</label>
@@ -21,6 +22,11 @@
       <input type="password" id="confirmation" maxlength="256" class="form-control" autocomplete="new-password">
       <p class="text-secondary mt-2 mb-0">首次使用请设置至少 10 位的密码。只有这个账号可以管理 ArtNow。</p>
     </div>
+    <label class="form-check mt-3 mb-0">
+      <input type="checkbox" class="form-check-input" id="remember">
+      <span class="form-check-label">在此浏览器保留登录入口 30 天</span>
+      <small class="d-block text-secondary">下次可从收藏的网址登录，仍需密码。请仅在个人设备上勾选。</small>
+    </label>
     <button type="submit" class="btn btn-primary mt-3">登录</button>
     <p id="login-error" role="alert" class="text-danger mt-2 mb-0"></p>
   </form>

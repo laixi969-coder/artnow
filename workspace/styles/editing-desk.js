@@ -1,6 +1,9 @@
 // The original controls keep their listeners, ids and document state in the shared rail.
 export function mountEditingDesk(bar) {
   const get = id => document.getElementById(id);
+  // Only the workspace label changes. Account settings still use the login address.
+  const account = get('account');
+  if (/^studio-[a-f0-9]{10}@artnow\.invalid$/i.test(account?.textContent)) account.textContent = '本机用户';
   const pane = get('sheet-body');
   const inspector = pane.closest('.inspector');
   const shell = inspector.closest('.studio-shell');

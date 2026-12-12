@@ -55,3 +55,7 @@
   #style-image-dialog .si-proof>div:first-child {min-height:22dvh}
   #style-image-dialog #si-sample {height:68px}
 }
+#style-image-dialog .si-service {display:flex;align-items:center;gap:12px}
+#style-image-dialog #si-refresh {font-size:13px;flex:none}
+#si-recipient {color:#565c52;font-size:13px}
+#si-recipient summary {cursor:pointer;width:fit-content}

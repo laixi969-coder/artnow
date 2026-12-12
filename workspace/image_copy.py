@@ -144,7 +144,8 @@ def generate(data, *, test=False):
                         return infer(cli, models, data['image'], prompt, info)
                     draft = {'source':'qwen',**router.recorded('vision',local)}
             except MODEL_ERRORS:
-                pass
+                if test:
+                    raise Problem('vision_test','服务未返回有效的看图文案，请确认模型支持图片输入和结构化回复。',502) from None
             if not draft:
                 draft = router.recorded('vision',lambda _:suggest(image,raw,retry),fallback=True)
             if cfg['refine'] and not test:

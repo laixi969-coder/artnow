@@ -61,10 +61,12 @@ export async function chooseStyleImage({source, style, colors={}, summary=''}) {
           <label>视觉风格<select id="si-style" disabled></select></label></div>
         <div class="si-row"><label for="si-prompt">生图提示词</label><button id="si-reset" hidden>恢复自动提示词</button><button id="si-copy" disabled>复制提示词</button></div>
         <textarea id="si-prompt" rows="8" maxlength="2000" spellcheck="false"></textarea>
-        <p id="si-policy">正在读取生图设置…</p>
+        <div class="si-service"><p id="si-policy" role="status">正在准备…</p>
+          <button id="si-refresh" type="button" hidden>重新检查</button></div>
+        <details id="si-recipient" hidden><summary>查看接收方</summary><p id="si-destination"></p></details>
         <div class="si-row"><button id="si-import">导入生成图</button>
           <input id="si-file" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-          <button id="si-generate" disabled>生成 1 张</button></div>
+          <button id="si-generate" aria-describedby="si-policy" disabled>生成 1 张</button></div>
         <p id="si-status" role="status"></p>
         <footer><button id="si-cancel">保留当前底图</button>
           <button id="si-use" hidden>采用风格图 →</button></footer>
@@ -111,7 +113,7 @@ export async function chooseStyleImage({source, style, colors={}, summary=''}) {
     get('reset').disabled = busy;
     generate.disabled=busy||!policy?.enabled||!reference||!prompt.value.trim();
     generate.classList.toggle('si-again',!!result);
-    generate.textContent=busy?'处理中…':result?'再生成 1 张':'生成 1 张';
+    generate.textContent=busy?'处理中…':policy?.enabled===false?'生图未启用':result?'再生成 1 张':'生成 1 张';
     use.disabled=select.disabled=get('import').disabled=prompt.readOnly=busy;
   }
   function direction() {
@@ -167,12 +169,27 @@ export async function chooseStyleImage({source, style, colors={}, summary=''}) {
         body:JSON.stringify({image:reference,prompt:prompt.value,confirmed:true,revision:policy.revision})});
       const data=await res.json();
       if (!res.ok) {
-        if (res.status===409 && data.error==='disabled') policy.enabled=false;
-        throw Error(data.message||'暂时无法生成。');
+        if (res.status===409 && data.error==='disabled') {
+          policy=null;
+          get('policy').textContent='暂时无法生成，请重新检查。';
+          get('recipient').hidden=true;
+          get('refresh').hidden=false;
+          status.textContent='';
+          return;
+        }
+        switch (data.error) {
+          case 'busy': throw Error('上一张还在生成，请稍后再试。');
+          case 'image': throw Error('请换一张参考图再试。');
+          case 'prompt': throw Error('请填写 1 至 2000 字的提示词。');
+          case 'unavailable': throw Error('连接中断，可能已计费，请核对后再试。');
+          case 'invalid_response': throw Error('未返回可用的图片，可能已计费，请核对后再试。');
+          default: throw Error(res.status===401?'请重新登录后再试。':'这次没能生成风格图，请稍后重试。');
+        }
       }
       await display(data.image);
     } catch(e) {
-      status.textContent=e instanceof TypeError?'服务中断，可能已计费，请核对后再试。':e.message;
+      status.textContent=e instanceof TypeError || e instanceof SyntaxError || e instanceof DOMException ?
+        '未能读取生成结果，可能已计费，请核对后再试。':e.message;
     } finally {busy=false;update();}
   };
   get('import').onclick=()=>get('file').click();
@@ -210,16 +227,33 @@ export async function chooseStyleImage({source, style, colors={}, summary=''}) {
     reference=previewCanvas(preview,1536).toDataURL('image/jpeg',.9);
     direction();
     get('copy').disabled=false;
-    const res=await fetch(api,{signal,cache:'no-store'});
-    if (!res.ok) throw Error();
-    policy=await res.json();
-    const fee=policy.fee==null?'费用以服务商账单为准':'预计 ¥'+Number(policy.fee.toFixed(6))+' / 张';
-    get('policy').textContent=policy.enabled?
-      policy.model+' · '+fee+'。点击生成将发送缩小的参考图和提示词至 '+policy.host+'。':
-      '尚未启用生图服务。可以复制提示词，在其他工具生成后导入。';
-    update();
+    await readPolicy();
   } catch {
-    get('policy').textContent=reference?'生图服务暂不可用，可以复制提示词或导入生成图。':'参考图读取失败，请关闭后重试。';
+    get('policy').textContent='参考图读取失败，请关闭后重试。';
   }
+  async function readPolicy() {
+    const refresh=get('refresh');
+    refresh.disabled=true;
+    try {
+      const res=await fetch(api,{signal,cache:'no-store'});
+      if (!res.ok) throw Error();
+      policy=await res.json();
+      const fee=policy.fee==null?'生成可能产生费用':'预计 ¥'+Number(policy.fee.toFixed(6))+' / 张';
+      get('policy').textContent=policy.enabled?
+        fee+'。点击生成会将缩小的参考图和提示词发送至外部服务。':
+        '尚未启用生图。你可以复制提示词，或直接导入图片。';
+      get('recipient').hidden=!policy.enabled || !policy.host;
+      get('recipient').open=false;
+      get('destination').textContent=policy.host || '';
+      refresh.hidden=policy.enabled;
+      status.textContent='';
+    } catch {
+      policy=null;
+      get('policy').textContent='暂时无法生成，请稍后重试。';
+      get('recipient').hidden=true;
+      refresh.hidden=false;
+    } finally { refresh.disabled=false; update(); }
+  }
+  get('refresh').onclick=readPolicy;
   return finish;
 }

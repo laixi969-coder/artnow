@@ -25,4 +25,4 @@ ticket = secrets.token_urlsafe(36)
 with tempfile.NamedTemporaryFile('w',dir=home,delete=False) as f:
     f.write(hashlib.sha256(ticket.encode()).hexdigest())
 os.replace(f.name,home/'.operator-ticket')
-webbrowser.open(origin+'/ops/enter/'+ticket)
+webbrowser.open(origin+'/ops/enter/'+ticket+('#settings' if '--settings' in sys.argv else ''))

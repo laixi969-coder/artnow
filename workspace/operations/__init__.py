@@ -1,6 +1,7 @@
 """ArtNow local operator API. Browser identities never confer operator privileges."""
 from collections import deque
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -16,6 +17,8 @@ from .report import report
 EMAIL = '66445039@qq.com'
 COOKIE = 'artnow_ops'
 GATE = 'artnow_entry'
+BROWSER = 'artnow_signin'
+REMEMBER = 30 * 86400
 ASSETS = Path(__file__).resolve().parents[1] / 'admin'
 
 
@@ -36,7 +39,6 @@ def hidden():
     raise Problem('not_found','页面或服务不存在。',404)
 
 
-
 TTL = 8 * 3600
 
 
@@ -47,6 +49,11 @@ def sha(value):
 def initialize(server):
     with server.store.write() as db:
         db.executescript(models.SCHEMA)
+        if not any(col[1]=='platform' for col in db.execute("PRAGMA table_info(model_usage)")):
+            db.execute("ALTER TABLE model_usage ADD COLUMN platform TEXT NOT NULL DEFAULT ''")
+        db.execute("""CREATE TABLE IF NOT EXISTS model_checks(
+                      fingerprint BLOB PRIMARY KEY, at REAL NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL)""")
+        db.execute("CREATE TABLE IF NOT EXISTS operator_browsers(id TEXT PRIMARY KEY, expires REAL NOT NULL)")
     server.ops = Admin(server.store.directory)
 
 
@@ -69,7 +76,29 @@ class Admin:
         pool[sha(key + ':' + (h.read_cookie('local_session') or ''))] = now+ttl
         cookie(h,name,key,ttl)
 
-    def revoke(self, h):
+    def remembered(self, h):
+        if not self.password.is_file() or not h.read_cookie(BROWSER):
+            return False
+        with h.store.connect() as db:
+            return bool(db.execute('SELECT 1 FROM operator_browsers WHERE id=? AND expires>?',
+                                   (session(h,BROWSER),time.time())).fetchone())
+
+    def remember(self, h, enable):
+        # This grants access to the password prompt only, never an admin session.
+        if not enable and not h.read_cookie(BROWSER):
+            return
+        with h.store.write() as db:
+            db.execute('DELETE FROM operator_browsers WHERE id=? OR expires<=?',
+                       (session(h,BROWSER),time.time()))
+            if enable:
+                token = secrets.token_urlsafe(36)
+                digest = sha(token + ':' + (h.read_cookie('local_session') or ''))
+                db.execute('INSERT INTO operator_browsers VALUES(?,?)',(digest,time.time()+REMEMBER))
+                h.out_cookies.append(f'{BROWSER}={token}; HttpOnly; Path=/; SameSite=Lax; Max-Age={REMEMBER}')
+            else:
+                cookie(h,BROWSER,'',0)
+
+    def revoke(self, h, *, forget=True):
         # Invalidate both grants before the workspace changes identity, even
         # when the operator originally entered without a local account.
         with self.lock:
@@ -77,6 +106,8 @@ class Admin:
                 if h.read_cookie(name):
                     pool.pop(session(h,name),None)
                     cookie(h,name,'',0)
+            if forget:
+                self.remember(h,False)
 
     def enter(self, h, token):
         with self.lock:
@@ -117,23 +148,50 @@ class Admin:
                 self.failures.append(now)
                 raise Problem('denied','账号或密码不正确。',401)
             self.failures.clear()
+            self.remember(h,data.get('remember') is True)
             self.gates.pop(gate,None)
             cookie(h,GATE,'',0)
             self.issue(self.sessions,COOKIE,h,TTL)
 
+    def fingerprint(self, role, row):
+        # Match tests to the exact configuration without retaining draft credentials.
+        # Changing the operator password invalidates previous test badges as well.
+        identity = [role, row.get('id','main'), row['mode'], row.get('protocol'),
+                    row['url'], row['model'], row['key']]
+        return hmac.digest(self.password.read_bytes(), b'artnow-model-check-v1/' +
+                           json.dumps(identity).encode(), 'sha256')
+
+    def record_check(self, store, role, row, ok, ms):
+        with store.write() as db:
+            db.execute('DELETE FROM model_checks WHERE at<?',(time.time()-90*86400,))
+            db.execute('INSERT OR REPLACE INTO model_checks VALUES(?,?,?,?)',
+                       (self.fingerprint(role,row),time.time(),ok,ms))
+
+    def settings(self, store):
+        saved = self.config
+        result = models.public(saved)
+        with store.connect() as db:
+            for role in models.ROLES:
+                for row,public in zip(models.profiles(saved,role),models.profiles(result,role)):
+                    status = db.execute('SELECT at,ok,ms FROM model_checks WHERE fingerprint=? AND at>=?',
+                                        (self.fingerprint(role,row),time.time()-90*86400)).fetchone()
+                    if status:
+                        public['lastTest'] = dict(status)
+        return result
+
     def save(self, data, store):
         with self.lock:
             result = models.checked(data,self.config)
-            old, new = models.public(self.config), models.public(result)
-            changed = [key for key in ('vision','text','image','skill','refine','budget')
-                       if old[key] != new[key] or (key in ('vision','text','image') and data.get(key,{}).get('key'))]
+            changed = [role for role in models.ROLES
+                       if models.profiles(self.config,role) != models.profiles(result,role)]
+            changed.extend(k for k in ('skill','refine','budget') if self.config[k] != result[k])
             with tempfile.NamedTemporaryFile(mode='w',dir=self.path.parent,delete=False) as f:
                 json.dump(result,f,ensure_ascii=False)
             os.replace(f.name,self.path)
             self.config = result
             with store.write() as db:
                 db.execute("INSERT INTO admin_changes VALUES(?,?)",(time.time(),','.join(changed)))
-            return new
+            return models.public(result)
 
 
 def route(h, method, path, query):
@@ -148,6 +206,10 @@ def route(h, method, path, query):
     key = session(h,COOKIE)
     active = admin.sessions.get(key,0)>time.time()
     gate = admin.gates.get(session(h,GATE),0)>time.time()
+    if not active and not gate and path=='/admin/' and h.command=='GET' and admin.remembered(h):
+        with admin.lock:
+            admin.issue(admin.gates,GATE,h,600)
+        gate = True
     if not active and not gate:
         hidden()
     if method=='GET' and path.startswith('/admin/'):
@@ -156,7 +218,8 @@ def route(h, method, path, query):
             hidden()
         return h.file(target)
     if method=='GET' and path=='/ops/access':
-        return h.json({'active':active,'email':EMAIL,'setup':not admin.password.exists()})
+        return h.json({'active':active,'email':EMAIL,'setup':not admin.password.exists(),
+                       'remembered':admin.remembered(h)})
     if method == 'POST' and (h.header('X-ArtNow-Admin') != '1' or h.header('Origin') != h.origin):
         raise Problem('origin','请从本机运营后台操作。',403)
     if method=='POST' and path=='/ops/login':
@@ -165,7 +228,7 @@ def route(h, method, path, query):
     if not active:
         raise Problem('denied','请使用超级管理员身份登录。',401)
     if method=='POST' and path=='/ops/logout':
-        admin.revoke(h)
+        admin.revoke(h,forget=False)
         return h.json({'ok':True})
     if method=='GET' and path=='/ops/overview':
         try:
@@ -174,23 +237,25 @@ def route(h, method, path, query):
             days = 0
         if days not in (7,30,90):
             raise Problem('range','请选择最近 7、30 或 90 天。')
-        return h.json({'config':models.public(admin.config),
+        return h.json({'config':admin.settings(h.store),
                        'skill':{'name':agent.NAME,'version':agent.VERSION},
                        **report(h.store,days)})
     if method=='POST' and path=='/ops/config':
         return h.json(admin.save(h.body_json(),h.store))
-    if method=='POST' and path=='/ops/test':
+    if method=='POST' and path in ('/ops/test','/ops/models','/ops/verify'):
+        from . import catalog
         data = h.body_json()
-        role = data.get('role')
-        cfg = admin.config
-        if role not in ('vision','text','image') or cfg[role]['mode']=='off':
-            raise Problem('disabled','请先启用并保存模型。')
-        if type(data.get('revision')) is not int or data['revision'] != cfg['revision']:
-            raise Problem('settings_changed','模型设置已更新，请刷新后重新测试。',409)
+        role,cfg = catalog.preview(data,admin.config,listing=path!='/ops/test')
+        if path=='/ops/models':
+            return h.json(catalog.discover(cfg[role],role))
+        if path=='/ops/verify':
+            from . import atlas
+            return h.json(atlas.verify(cfg[role]))
         if role=='image' and data.get('confirmed') is not True:
             raise Problem('confirmation','请刷新后重新确认测试。',409)
         models.bind(h.store,None,'test',cfg)
         started = time.monotonic()
+        success = False
         try:
             if role=='image':
                 from . import images
@@ -209,7 +274,7 @@ def route(h, method, path, query):
             else:
                 result = models.text_chat({'messages':[{'role':'system','content':'Return JSON with candidates, an array of two short English poster titles.'},
                                      {'role':'user','content':'Ocean waves'}],
-                                  'max_tokens':120,'response_format':{'type':'json_object'}})
+                                  'max_tokens':120,'response_format':{'type':'json_object'}},test=True)
                 if not result or not result.get('candidates'):
                     raise ValueError
                 sample = result['candidates'][0]
@@ -218,7 +283,15 @@ def route(h, method, path, query):
                 if not isinstance(sample,str) or not sample.strip():
                     raise ValueError
                 sample = sample[:60]
+            success = True
+        except Problem:
+            raise
         except Exception:
-            raise Problem('test','模型测试失败，请检查服务、模型名称、密钥或调用记录。',502) from None
-        return h.json({'sample':sample,'ms':round((time.monotonic()-started)*1000)})
+            raise Problem('test','未收到有效的测试结果，请核对模型能力、接口格式和调用明细。',502) from None
+        finally:
+            elapsed = round((time.monotonic()-started)*1000)
+            admin.record_check(h.store,role,cfg[role],success,elapsed)
+        if cfg[role]['key'] and cfg[role]['key'] in sample:
+            sample = '已收到有效回复'
+        return h.json({'sample':sample,'ms':elapsed})
     raise Problem('not_found','未知管理操作。',404)

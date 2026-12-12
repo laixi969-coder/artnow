@@ -241,8 +241,7 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
         <label>短句<input name="note" maxlength="100" placeholder="可选"></label>
       </div>
       <button type="submit" id="caption-go"><span>用这组文案排版</span><span>→</span></button>
-    </div>
-    <p class="caption-privacy">本机优先，调用外部识图服务前会提示</p>`;
+    </div>`;
   inner.append(form);
   const $ = selector => form.querySelector(selector);
   const fileInput = $('#caption-file'), options = $('#caption-options');
@@ -293,15 +292,13 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
   }
   // Keep just the last generated options for this tab. Never cache a photo or the user's edits.
   const previous = $('#caption-previous');
-  const privacy = $('.caption-privacy');
   let manual, alternate, other;
-  const snapshot = () => ({candidates, selected, summary:status.textContent, source:privacy.textContent});
+  const snapshot = () => ({candidates, selected, summary});
   previous.onclick = () => {
     if (!other) return;
     const current = snapshot();
-    ({candidates, selected} = other);
-    status.textContent = other.summary;
-    privacy.textContent = other.source;
+    ({candidates, selected, summary} = other);
+    status.textContent = summary;
     other = current;
     previous.textContent = previous.textContent === '上一组' ? '下一组' : '上一组';
     refresh();
@@ -348,9 +345,6 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
       candidates = data.candidates;
       selected = 0;
       summary = status.textContent = data.summary;
-      const method = {local:'本机快速推荐',api:'已使用配置的识图服务',qwen:'本机 Qwen3-VL'}[data.source];
-      privacy.textContent = [method, data.skill && 'hiccai-wenan', data.reused && '复用上次结果',
-        data.refined === false ? '润色未完成，已保留初稿' : data.refined ? '已润色' : ''].filter(Boolean).join(' · ');
       if (prior) {
         other = prior;
         previous.textContent = '上一组';
@@ -516,7 +510,8 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
     empty.hidden = form.hidden = false;
     status.textContent = '';
     status.removeAttribute('aria-busy');
-    $('.caption-privacy').textContent = '本机优先，调用外部识图服务前会提示';
+    summary = '';
+    retry.textContent = '换一组';
     if (editor.source) {
       empty.hidden = true;
       label.textContent = '正在读取底图';

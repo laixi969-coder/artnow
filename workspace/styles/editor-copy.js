@@ -86,6 +86,11 @@ export function mountEditorCopy(editor) {
       state.saving || state.rewriting || state.photoCopyPending);
     hint.hidden = !ready || !currentImage() || state.ground?.detached;
     hint.textContent = job ? '正在写文案 · 取消' : lastApplied && state.design === lastApplied ? '← 返回上一稿' : '用这张图写文案 →';
+    const zoneButton=get('zone-draw');
+    if (zoneButton) {
+      const people=state.zones?.some(z=>z.auto && z.id?.startsWith('person-'));
+      zoneButton.title=people ? '已识别人物，可补画避让区' : '画避让区';
+    }
     action.title = currentImage() ? '用当前底图推荐文案' : '上传一张图，先挑文案再排版';
   }
   const watcher = new MutationObserver(sync);
@@ -150,7 +155,9 @@ export function mountEditorCopy(editor) {
       await compose(copy,owned,task.signal,valid);
       if (task.signal.aborted) return;
       trackCopy('background',draft.language,true);
-      studio.toast((draft.source==='local'?'已用快速推荐填入文案':'已根据底图写入文案')+'，可在图层里修改或删除');
+      const fit=state.design?.stats?.peopleFit;
+      const tip=fit==='body'?'文字已避开检测到的人物':'';
+      studio.toast(tip || '已写入文案，可在图层里修改或删除');
     } catch(error) {
       if(valid()) studio.toast(error.message || '图片已换好，可点「看图写文案」重试。');
     } finally {

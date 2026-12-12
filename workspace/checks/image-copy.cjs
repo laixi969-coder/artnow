@@ -37,6 +37,8 @@ async function run() {
       });
       p.setDefaultTimeout(15000);
       const $ = selector => p.locator(selector);
+      const cleanCopy = async () => assert.doesNotMatch(await $('#caption-form').innerText(),
+        /Qwen|hiccai|模型设置|管理员配置|快速推荐|复用上次|已润色|HTTP \d+|Failed to fetch/i);
       const shot = async name => {
         if (!output) return;
         await p.evaluate(() => document.fonts.ready);
@@ -73,6 +75,8 @@ async function run() {
       if (process.env.REQUIRE_QWEN) assert.equal(data.source, 'qwen');
       assert.equal(data.candidates?.length, 3);
       await $('#caption-options button').first().waitFor();
+      await cleanCopy();
+      assert.equal(await $('#caption-status').textContent(), data.summary);
       assert(await $('#scene-dialog').evaluate(e=>e.clientWidth===e.scrollWidth));
       const title = $('#caption-form [name=title]');
       const note = $('#caption-form [name=note]');
@@ -102,6 +106,8 @@ async function run() {
         await $('#caption-retry').click();
         await $('#caption-previous:enabled').waitFor({timeout:105000});
         await $('#caption-previous').click();
+        await cleanCopy();
+        assert.equal(await $('#caption-status').textContent(),data.summary);
         assert.equal(await title.inputValue(),'EARLIER TAKE');
         await title.fill(item.en);
       }
@@ -130,6 +136,7 @@ async function run() {
           !document.querySelector('#work-save').disabled;
       }, words.copy.title);
       await $('#scene-dialog').waitFor({state:'hidden'});
+      assert.equal(await $('#account').textContent(),'本机用户');
       await shot('canvas');
       assert.equal(await $('#copy-title').inputValue(),words.copy.title);
       assert.equal(await $('#copy-note').inputValue(),words.copy.note);
@@ -137,10 +144,18 @@ async function run() {
       if (language === 'both') {
         const choices = async () => {
           await $('#caption-options button').first().waitFor({timeout:105000});
+          await cleanCopy();
         };
         await $('#write-photo-hint:enabled').click();
         await choices();
         await shot('current');
+        await title.fill('KEEP THIS DRAFT');
+        await p.route('**/v1/copy/from-image',route=>route.fulfill({status:502,
+          json:{error:'provider',message:'Qwen HTTP 502 hiccai-wenan'}}),{times:1});
+        await $('#caption-retry').click();
+        await $('#caption-status').filter({hasText:'直接填写'}).waitFor();
+        await cleanCopy();
+        assert.equal(await title.inputValue(),'KEEP THIS DRAFT');
         await $('#draft-return').click();
         await $('#caption-context').waitFor({state:'hidden'});
         assert.equal(await $('#copy-title').inputValue(),item.en);

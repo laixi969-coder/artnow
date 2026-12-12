@@ -57,6 +57,31 @@ async function run(){
     await enter();
     assert.equal((await req.get(origin+api)).status(),401);
     assert.equal((await post('/ops/config',{},'https://example.com')).status(),403);
+    // A stale setup form should stop before sending any password.
+    assert.match(await p.innerText('#entry-note'),/10 分钟/);
+    await p.fill('#secret','temporary-test-only');
+    await p.fill('#confirmation','temporary-test-only');
+    let logins=0;
+    const countLogin=r=>{ if(new URL(r.url()).pathname==='/ops/login') logins++; };
+    p.on('request',countLogin);
+    await p.context().clearCookies({name:'artnow_entry'});
+    await p.click('#login-form button');
+    await p.waitForFunction(()=>document.querySelector('#login-error').textContent.includes('入口已失效'));
+    assert.equal(logins,0);
+    assert.equal(await p.inputValue('#secret'),'');
+    assert.equal(await p.inputValue('#confirmation'),'');
+    assert(await p.isDisabled('#login-form button'));
+    p.off('request',countLogin);
+    await enter();
+    // Also cover expiry between preflight and submit.
+    await p.route('**/ops/login',route=>route.fulfill({status:404,body:'Not Found'}),{times:1});
+    await p.fill('#secret','temporary-test-only');
+    await p.fill('#confirmation','temporary-test-only');
+    await p.click('#login-form button');
+    await p.waitForFunction(()=>document.querySelector('#login-error').textContent.includes('入口已失效'));
+    assert(await p.isDisabled('#login-form button'));
+    await p.context().clearCookies({name:'artnow_entry'});
+    await enter();
     const password=crypto.randomBytes(30).toString('hex');
     const email=await p.inputValue('#email');
     assert.equal(email,'66445039@qq.com');
@@ -87,6 +112,7 @@ async function run(){
     await nav('settings');
     for(const role of ['text','vision']){
       const field=k=>'[name="'+role+'.'+k+'"]';
+      await p.click('#'+role+'-advanced summary');
       await p.selectOption(field('mode'),'api');
       for(const [k,v] of Object.entries({model:role+'-demo',url:endpoint,key:'fixture-secret',input:'20',output:'30',call:'0.2'}))
         await p.fill(field(k),v);
@@ -112,13 +138,14 @@ async function run(){
     assert(JSON.stringify(calls[0].body).includes('data:image/'));
     assert(!JSON.stringify(calls[1].body).includes('data:image/'));
     await post('/v1/events',{name:'image_copy_apply',props:{language:'both',entry:'editor'}});
-    await nav('settings');await p.fill('[name="text.input"]','200');await save();
+    await nav('settings');await p.click('#text-advanced summary');await p.fill('[name="text.input"]','200');await save();
     for (const role of ['vision','text']) {
       const stale=await post('/ops/test',{role,revision:saved.config.revision});
       assert.equal(stale.status(),409);
     }
     assert.equal(calls.length,2);
     await p.fill('[name="text.url"]','invalid');
+    await p.click('#text-advanced summary');
     await p.selectOption('[name="text.mode"]','local');
     assert(await p.locator('#config').evaluate(form=>form.checkValidity()));
     await p.click('#reset');

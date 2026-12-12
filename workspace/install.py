@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import shutil
 import textwrap
+from title_fonts import install_title_fonts
 
 HERE = Path(__file__).resolve().parent
 STUDIO = HERE.parent / 'studio'
@@ -37,6 +38,13 @@ if($.dataset.scene==="blank")"""
         from image_copy import generate
         result = generate(data)
     elif path == "/v1/copy/starter" or path == "/v1/scenes/blank/starter":"""
+    # Upgrade already installed image-copy routes as well as fresh hosts.
+    prior_adapter = api_adapter
+    api_adapter = api_adapter.replace('    elif path == "/v1/copy/starter"', '''    elif path == "/v1/photos/people":
+        from people import preview
+        result = preview(data)
+    elif path == "/v1/copy/starter"''')
+    update(api, [(prior_adapter, api_adapter)])
     state_hook = 'updateScene:Bo,'
     state_adapter = 'updateScene:Bo,previousCaption:T,flushCaption:nn,'
     panel_hook = 'mountStylePanel({'
@@ -48,7 +56,7 @@ if($.dataset.scene==="blank")"""
             if source.count(hook) != 1:
                 raise SystemExit(f"看图写文案无法接入当前版本的 {file.name}")
             update(file, [(hook, adapter)])
-    for name in ('image_copy.py', 'quick_copy.py', 'classify.swift'):
+    for name in ('image_copy.py', 'quick_copy.py', 'classify.swift', 'people.py', 'people.swift'):
         shutil.copy2(HERE / name, root / name)
 
 
@@ -143,7 +151,23 @@ def integrate_operations(root):
         shutil.copytree(HERE / name, root / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copytree(HERE / 'admin', root / 'admin', dirs_exist_ok=True)
     shutil.copy2(HERE / 'admin_open.py', root / 'admin_open.py')
+    # Upgrade the existing rewrite confirmation as well as the original import dialog.
+    update(root / 'site/assets/app-BLONGLGC.js', [
+        ('本次改写会将相关文案发送至管理员配置的文字服务。继续改写？',
+         '相关文案会发送至外部服务。继续改写？'),
+        ('模型结果改动了原文，已保留原文按段落拆分；请确认字段职责。',
+         '已保留原文并按段落拆分，请核对标题和正文。'),
+        ('f.refused?f.refused+" 已按段落和标点拆分。":"模型暂不可用，已按段落和标点拆分。"',
+         '"已按段落和标点拆分，请核对分组。"'),
+    ])
     hooks = [
+        ('editor_api.py', '            analysis = photo_analysis(raw, w, height)',
+         '            analysis = photo_analysis(raw, w, height)\n'
+         '            if kind == "upload" and data.get("purpose") != "import":\n'
+         '                from people import regions, zones\n'
+         '                subjects = zones(regions(raw), w, height)\n'
+         '                if subjects:\n'
+         '                    analysis["zones"] = subjects'),
         # Only ordinary background changes opt into automatic text. Scene uploads already
         # carry a brief. The ready event must follow the original photo stream's last edit.
         ('site/assets/app-BLONGLGC.js','await du(ze.jobId,z,{awaitCopy:!A,kept:!!A})',
@@ -159,7 +183,7 @@ def integrate_operations(root):
 if (["/v1/copy","/v1/copy/selection","/v1/copy/variant"].includes(e)) {
   const policy=await fetch("/v1/copy/policy",{signal:r}).then(response=>response.json());
   if (policy.text==="api") {
-    if (!confirm("本次改写会将相关文案发送至管理员配置的文字服务。继续改写？")) throw Error("已取消改写");
+    if (!confirm("相关文案会发送至外部服务。继续改写？")) throw Error("已取消改写");
     t={...t,artnowRevision:policy.revision};
   }
 }
@@ -252,6 +276,29 @@ def integrate_workspace_entry(root):
     ])
 
 
+def integrate_people(root):
+    update(root / 'site/styles/palette.js', [
+        ("'styleGlobalInk', 'stylePaperLayer']", "'styleGlobalInk', 'stylePaperLayer', 'avoidPeople', 'generatedPlate']"),
+    ])
+    update(root / 'editor_api.py', [
+        ('            "这组文字与避让区未能装入画面。请调整画幅、字号或锁定范围。",',
+         '''            ("人物周围的留白不足，请精简文案、换个构图或调整锁定文字。"
+             if any(str(z.get("id", "")).startswith("person-") for z in
+                    (message.get("request", {}).get("zones") or []) if isinstance(z, dict))
+             else "这组文字与避让区未能装入画面。请调整画幅、字号或锁定范围。"),'''),
+    ])
+    renderer = root / 'render-design.mjs'
+    marker = 'export function renderDesign(input={}) {'
+    if 'renderWithPeople(input, renderWithZones)' not in renderer.read_text():
+        if renderer.read_text().count(marker) != 1:
+            raise SystemExit('无法接入人物避让，请检查排版引擎版本。')
+        update(renderer, [(marker, """import {renderWithPeople} from './site/styles/people.js';
+export function renderDesign(input={}) {
+  return renderWithPeople(input, renderWithZones);
+}
+function renderWithZones(input) {""")])
+
+
 def install(root):
     site = root / 'site'
     styles = site / 'styles'
@@ -267,6 +314,8 @@ def install(root):
     for name in ('layout.js', 'strategies.js', 'reference.js'):
         shutil.copy2(STUDIO / 'engine' / name, root.parent / 'studio/engine' / name)
     # The host supplies the original portfolio frames alongside the shared layout engine.
+    integrate_people(root)
+    install_title_fonts(root)
     update(root / 'render-design.mjs', [
         ("  const lockBatch=request.count===4&&!settings.first;",
          "  const last = request.recent?.at(-1);\n"
@@ -302,6 +351,7 @@ def install(root):
     workspace_page.parent.mkdir(exist_ok=True)
     if not workspace_page.exists():
         shutil.copy2(editor, workspace_page)
+    update(workspace_page, [('向开发者吐槽', '意见反馈')])
     for page in (workspace_page, site / 'index.html', site / 'sign-in/index.html', styles / 'index.html'):
         content = page.read_text()
         content = re.sub(r'(/site/assets/favicon\.png)" type="image/png"', '/styles/artnow-icon.svg" type="image/svg+xml"', content)

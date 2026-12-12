@@ -432,3 +432,32 @@ form .primary:hover:not(:disabled) {
 
 #style-photo-actions:not([hidden]) {display:flex;gap:8px;margin:10px 0}
 #restyle-photo {flex:1;min-height:38px;background:#e7eaf7;color:#213bb1;border:1px solid #aeb9d9}
+
+/* Leave only the controls and proof in the scroll area, even on short screens. */
+:host {
+  box-sizing:border-box;
+  display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto;
+  max-height:calc(88dvh - 2px);
+  padding:0;
+}
+:host([data-docked]) {max-height:calc(100dvh - 94px)}
+:host header, :host([data-gallery]) header {padding:10px 15px 8px;margin:0}
+.style-scroll {min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 15px 12px;scroll-padding:10px}
+.actions {flex-wrap:nowrap;gap:7px;padding:10px 14px;background:var(--wb-panel);box-shadow:0 -4px 12px #33202008}
+.actions .primary {flex:1;justify-content:center;white-space:nowrap;min-height:42px;padding-inline:8px}
+.actions #dismiss {justify-content:center;padding-inline:10px}
+.actions summary {padding-inline:5px}
+.actions .downloads[open] {display:block}
+.download-list {position:absolute;bottom:calc(100% + 3px);right:10px;background:var(--wb-field);border:1px solid var(--wb-line);border-radius:6px;padding:5px;box-shadow:0 4px 16px #37272422;display:grid;gap:3px;z-index:1}
+.download-list button {min-height:40px;border:0;white-space:nowrap;justify-content:flex-start;padding:0 14px}
+#people-control {display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center;border-bottom:1px solid var(--wb-line);padding:9px 0 6px}
+#people-control label {display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;cursor:pointer;min-height:30px}
+#people-control input {accent-color:var(--wb-accent);width:17px;height:17px;min-height:0;margin:0}
+#people-note {font-size:12px;color:var(--wb-secondary)}
+#people-note[data-warn=true] {color:var(--wb-error)}
+@media(max-width:650px){
+  :host {max-height:calc(94dvh - 2px)}
+  .actions {padding-bottom:max(10px,env(safe-area-inset-bottom))}
+  .actions .primary {min-height:44px}
+}

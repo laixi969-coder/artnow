@@ -31,27 +31,46 @@ export async function recentSummary(photo) {
   return cache.hash===hash ? cache.data.summary || '' : '';
 }
 
+// Keep provider diagnostics out of both the dialog and the automatic background toast.
+async function requestCopy(path,init) {
+  const fallback = '暂时无法生成文案，请重试或直接填写。';
+  let response, data;
+  try {
+    response = await fetch('/v1/copy/'+path,init);
+    data = await response.json();
+  } catch {
+    init.signal.throwIfAborted();
+    throw Error(fallback);
+  }
+  if (response.ok && data) return data;
+  if (response.status===401) throw Error('请重新登录后再试。');
+  switch (data?.error) {
+    case 'invalid_image': throw Error('图片无法读取，请换一张。');
+    case 'vision_busy': throw Error('上一张图还在分析，请稍后重试。');
+    case 'settings_changed': throw Error('请重新打开「看图写文案」再试。');
+    default: throw Error(fallback);
+  }
+}
+
 export async function captionRequest(jpeg,signal,reuse=true,alternate=false) {
-  const policyResponse = await fetch('/v1/copy/policy',{signal});
-  if (!policyResponse.ok) throw Error('暂时无法读取模型设置，可重试或直接填写。');
-  const policy = await policyResponse.json();
+  const policy = await requestCopy('policy',{signal});
   const hash = await imageHash(jpeg);
   const key = policy.revision + ':' + hash;
   signal.throwIfAborted();
   if (reuse && cache?.key === key && Date.now()-cache.at < 600000) {
-    return {...structuredClone(cache.data),reused:true};
+    return structuredClone(cache.data);
   }
   const remote = policy.vision === 'api' || (policy.refine && policy.text === 'api');
   if (remote) {
-    const info = (policy.vision === 'api' ? '将把缩小的图片发送至管理员配置的识图服务。' : '图片只在本机分析。') +
-      (policy.refine && policy.text === 'api' ? '画面描述和初稿会发送至管理员配置的文字服务。' : '');
+    const info = (policy.vision === 'api' ? '缩小后的图片会发送至外部服务识别。' : '图片只在本机分析。') +
+      (policy.refine && policy.text === 'api' ? '画面描述和初稿会发送至外部服务润色。' : '');
     if (!confirm(info + '继续生成文案？')) throw Error('已取消生成，可手写文案。');
   }
-  const response = await fetch('/v1/copy/from-image',{method:'POST',signal,
+  const {summary,candidates} = await requestCopy('from-image',{method:'POST',signal,
     headers:{'Content-Type':'application/json'},body:JSON.stringify({image:jpeg, alternate, revision:policy.revision})});
-  const data = await response.json();
   signal.throwIfAborted();
-  if (!response.ok || !data.candidates?.length) throw Error(data.message || '没有收到文案，请重试。');
+  if (!candidates?.length) throw Error('没有收到文案，请重试。');
+  const data = {summary,candidates};
   cache = {key,hash,at:Date.now(),data:structuredClone(data)};
   return data;
 }
@@ -66,7 +85,7 @@ export async function autoCopy(source,signal) {
   const jpeg = previewCanvas(photo).toDataURL('image/jpeg',.88);
   const data = await captionRequest(jpeg,signal);
   const language = languageForPhoto();
-  return {values:copyFields(data.candidates[0],language),language,source:data.source};
+  return {values:copyFields(data.candidates[0],language),language};
 }
 
 export function trackCopy(entry,language,automatic=false) {

@@ -23,6 +23,8 @@ export function mountComposer(root, hooks) {
   const composition = el('composition');
   for (const [value, label] of compositionOptions) composition.add(new Option(label, value));
   composition.onchange = generate;
+  const avoid = el('avoid-people'), note = el('people-note');
+  avoid.onchange = generate;
   const colorKeys = ['paper', 'ink', 'accent'];
   for (const key of colorKeys) {
     el('style-' + key).addEventListener('input', (event) => {
@@ -63,6 +65,9 @@ export function mountComposer(root, hooks) {
     };
   }
   async function generate() {
+    el('people-control').hidden = !upload || el('asset').value!=='upload';
+    note.textContent = avoid.checked ? '正在识别人物…' : '已关闭';
+    note.dataset.warn = 'false';
     const version = ++generation,
       card = cards[style],
       brief = readBrief();
@@ -88,17 +93,26 @@ export function mountComposer(root, hooks) {
         composition: composition.value,
         draw: sourceLayout?.styleId === style ? sourceLayout.styleDraw || 0 : 0,
         effect: el('image-effect').value, focus: el('effect-focus').value,
+        avoidPeople: avoid.checked,
         generatedPlate: generated && asset === 'upload',
         asset: asset === 'upload' ? upload : asset === 'sample' ? 'sample' : null,
       });
       if (version !== generation) return;
       current = result;
+      const fit=result.project.page.design.stats.peopleFit;
+      note.textContent = avoid.checked ? ({
+        none:'未检测到人物', body:'已避开人物',
+        unavailable:'识别不可用，可在画布画避让区'
+      })[fit] : '已关闭';
+      note.dataset.warn = String(fit==='unavailable');
       current.preview.setAttribute('aria-label', result.name + '，' + card.name);
       hooks.preview(current.preview, el('stage'));
       actions(true);
       message(brief.width + ' × ' + brief.height);
     } catch (e) {
       if (version === generation) {
+        note.textContent = e.message.includes('人物') ? e.message : '';
+        note.dataset.warn = 'true';
         message(e.message, true);
         hooks.clear();
         el('stage').replaceChildren();
@@ -413,6 +427,7 @@ export function mountComposer(root, hooks) {
       editedCopy = false;
       root.querySelector('.downloads').open = false;
       original = null;
+      avoid.checked = page?.design?.stats?.avoidPeople !== false;
       generated = !!page?.design?.stats?.generatedPlate;
       el('image-effect').value = page?.design?.stats?.imageEffect || 'none';
       el('effect-focus').value = page?.design?.stats?.effectFocus || 'auto';

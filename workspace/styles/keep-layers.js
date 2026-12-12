@@ -1,3 +1,4 @@
+import { shiftAdditions } from './people.js';
 // User-added objects are canvas layers. A fresh draw should place the template
 // around them rather than typeset them again as optional manuscript lines.
 function custom(group) {
@@ -62,6 +63,10 @@ export function prepareLayerSwap(state, request) {
       for (const {design} of response.drafts) {
         const cost=overlap(design,areas);
         if (cost<best) { best=cost; choice=design; }
+      }
+      if (choice) {
+        const moved=shiftAdditions(positions.map(p=>p.group),choice,request.zones,state.width,state.height);
+        positions.forEach((p,i)=>{p.group=moved[i];});
       }
       return choice;
     },

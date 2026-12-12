@@ -1,4 +1,5 @@
 import { mountLayerActions } from './layer-actions.js';
+import { mountFontSamples } from './font-samples.js';
 import { mountEditorCopy } from './editor-copy.js';
 import { mountComposer } from './app.js';
 import { cards } from './cards.js';
@@ -141,6 +142,7 @@ export function mountStylePanel(editor) {
         workId !== appliedWork ||
         !appliedPhoto ||
         source?.photoId !== appliedPhoto;
+      root.querySelector('.style-scroll').scrollTop = 0;
       root.querySelector('.options').open = false;
       composer.start(source, button?.dataset.style);
       root.getElementById('close').focus({ preventScroll: true });
@@ -169,6 +171,7 @@ export function mountStylePanel(editor) {
     if (editor.studio) {
       mountEditorCopy(editor);
       mountLayerActions(editor.studio);
+      mountFontSamples(editor.studio);
     }
     const shelf = document.createElement('section');
     shelf.className = 'desk-style-shelf';
