@@ -3,6 +3,38 @@
   <strong>视觉风格</strong><button type="button" id="close" aria-label="关闭视觉风格">×</button>
 </header>
 <div class="style-scroll">
+<div class="studio-shortcuts">
+  <button type="button" id="proof-run" disabled aria-haspopup="dialog">智能选稿</button>
+  <button type="button" id="style-library-toggle" aria-expanded="false" aria-controls="style-library">参考图与我的风格</button>
+</div>
+<section id="style-library" hidden>
+  <div class="library-row">
+    <button type="button" id="reference-pick">学习参考图</button>
+    <input type="file" id="style-reference" hidden accept="image/jpeg,image/png,image/webp,image/avif" />
+    <span>仅在本机提取配色与留白</span>
+  </div>
+  <div id="reference-details" hidden>
+    <div id="reference-swatches"></div>
+    <p id="reference-report"></p>
+    <div class="library-row">
+      <button id="reference-palette" type="button">只用配色</button>
+      <button id="reference-apply" type="button">采用推荐风格</button>
+    </div>
+  </div>
+  <label>融合配色<select id="mix-source"></select></label>
+  <div class="library-row">
+    <input id="mix-ratio" aria-label="配色融合比例" type="range" min="0" max="100" value="50" step="5">
+    <output id="mix-percent" for="mix-ratio">50%</output>
+    <button type="button" id="mix-apply">融合</button>
+  </div>
+  <label>字体搭配<select id="type-style"><option value="">跟随当前视觉风格</option></select></label>
+  <div class="library-row">
+    <input id="preset-name" maxlength="32" aria-label="我的风格名称" placeholder="输入风格名称">
+    <button type="button" id="preset-save" disabled>保存风格</button>
+  </div>
+  <div id="presets"></div>
+  <p id="library-status" role="status">风格仅保存在当前浏览器和账号下。</p>
+</section>
 <section aria-label="选择排版风格">
   <div id="styles" role="group" aria-label="视觉风格列表"></div>
 </section>
@@ -71,6 +103,7 @@
       <h2 id="style-name">极简编辑美学</h2>
       <span id="status" role="status">正在排版</span>
     </div>
+    <p id="quality" hidden></p>
     <div id="stage" aria-label="样稿预览"></div>
     <p id="direction"></p>
     <button id="restore" type="button" hidden>恢复套用前的版面</button>
@@ -86,3 +119,34 @@
         ><button type="button" id="project" disabled>下载工程</button></div>
       </details>
 </footer>
+
+<dialog id="proof-board" aria-labelledby="proof-heading">
+  <div class="proof-head">
+    <strong id="proof-heading">智能选稿</strong>
+    <span id="proof-info" role="status"></span>
+    <button id="proof-back" type="button">返回样稿</button>
+  </div>
+  <div id="proof-controls" hidden>
+    <div id="proof-view"></div>
+    <div class="proof-eval">
+      <b id="proof-score"></b>
+      <span id="proof-parts"></span>
+      <span id="proof-warning" role="status"></span>
+    </div>
+    <div id="proof-list" role="group" aria-label="推荐方案"></div>
+    <small>本机规则评分 · 满分 100，依次为 25 / 20 / 15 / 15 / 15 / 10。收藏仅限本轮，可导出多页工程。</small>
+  </div>
+  <div id="proof-tools" hidden>
+    <div>
+      <button id="proof-pin" type="button">固定为对照</button>
+      <button id="proof-star" type="button">☆ 收藏</button>
+      <button id="proof-series" type="button" disabled>导出收藏工程</button>
+    </div>
+    <div>
+      <select id="proof-role" aria-label="局部重抽文字组"></select>
+      <button id="proof-redraw" type="button">局部重抽</button>
+      <button id="proof-undo" type="button">撤销</button>
+    </div>
+    <button id="proof-select" type="button">放入样稿</button>
+  </div>
+</dialog>

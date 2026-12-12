@@ -94,8 +94,18 @@ export function mountStylePanel(editor) {
   }
   async function open(button) {
     if (dialog.open) return;
+    // A blur can start a pending font load. Wait for the live layer and manuscript
+    // before copying either into the comparison sheet.
+    const identity = editor.identity();
+    const studio = editor.studio;
+    if (studio?.state.design) {
+      const text = studio.layerTools?.().text;
+      if (text && !await text.flush()) return;
+      await studio.flushCaption();
+      if (dialog.open || identity !== editor.identity()) return;
+    }
     panelButton = button;
-    workId = editor.identity();
+    workId = identity;
     const source = editor.current();
     dialog.showModal();
     position();

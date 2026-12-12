@@ -4,6 +4,10 @@ import { openImageCopy } from './editor-copy.js';
 import { chosenColors } from './palette.js';
 import { cards, defaultBrief } from './cards.js';
 import { compositionOptions } from './directions.js';
+import { proofBoard } from './proof-board.js';
+import { fixedLayers } from './proof-layers.js';
+import { mountLibrary } from './style-library.js';
+import { palette } from './reference-style.js';
 import { renderStyle } from './render.js';
 export function mountComposer(root, hooks) {
   const el = (id) => root.getElementById(id),
@@ -21,8 +25,15 @@ export function mountComposer(root, hooks) {
     colors = {},
     textColor = null;
   const composition = el('composition');
+  const typeStyle = el('type-style');
+  for (const [id,card] of Object.entries(cards)) typeStyle.add(new Option(card.name,id));
+  typeStyle.onchange = generate;
   for (const [value, label] of compositionOptions) composition.add(new Option(label, value));
-  composition.onchange = generate;
+  let chosenDraw, plateDraw, placements, protectedLayers;
+  function resetDraw() {
+    chosenDraw=plateDraw=placements=undefined;
+  }
+  composition.onchange = () => {resetDraw(); generate();};
   const avoid = el('avoid-people'), note = el('people-note');
   avoid.onchange = generate;
   const colorKeys = ['paper', 'ink', 'accent'];
@@ -52,7 +63,7 @@ export function mountComposer(root, hooks) {
     el('status').dataset.error = String(error);
   }
   function actions(enabled) {
-    for (const id of ['open', 'project', 'png']) el(id).disabled = !enabled;
+    for (const id of ['open', 'project', 'png','proof-run']) el(id).disabled = !enabled;
   }
   function readBrief() {
     const f = Object.fromEntries(fields.map((field) => [field, el(field).value]));
@@ -65,16 +76,84 @@ export function mountComposer(root, hooks) {
     };
   }
   function styleDraw() {
-    return sourceLayout?.styleId === style ? sourceLayout.styleDraw || 0 : 0;
+    return chosenDraw ?? (sourceLayout?.styleId === style ? sourceLayout.styleDraw || 0 : 0);
   }
+  function settings(fixed) {
+    const asset=el('asset').value;
+    if (asset==='upload' && !upload) throw Error('请先选择一张图片。');
+    return {
+      style,brief:readBrief(),colors,textColor,sourceGroups,fixed,typeStyle:typeStyle.value,
+      composition:composition.value,draw:styleDraw(),plateDraw:plateDraw??styleDraw(),placements,
+      effect:el('image-effect').value,focus:el('effect-focus').value,
+      avoidPeople:avoid.checked,generatedPlate:generated && asset==='upload',
+      asset:asset==='upload'?upload:asset==='sample'?'sample':null,
+    };
+  }
+  function display(result) {
+    const card=cards[style], brief=readBrief();
+    current = result;
+    const fit=result.project.page.design.stats.peopleFit;
+    note.textContent = avoid.checked ? ({
+      none:'未检测到人物', body:'已避开人物',
+      unavailable:'识别不可用，可在画布画避让区'
+    })[fit] : '已关闭';
+    note.dataset.warn = String(fit==='unavailable');
+    current.preview.setAttribute('aria-label', result.name + '，' + card.name);
+    hooks.preview(current.preview, el('stage'));
+    actions(true);
+    message(brief.width + ' × ' + brief.height);
+    const q=result.quality;
+    el('quality').hidden=false;
+    el('quality').textContent=q.error?'排版提醒 · '+q.error:
+      (result.score ? '选稿评分 '+result.score+' / 100' : '基础评分 '+q.base+' / 90')+
+      ' · '+(q.warning || (result.score?'含方案差异分':'智能选稿会再比较方案差异'));
+  }
+  const board=proofBoard(root,{download,select(result) {
+    const {signature,stats}=result.project.page.design;
+    composition.value=signature.styleComposition;
+    chosenDraw=signature.styleDraw;
+    plateDraw=stats.plateDraw;
+    placements=stats.placements;
+    display(result);
+  }});
+  el('proof-run').onclick=async()=>{
+    stopCopy();
+    const version=generation;
+    const fixed=await protectedLayers;
+    if (version===generation && current) board.open(settings(fixed),current);
+  };
+  const resetLibrary=mountLibrary(root,{
+    read:()=>({style,typeStyle:typeStyle.value,composition:composition.value,colors:palette({...cards[style],...colors}),
+      effect:el('image-effect').value,focus:el('effect-focus').value,draw:styleDraw(),
+      plateDraw:plateDraw??styleDraw(),placements:placements||{}}),
+    apply(preset) {
+      stopCopy();
+      if (preset.style) {
+        style=preset.style;
+        typeStyle.value=preset.typeStyle||'';
+        composition.value=preset.composition;
+        chosenDraw=preset.draw;
+        plateDraw=preset.plateDraw;
+        placements=preset.placements;
+      }
+      if (preset.effect) {
+        el('image-effect').value=preset.effect;
+        el('focus-row').hidden=preset.effect!=='diffusion';
+        el('effect-focus').value=preset.focus;
+      }
+      colors=palette(preset.colors);
+      textColor=null;
+      generate();
+    },
+  });
   async function generate() {
     el('people-control').hidden = !upload || el('asset').value!=='upload';
     note.textContent = avoid.checked ? '正在识别人物…' : '已关闭';
     note.dataset.warn = 'false';
-    const version = ++generation,
-      card = cards[style],
-      brief = readBrief();
+    const version = ++generation, card = cards[style];
     current = null;
+    board.reset();
+    el('quality').hidden=true;
     for (const key of colorKeys) el('style-' + key).value = colors[key] || card[key];
     el('style-accent').closest('label').hidden = style === 'editorial';
     actions(false);
@@ -85,33 +164,11 @@ export function mountComposer(root, hooks) {
     for (const button of el('styles').children)
       button.setAttribute('aria-pressed', String(button.dataset.id === style));
     try {
-      const asset = el('asset').value;
-      if (asset === 'upload' && !upload) throw Error('请先选择一张图片。');
-      const result = await renderStyle({
-        style,
-        brief,
-        colors,
-        textColor,
-        sourceGroups,
-        composition: composition.value,
-        draw: styleDraw(),
-        effect: el('image-effect').value, focus: el('effect-focus').value,
-        avoidPeople: avoid.checked,
-        generatedPlate: generated && asset === 'upload',
-        asset: asset === 'upload' ? upload : asset === 'sample' ? 'sample' : null,
-      });
-      if (version !== generation) return;
-      current = result;
-      const fit=result.project.page.design.stats.peopleFit;
-      note.textContent = avoid.checked ? ({
-        none:'未检测到人物', body:'已避开人物',
-        unavailable:'识别不可用，可在画布画避让区'
-      })[fit] : '已关闭';
-      note.dataset.warn = String(fit==='unavailable');
-      current.preview.setAttribute('aria-label', result.name + '，' + card.name);
-      hooks.preview(current.preview, el('stage'));
-      actions(true);
-      message(brief.width + ' × ' + brief.height);
+      const fixed=await protectedLayers;
+      if(version!==generation) return;
+      const result=await renderStyle(settings(fixed));
+      if (version!==generation) return;
+      display(result);
     } catch (e) {
       if (version === generation) {
         note.textContent = e.message.includes('人物') ? e.message : '';
@@ -137,7 +194,7 @@ export function mountComposer(root, hooks) {
     button.append(thumb, caption);
     button.addEventListener('click', () => {
       style = id;
-
+      resetDraw();
       generate();
     });
     el('styles').append(button);
@@ -162,6 +219,7 @@ export function mountComposer(root, hooks) {
     current = null;
     actions(false);
     proof.setAttribute('aria-busy', 'false');
+    el('quality').hidden=true;
     message('内容已修改');
   });
   form.addEventListener('submit', (event) => {
@@ -186,8 +244,9 @@ export function mountComposer(root, hooks) {
     });
     if (!choice || source!==upload) return;
     stopCopy();
-    original ||= {upload,style,generated};
+    original ||= {upload,style,generated,chosenDraw,plateDraw,placements};
     upload = choice.image;
+    if(choice.style && style!==choice.style) resetDraw();
     style = choice.style || style;
     generated = true;
     syncWrite();
@@ -196,7 +255,7 @@ export function mountComposer(root, hooks) {
   }
   el('restore-photo').onclick = () => {
     stopCopy();
-    ({upload,style,generated} = original);
+    ({upload,style,generated,chosenDraw,plateDraw,placements} = original);
     original = null;
     syncWrite();
     generate();
@@ -438,7 +497,15 @@ export function mountComposer(root, hooks) {
       el('image-effect').value = page?.design?.stats?.imageEffect || 'none';
       el('effect-focus').value = page?.design?.stats?.effectFocus || 'auto';
       el('focus-row').hidden = el('image-effect').value !== 'diffusion';
+      resetLibrary();
+      protectedLayers=fixedLayers(page);
+      resetDraw();
       sourceLayout = page?.design?.signature;
+      typeStyle.value=sourceLayout?.typeStyle||'';
+      if (sourceLayout?.styleId && (!requestedStyle || requestedStyle===sourceLayout.styleId)) {
+        plateDraw=page.design.stats?.plateDraw;
+        placements=page.design.stats?.placements;
+      }
       composition.value = compositionOptions.some(([id]) => id === sourceLayout?.styleComposition)
         ? sourceLayout.styleComposition : 'native';
       sourceGroups = sourceLayout?.styleId ? page.design.groups : null;
@@ -472,6 +539,9 @@ export function mountComposer(root, hooks) {
       generate();
     },
     cancel() {
+      board.reset();
+      resetLibrary();
+      protectedLayers=null;
       cancelRead();
       stopCopy();
       generation++;

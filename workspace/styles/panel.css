@@ -461,3 +461,74 @@ form .primary:hover:not(:disabled) {
   .actions {padding-bottom:max(10px,env(safe-area-inset-bottom))}
   .actions .primary {min-height:44px}
 }
+
+/* Proofing uses a separate, full-width contact sheet even when the panel is docked. */
+.studio-shortcuts,.library-row,.preset-row,.proof-head,#proof-tools,#proof-tools>div,.proof-eval {
+  display:flex; align-items:center; gap:8px;
+}
+.studio-shortcuts {margin:1px 0 12px}
+.studio-shortcuts button {flex:1; padding-inline:4px; min-height:40px; font-size:13px; white-space:nowrap}
+.studio-shortcuts #proof-run,#proof-board #proof-select {
+  background:var(--wb-accent); border-color:var(--wb-accent); color:var(--wb-on-accent); font-weight:650;
+}
+#style-library {display:grid; gap:10px; padding:12px 0; margin-bottom:10px; border-block:1px solid var(--wb-line)}
+#style-library button,.library-row>span,#library-status,#reference-report,#quality {font-size:12px}
+#style-library button {white-space:nowrap; min-height:36px}
+.library-row>span,#library-status,#reference-report,#quality {color:var(--wb-secondary); margin:0}
+#reference-details {display:grid; gap:8px; background:var(--wb-field); padding:10px}
+#reference-swatches {display:flex; height:22px}
+#reference-swatches span {flex:1}
+#mix-ratio {accent-color:var(--wb-accent);padding:0}
+#presets:empty {display:none}
+#presets {display:grid;gap:6px;max-height:200px;overflow:auto}
+.preset-row button:first-child {flex:1; text-align:left; min-width:0; overflow:hidden; text-overflow:ellipsis}
+.preset-row i {display:inline-block;width:12px;height:12px;vertical-align:middle}
+.preset-row i:last-of-type {margin-right:8px}
+#quality {margin:4px 0 8px}
+#proof-board {
+  width:min(1130px,96vw); max-width:96vw; max-height:94dvh; margin:auto; padding:0;
+  background:var(--wb-panel); color:var(--wb-ink); border:1px solid var(--wb-line);
+  border-radius:9px; box-shadow:0 18px 70px #23191c44; font-size:13px;
+}
+#proof-board[open] {display:grid; grid-template-rows:auto minmax(0,1fr) auto}
+#proof-board::backdrop {background:#19171bcc}
+.proof-head {padding:12px 18px; border-bottom:1px solid var(--wb-line)}
+.proof-head strong {font:700 21px 'Songti SC',serif;white-space:nowrap}
+#proof-info {color:var(--wb-secondary);font-size:12px}
+#proof-back {margin-left:auto;white-space:nowrap}
+#proof-controls {overflow:auto; overscroll-behavior:contain; padding:0 18px 10px; min-width:0}
+#proof-view {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--wb-line)}
+#proof-view[data-count="1"] {grid-template-columns:minmax(0,1fr)}
+#proof-view figure {background:#e2ddd4;margin:0;text-align:center;padding:14px 8px 8px}
+#proof-view canvas {width:100%;height:clamp(175px,43dvh,620px);object-fit:contain;display:block}
+#proof-view figcaption {font:12px/1.5 system-ui;color:#53484a;margin-top:8px}
+.proof-eval {padding:9px 0;flex-wrap:wrap;column-gap:15px;row-gap:2px}
+#proof-score {color:var(--wb-accent);font-size:18px}
+#proof-warning {color:var(--wb-error)}
+#proof-list {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:6px}
+#proof-list button {padding:6px 3px 4px; border-radius:3px;font-size:12px}
+#proof-list canvas {display:block;width:100%;height:clamp(72px,13dvh,160px);object-fit:contain;margin-bottom:4px}
+#proof-list button[aria-pressed=true],#proof-star[aria-pressed=true] {
+  border-color:var(--wb-accent); box-shadow:inset 0 0 0 1px var(--wb-accent);color:var(--wb-accent)
+}
+#proof-controls small {color:var(--wb-secondary); font-size:11px}
+#proof-tools {justify-content:space-between; flex-wrap:wrap; padding:10px 18px; border-top:1px solid var(--wb-line)}
+#proof-tools button,#proof-tools select {min-height:38px;white-space:nowrap}
+#proof-tools select {width:auto}
+#proof-tools #proof-select {padding-inline:22px}
+@media (max-width:780px) {
+  #proof-board {width:100vw;max-width:100vw;max-height:98dvh}
+  #proof-controls {padding-inline:10px}
+  #proof-view canvas {height:30dvh}
+  #proof-view[data-count="2"] canvas {height:24dvh}
+  #proof-list {grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px}
+  #proof-list canvas {height:10dvh}
+  #proof-tools,.proof-head {padding:8px 10px}
+  #proof-tools>div {flex:1;gap:4px}
+  #proof-tools>div>* {flex:1;font-size:12px;padding-inline:4px}
+  #proof-tools #proof-select {flex:1}
+  .proof-head {flex-wrap:wrap}
+  #proof-info {order:3;width:100%}
+  #proof-parts {font-size:11px}
+}
+@media(max-height:500px) {#proof-board[open] {display:block}}

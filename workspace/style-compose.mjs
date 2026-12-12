@@ -73,7 +73,7 @@ export function composeVisualStyle({
   if (!Object.hasOwn(cards, style)) return null;
   const prepared = contents(copy);
   const previous = (request.recent || []).findLast((s) => s.styleId === style);
-  const ctx = measuringContext(fontRequests(cards[style], style, prepared.copy, prepared.buckets, previous?.styleComposition));
+  const ctx = measuringContext(fontRequests(cards[style], style, prepared.copy, prepared.buckets, previous?.styleComposition, previous?.typeStyle));
   const lastDraw = Number.isSafeInteger(previous?.styleDraw) ? previous.styleDraw : 0;
   // The registered plate can be a smaller raster than the editable document.
   const W = previous?.width || width,

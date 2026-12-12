@@ -5,7 +5,7 @@ const noSpace = '人物周围没有足够留白，请精简文案或换个构图
 const hit = (a,b,gap) => a.x < b.x+b.w+gap && b.x < a.x+a.w+gap &&
   a.y < b.y+b.h+gap && b.y < a.y+a.h+gap;
 
-function bounds(zone) {
+export function bounds(zone) {
   const xs=zone.points.map(p=>p.x), ys=zone.points.map(p=>p.y);
   const x=Math.min(...xs), y=Math.min(...ys);
   return {x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y};
@@ -37,7 +37,7 @@ function place(group, obstacles, W, H, gap, resize=true) {
   return best;
 }
 
-function move(group, box) {
+export function move(group, box) {
   const b=group.bounds;
   if (box===b) return;
   const s=box.w/b.w, X=x=>box.x+(x-b.x)*s, Y=y=>box.y+(y-b.y)*s;
@@ -52,10 +52,11 @@ function move(group, box) {
 
 export function protectStyle(design, zones, W, H, fixed=[]) {
   const people=zones.filter(isPerson);
-  if (!people.length) return;
+  const drawn=zones.filter(z=>!z.auto && z.points?.length>=3).map(bounds);
+  if (!people.length && !drawn.length && !fixed.length) return;
   const movable=design.groups.filter(g=>!g.locked&&!g.hidden);
   const gap=Math.min(W,H)*.012;
-  const areas=people.map(bounds);
+  const areas=[...people.map(bounds),...drawn];
   // First leave unaffected text in its original slot. If that leaves no
   // room for a headline, try the larger blocks first and reflow the rest.
   for (const keep of [true,false]) {
@@ -78,13 +79,13 @@ export function protectStyle(design, zones, W, H, fixed=[]) {
     if (positions.size!==movable.length) continue;
     for (const [g,box] of positions) move(g,box);
     design.signature.positions=design.groups.flatMap(g=>[g.bounds.x,g.bounds.y]);
-    design.stats.peopleFit='body';
+    if (people.length) design.stats.peopleFit='body';
     return;
   }
-  throw new RangeError(noSpace);
+  throw new RangeError(people.length?noSpace:'避让区或固定图层周围空间不足，请精简文案或换个构图。');
 }
 
-function extent(group) {
+export function extent(group) {
   const b=group.bounds, angle=(group.rot||0)*Math.PI/180;
   const c=Math.abs(Math.cos(angle)), s=Math.abs(Math.sin(angle));
   const w=b.w*c+b.h*s, h=b.h*c+b.w*s;

@@ -1,4 +1,4 @@
-import { layoutCard } from './cards.js';
+import { cards, layoutCard } from './cards.js';
 
 const core = ['title', 'zh', 'brand', 'note', 'date'];
 const fieldNames = { title: '主标题', zh: '副标题', brand: '栏题', note: '说明', date: '日期' };
@@ -225,14 +225,26 @@ function gridFor(W, H) {
   };
 }
 
-export function fontRequests(card, style, copy, buckets, composition = 'native') {
+// Resolve the same type pairing in browser previews and subsequent Node redraws.
+function paired(card, typeStyle) {
+  if (!typeStyle || !Object.hasOwn(cards, typeStyle)) return card;
+  const result = { ...card };
+  for (const key of core) {
+    const { face, weight } = cards[typeStyle][key];
+    result[key] = { ...card[key], face, weight };
+  }
+  return result;
+}
+
+export function fontRequests(card, style, copy, buckets, composition = 'native', typeStyle) {
   const families = new Map();
   function request(slot, entries) {
     const family = fontStack(slot);
     if (!families.has(family)) families.set(family, {family, weight: slot.weight, text: new Set()});
     for (const entry of entries) families.get(family).text.add(entry.value);
   }
-  for (const variant of [card, ...[0,1,2,3,4].map(draw => layoutCard(style,draw,copy,composition))]) {
+  for (const layout of [card, ...[0,1,2,3,4].map(draw => layoutCard(style,draw,copy,composition))]) {
+    const variant = paired(layout, typeStyle);
     for (const role of core) {
       if (!buckets[role].length) continue;
       request(variant[role], buckets[role]);
@@ -244,8 +256,8 @@ export function fontRequests(card, style, copy, buckets, composition = 'native')
   const requests = Array.from(families.values(), item => ({...item,text:[...item.text].join('\n')}));
   return requests;
 }
-export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native') {
-  const card = layoutCard(style, draw, prepared.copy, composition),
+export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle) {
+  const card = paired(layoutCard(style, draw, prepared.copy, composition), typeStyle),
     groups = [],
     roles = {};
   for (const role of core) {
@@ -291,6 +303,7 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
       styleId: style,
       styleDraw: draw,
       styleComposition: composition,
+      ...(typeStyle && Object.hasOwn(cards, typeStyle) ? { typeStyle } : {}),
       width: W,
       height: H,
       styleRoles: roles,

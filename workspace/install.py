@@ -279,6 +279,7 @@ def integrate_workspace_entry(root):
 def integrate_people(root):
     update(root / 'site/styles/palette.js', [
         ("'styleGlobalInk', 'stylePaperLayer']", "'styleGlobalInk', 'stylePaperLayer', 'avoidPeople', 'generatedPlate']"),
+        ("'avoidPeople', 'generatedPlate']", "'avoidPeople', 'generatedPlate', 'plateDraw']"),
     ])
     update(root / 'editor_api.py', [
         ('            "这组文字与避让区未能装入画面。请调整画幅、字号或锁定范围。",',
