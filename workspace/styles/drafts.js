@@ -257,7 +257,8 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
   const stylize = $('#caption-stylize'), restore = $('#caption-restore');
   stylize.onclick = async () => {
     const source = file;
-    const choice = await chooseStyleImage({source,summary});
+    const fields = {title:title.value, zh:zh.value};
+    const choice = await chooseStyleImage({source,summary,layout:{fields}});
     if (choice && source===file) await load(choice.file,true);
   };
   restore.onclick = () => load(originalFile,true);

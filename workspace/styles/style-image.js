@@ -1,47 +1,9 @@
 import {cards} from './cards.js';
 import {previewCanvas,recentSummary} from './copy-request.js';
-
-// Artwork directions only. All copy is typeset separately by ArtNow.
-const treatments = {
-  surreal:'让主体悬在低光的反射面上，保留接触阴影。倒影中仅有一处轻微错位，远景退入薄雾。',
-  brutal:'沿主体轮廓做硬边剪裁，与大块亮色和粗黑边直接相撞。保留少量原图纹理，阴影硬而短。',
-  handmade:'把主体画在暖白纸面上，保留铅笔打稿的轻重和断线。用一笔不对称的彩色涂抹托住重心。',
-  editorial:'用独立杂志的静物摄影语言，柔和单侧窗光、克制的色彩和干净的纸面。保持主体轮廓完整，让视线有停顿。',
-  collage:'用撕纸剪影和一块放大的原图局部搭出两层空间。一条手绘色带在前后穿插，保留纸边阴影。',
-  type:'将主体化作一个尺度鲜明的几何剪影。以错轴矩形和细线平衡重心，四周保留大面积色面。',
-  tactile:'以厚纸纤维、浮雕压痕和细小散粒塑出主体。低角度侧光照出堆积厚度和微小投影。',
-  retro:'如旧出版物的彩色图版，暗部有可见的印刷网点，边缘轻微套色偏移，侧面露出浅纸色边栏。',
-  oriental:'以工笔图录的细线描出轮廓，薄施矿物色。让物象与宣纸留白形成疏密变化，远景淡墨收住。',
-  industrial:'以工业图鉴的正投影视角呈现主体，轮廓锐利，材质清楚。辅以细刻线与局部剖面，避免标注。',
-  digital:'模拟早期低分辨率显示器，暗底、有限色阶、微弱扫描线和像素抖动，保留完整清晰的剪影。',
-  pop:'以高饱和丝网套色、粗轮廓、放射形色块强化主体，阴影使用稀疏波点，像街头招贴。',
-  fashion:'拍成时装刊物主视觉，采用大胆近景裁切，柔和的高光与浓郁背景形成反差，突出材质细节。',
-  lifestyle:'以自然晨光照亮主体，保留真实触感。用亚麻色、温和的树影和浅景深营造安静的生活场景。',
-  cinema:'以电影剧照的构图重现画面，拉开前中后景，用方向明确的逆光、柔暗部和细微胶片颗粒叙事。',
-  geometry:'提炼主体为圆、方、斜线构成的有限色块，保留独特轮廓，以不对称的面积比例形成平衡。',
-  atlas:'把主体画成精细科学图谱，以沿形等高线和稀疏点阵解释结构，弱化背景，不虚构数值或注解。',
-  optical:'围绕主体铺开疏密渐变的黑白曲线，以局部相位错移形成光学纵深，主体内留安静色面。',
-  deco:'用对称阶梯、扇形放射线与细金属嵌边包围主体，以深色漆面衬托柔和的金属反光。',
-  clay:'将主体重塑成手捏黏土微缩模型，边缘圆润，保留手工压痕。用小型布景、柔光和浅景深呈现。',
-};
-
-function instruction(id, colors, summary, ratio) {
-  const card = {...(cards[id]||cards.editorial),...colors};
-  const same = id==='original';
-  const {x,y,w,h} = card.title;
-  const area = [y+h/2<.37?'上':y+h/2>.63?'下':'中',x+w/2<.36?'左':x+w/2>.64?'右':''].join('');
-  return [
-    '以参考图为准，保留主体特征、数量与空间关系。'+(summary?'画面线索：'+summary.slice(0,140):''),
-    same ? '沿用原图风格，匹配原图的媒介、色调、明暗关系、笔触和材质。通过轻微改变取景与环境细节，创作同系列的新画面。' :
-      '风格：'+card.name+'。'+treatments[id],
-    '画幅宽高比约 '+ratio+'。'+(same ? '在主体外侧留出干净、连续的空间，供后期排版。' :
-      '以 '+card.paper+' 为底色参考，少量 '+card.accent+' 点缀。在画面'+area+'部留出平整、低细节的区域，便于后期叠加 '+card.ink+' 色标题。'),
-    '只生成一张无字底图，不画标题、字母、数字、标志或水印。'
-  ].join('\n');
-}
+import {stylePrompt} from './style-prompt.js';
 
 const api = '/v1/images/style';
-export async function chooseStyleImage({source, style, colors={}, summary=''}) {
+export async function chooseStyleImage({source, style, colors={}, summary='', layout={}}) {
   if (!source || document.getElementById('style-image-dialog')) return;
   const dialog = document.createElement('dialog');
   dialog.id = 'style-image-dialog';
@@ -82,7 +44,7 @@ export async function chooseStyleImage({source, style, colors={}, summary=''}) {
   const {signal} = controller;
   const object = source instanceof Blob;
   const url = object ? URL.createObjectURL(source) : source;
-  let policy, reference, result, chosen, busy=false, ratio, template;
+  let policy, reference, result, chosen, busy=false, template, promptOptions;
   const finish = new Promise(resolve=>{
     dialog.onclose = ()=>{
       controller.abort();
@@ -120,7 +82,7 @@ export async function chooseStyleImage({source, style, colors={}, summary=''}) {
     const sample=get('sample');
     sample.src=select.value==='original'?url:'/styles/previews/'+select.value+'.jpg';
     sample.alt=select.value==='original'?'参考图':'排版风格示例';
-    template=instruction(select.value,colors,summary,ratio);
+    template=stylePrompt(select.value,promptOptions);
     prompt.value=drafts.get(select.value) ?? template;
     update();
   }
@@ -223,7 +185,13 @@ export async function chooseStyleImage({source, style, colors={}, summary=''}) {
     await preview.decode();
     if (signal.aborted) return finish;
     summary ||= await recentSummary(preview);
-    ratio=(preview.naturalWidth/preview.naturalHeight).toFixed(2)+':1';
+    const {width,height} = layout;
+    const hasCanvas = [width,height].every(n=>Number.isInteger(n) && n>=10 && n<=7200);
+    promptOptions={
+      ...layout, colors, summary,
+      width:hasCanvas ? width : preview.naturalWidth,
+      height:hasCanvas ? height : preview.naturalHeight,
+    };
     reference=previewCanvas(preview,1536).toDataURL('image/jpeg',.9);
     direction();
     get('copy').disabled=false;

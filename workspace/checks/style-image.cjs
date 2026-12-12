@@ -65,7 +65,10 @@ async function run(){
     assert(await ui.isDisabled('#si-generate'));
     assert.equal(await ui.locator('#si-style option').count(),21);
     assert.equal(await ui.inputValue('#si-style'),'original');
-    assert.match(await ui.inputValue('#si-prompt'),/沿用原图风格/);
+    const original=await ui.inputValue('#si-prompt');
+    assert.match(original,/沿用原图风格/);
+    assert(!original.includes('EDITED'));
+    assert.match(original,/无字底图/);
     await snap('off');
     await ui.setViewportSize({width:390,height:844});
     assert(await ui.locator('#style-image-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth));
@@ -73,6 +76,12 @@ async function run(){
     await snap('mobile');
     await ui.setViewportSize({width:1376,height:940});
     await ui.setInputFiles('#si-file',path.join(root,'editor_assets/alpine.jpg'));
+    await ui.waitForSelector('#si-use:visible');
+    await ui.selectOption('#si-style','cinema');
+    // Switching style while viewing a result must keep the reference aspect ratio.
+    const ratio = text => text.match(/\d+:\d+/)[0];
+    assert.equal(ratio(await ui.inputValue('#si-prompt')),ratio(original));
+    await ui.click('#si-after');
     await ui.click('#si-use');
     await ui.click('#caption-restore');
     await ui.getByText(/已恢复原图/).waitFor();
@@ -126,9 +135,37 @@ async function run(){
       await ui.selectOption('#si-style',id);
       const text=await ui.inputValue('#si-prompt');
       assert(!text.includes('undefined') && text.includes('无字底图'));
+      assert(text.length<=2000 && !text.includes('EDITED'));
+      if(id!=='original') assert.match(text,/留给后期排版/);
       seen.add(text);
     }
     assert.equal(seen.size,21);
+    const variations=await ui.evaluate(async()=>{
+      const {stylePrompt}=await import('/styles/style-prompt.js');
+      const base={width:1080,height:1440,fields:{title:'PRIVATE',zh:'私有文案'},summary:'海岸上的贝壳'};
+      return [
+        stylePrompt('retro',base),
+        stylePrompt('retro',{...base,fields:{title:'PRIVATE'}}),
+        stylePrompt('oriental',base),
+        stylePrompt('cinema',{...base,composition:'catalog'}),
+        stylePrompt('retro',{...base,composition:'detail',colors:{ink:'#FFFFFF',paper:'#000000',accent:'#ABC123'}}),
+        stylePrompt('original',{...base,layoutStyle:'cinema'}),
+        stylePrompt('editorial',{...base,layoutStyle:'editorial',draw:7}),
+      ];
+    });
+    for (const text of variations) {
+      assert.match(text,/竖幅 3:4/);
+      assert(text.includes('海岸上的贝壳'));
+      assert.doesNotMatch(text,/PRIVATE|私有文案|undefined|NaN/);
+    }
+    assert.match(variations[0],/上半幅/);
+    assert.match(variations[1],/顶部35%/);
+    assert.match(variations[2],/左侧.*右侧/);
+    assert.match(variations[3],/左侧/);
+    assert.match(variations[4],/底部[\s\S]*#000000.*#ABC123.*偏暗.*#FFFFFF/);
+    assert.match(variations[5],/底部/);
+    assert.doesNotMatch(variations[5],/电影剧照|环境底色/);
+    assert.match(variations[6],/顶部/);
     await ui.selectOption('#si-style','cinema');
     const auto=await ui.inputValue('#si-prompt');
     assert.match(auto,/电影剧照/);
@@ -194,8 +231,16 @@ async function run(){
     await ui.click('#style-photo');
     await ui.waitForSelector('#si-generate:enabled');
     await ui.selectOption('#si-style','clay');
+    const promptText=await ui.inputValue('#si-prompt');
+    assert.match(promptText,/黏土/);
+    assert(!promptText.includes('EDITED'));
+    const width=Number(await panel.locator('#width').inputValue());
+    const height=Number(await panel.locator('#height').inputValue());
+    const [w,h]=ratio(promptText).split(':').map(Number);
+    assert.equal(w*height,h*width);
     await ui.click('#si-generate');
     await ui.click('#si-use');
+    assert.equal(JSON.parse(calls.at(-1).raw).contents[0].parts[0].text,promptText);
     await panel.locator('#restore-photo').waitFor();
     assert.equal(await panel.locator('#title').inputValue(),'EDITED');
     await panel.locator('#open:enabled').click();

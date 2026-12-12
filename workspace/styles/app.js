@@ -64,6 +64,9 @@ export function mountComposer(root, hooks) {
       height: Number(el('height').value),
     };
   }
+  function styleDraw() {
+    return sourceLayout?.styleId === style ? sourceLayout.styleDraw || 0 : 0;
+  }
   async function generate() {
     el('people-control').hidden = !upload || el('asset').value!=='upload';
     note.textContent = avoid.checked ? '正在识别人物…' : '已关闭';
@@ -91,7 +94,7 @@ export function mountComposer(root, hooks) {
         textColor,
         sourceGroups,
         composition: composition.value,
-        draw: sourceLayout?.styleId === style ? sourceLayout.styleDraw || 0 : 0,
+        draw: styleDraw(),
         effect: el('image-effect').value, focus: el('effect-focus').value,
         avoidPeople: avoid.checked,
         generatedPlate: generated && asset === 'upload',
@@ -177,7 +180,10 @@ export function mountComposer(root, hooks) {
   el('restyle-photo').onclick = () => restyle(style);
   async function restyle(initialStyle) {
     const source = upload;
-    const choice = await chooseStyleImage({source,style:initialStyle,colors});
+    const choice = await chooseStyleImage({
+      source, style:initialStyle, colors,
+      layout:{...readBrief(), layoutStyle:style, draw:styleDraw(), composition:composition.value},
+    });
     if (!choice || source!==upload) return;
     stopCopy();
     original ||= {upload,style,generated};
