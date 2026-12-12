@@ -44,7 +44,10 @@ def install(root):
     for source in (HERE / 'styles').iterdir():
         if source.is_file():
             shutil.copy2(source, styles / source.name)
-    shutil.copy2(HERE / 'style-compose.mjs', root)
+    for name in ('refined.css', 'refined.js', 'style-compose.mjs'):
+        shutil.copy2(HERE / name, root)
+    shutil.copytree(HERE / 'scene-art', site / 'scene-art', dirs_exist_ok=True)
+    shutil.copytree(HERE / 'checks', root / 'checks', dirs_exist_ok=True)
     for name in ('directions.js', 'editorial.js', 'direction-art.js', 'draw-layouts.js'):
         shutil.copy2(STUDIO / 'styles' / name, styles)
     for name in ('plates', 'previews'):

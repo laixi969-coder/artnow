@@ -295,7 +295,7 @@ export function mountComposer(root, hooks) {
     openInEditor(project, el('source-open'));
   };
   return {
-    start(page) {
+    start(page, requestedStyle) {
       el('image-effect').value = page?.design?.stats?.imageEffect || 'none';
       el('effect-focus').value = page?.design?.stats?.effectFocus || 'auto';
       el('focus-row').hidden = el('image-effect').value !== 'diffusion';
@@ -326,6 +326,7 @@ export function mountComposer(root, hooks) {
         upload = null;
         el('asset').value = 'sample';
       }
+      if (Object.hasOwn(cards, requestedStyle)) style = requestedStyle;
       el('photo').hidden = el('asset').value !== 'upload';
       el('photo').value = '';
       generate();
