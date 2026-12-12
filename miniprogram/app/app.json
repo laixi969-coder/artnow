@@ -1,0 +1,11 @@
+{
+  "pages": ["pages/home/index", "pages/editor/index"],
+  "window": {
+    "navigationStyle": "custom",
+    "navigationBarTextStyle": "black",
+    "navigationBarBackgroundColor": "#faf9f5",
+    "backgroundColor": "#faf9f5",
+    "navigationBarTitleText": "ArtNow 海报工作室"
+  },
+  "lazyCodeLoading": "requiredComponents"
+}

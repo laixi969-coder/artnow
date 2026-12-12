@@ -1,0 +1,72 @@
+<view class="home">
+  <view class="mast row" style="height:{{nav}}px;padding-top:{{top}}px">
+    <view class="logo">ARTNOW<view class="dot"></view></view>
+    <button class="folder" bindtap="openShelf"><image src="/icons/folder.svg"/>草稿箱</button>
+  </view>
+  <scroll-view scroll-y="{{true}}" class="feed" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="content" style="padding-bottom:{{inset + 22}}px">
+      <swiper class="hero" style="height:{{heroHeight}}px" circular="{{true}}" duration="320" bindchange="slide">
+        <swiper-item wx:for="{{features}}" wx:key="id">
+          <button class="cover" bindtap="launch" data-feature="{{item.id}}" aria-label="打开{{item.title}}模板">
+            <image class="art" src="/assets/{{item.id}}.jpg" mode="aspectFill"/>
+            <view class="shade"></view>
+            <view class="folio">专题模板　/　0{{index + 1}}</view>
+            <view class="title"><view class="title-cn">{{item.title}}</view><view class="title-en">{{item.english}}</view></view>
+            <view class="use">用此模板<image src="/icons/arrow.svg"/></view>
+          </button>
+        </swiper-item>
+      </swiper>
+      <view class="pages row"><view wx:for="{{features}}" wx:key="id" class="dash {{slide === index ? 'current' : ''}}"></view></view>
+      <view class="actions row">
+        <button class="primary flex" bindtap="photo"><image class="white" src="/icons/photo.svg"/>照片起稿</button>
+        <button class="flex secondary" bindtap="launch" data-compose="text"><image src="/icons/pen.svg"/>文字起稿</button>
+      </view>
+      <button wx:if="{{entries.length}}" class="resume" data-draft="{{entries[0].id}}" bindtap="launch">
+        <image class="mini" src="{{entries[0].thumbnail || '/assets/' + entries[0].style + '-preview.jpg'}}" data-id="{{entries[0].id}}" binderror="missingThumbnail"/>
+        <view class="flex truncate">继续编辑　{{entries[0].name}}</view><image src="/icons/right.svg"/>
+      </button>
+      <view class="bar section">
+        <view class="row"><text class="heading">风格图鉴</text><text class="total">{{visible.length}}</text></view>
+        <button class="favorites {{likedOnly ? 'link' : ''}}" bindtap="showLiked"><image src="/icons/{{likedOnly ? 'liked' : 'heart'}}.svg"/>{{likedOnly ? '查看全部' : '我的收藏'}}</button>
+      </view>
+      <view class="filters bar">
+        <button wx:for="{{groups}}" wx:key="title" bindtap="filter" data-index="{{index}}" class="{{!likedOnly && category === index ? 'selected' : ''}}">{{item.title}}</button>
+      </view>
+      <view wx:if="{{!visible.length}}" class="empty">轻点海报旁的爱心，就能在这里找到喜欢的风格。<button class="link" bindtap="showLiked">浏览风格</button></view>
+      <view class="grid">
+        <view wx:for="{{visible}}" wx:key="id" class="card">
+          <button class="preview" bindtap="launch" data-style="{{item.id}}" aria-label="使用{{item.name}}">
+            <image class="plate" src="/assets/{{item.id}}-preview.jpg" mode="aspectFill"/>
+          </button>
+          <view class="bar">
+            <button class="flex label" bindtap="launch" data-style="{{item.id}}">{{item.label}}</button>
+            <button class="heart" bindtap="like" data-id="{{item.id}}" aria-label="{{item.liked ? '取消收藏' : '收藏'}}{{item.label}}">
+              <image src="/icons/{{item.liked ? 'liked' : 'heart'}}.svg"/>
+            </button>
+          </view>
+        </view>
+      </view>
+    </view>
+  </scroll-view>
+</view>
+<view wx:if="{{shelf}}" class="shelf entrance" style="padding-top:{{top}}px">
+  <view class="row" style="height:{{nav}}px"><button class="back" bindtap="closeShelf" aria-label="返回首页"><image src="/icons/back.svg"/></button><text class="shelf-name">本机草稿</text></view>
+  <view wx:if="{{entries.length}}" class="search row"><image src="/icons/find.svg"/><input class="flex" placeholder="搜索名称、风格或日期" value="{{query}}" bindinput="search" confirm-type="search"/></view>
+  <scroll-view class="feed" scroll-y="{{true}}">
+    <view class="content" style="padding-bottom:{{inset + 20}}px">
+      <view wx:if="{{!list.length}}" class="empty">{{entries.length ? '没找到匹配的草稿' : '还没有草稿，选一张照片或模板开始创作。'}}<button wx:if="{{!entries.length}}" class="link" bindtap="closeShelf">去创作</button></view>
+      <view wx:for="{{list}}" wx:key="id" class="bar entry">
+        <button class="flex draft" bindtap="launch" data-draft="{{item.id}}">
+          <image class="thumb" src="{{item.thumbnail || '/assets/' + item.style + '-preview.jpg'}}" binderror="missingThumbnail" data-id="{{item.id}}"/>
+          <view class="flex">
+            <view class="truncate">{{item.name}}</view>
+            <view class="muted">{{item.label}} · {{item.auto ? '自动暂存' : '已保存'}}</view>
+            <view class="muted">{{item.date}}</view>
+          </view>
+        </button>
+        <button class="back" bindtap="deleteDraft" data-id="{{item.id}}" aria-label="删除{{item.name}}"><image src="/icons/trash.svg"/></button>
+      </view>
+      <view wx:if="{{entries.length}}" class="muted local">仅保存在本机，清理微信数据可能移除草稿。</view>
+    </view>
+  </scroll-view>
+</view>

@@ -1,0 +1,57 @@
+.home, .shelf { height: 100%; display: flex; flex-direction: column; }
+.mast { padding-left: 19px; padding-bottom: 8px; }
+.logo { display: flex; align-items: baseline; letter-spacing: -1.65px; font: 950 26px/1 "Helvetica Neue", sans-serif; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: #2646ed; margin-left: 3px; }
+.folder { padding: 0 12px; height: 44px; font-size: 13px; margin-left: 6px; }
+.folder image, .favorites image { width: 17px; height: 17px; margin-right: 5px; }
+.feed { flex: 1; height: 0; }
+.content { padding: 8px 18px 0; max-width: 660px; margin: 0 auto; }
+.hero, .cover { overflow: hidden; border-radius: 16px; background: #0b2a90; }
+.cover, .cover .art, .shade { width: 100%; height: 100%; position: absolute; left: 0; top: 0; }
+.shade { background: linear-gradient(180deg,rgba(8,12,26,.2),transparent 25%,transparent 49%,rgba(0,5,25,.65)); }
+.folio, .title { position: absolute; color: white; left: 20px; }
+.folio { top: 18px; font-size: 12px; font-weight: 600; letter-spacing: 1px; }
+.title { text-align: left; bottom: 21px; }
+.title-cn { font: 700 32px/1.25 "Songti SC",STSong,serif; letter-spacing: 1px; }
+.title-en { margin-top: 3px; font: italic 21px/1.1 Georgia,serif; }
+.use { position: absolute; background: #fff; padding: 0 15px; height: 40px; bottom: 23px; right: 18px; border-radius: 22px; font-weight: 600; font-size: 13px; display:flex; align-items:center; }
+.use image { width: 16px; height: 16px; margin-left: 6px; }
+.pages { height: 28px; justify-content: center; }
+.dash { width: 5px; height: 5px; margin: 0 3px; border-radius: 4px; background: #c7c8ce; }
+.current { background: #2545d3; width: 18px; }
+.actions button { height: 54px; font-size: 16px; }
+.actions image { margin-right: 9px; }
+.actions .secondary { margin-left: 10px; background: #e9eaf1; }
+.resume { width: 100%; margin-top: 14px; height: 52px; text-align: left; }
+.resume .mini { width: 33px; height: 44px; margin-right: 12px; border-radius: 3px; }
+.section { margin-top: 19px; }
+.heading { font-size: 22px; font-weight: 700; }
+.total { margin: 1px 0 0 7px; color: #76787e; font-size: 14px; }
+.favorites { height: 44px; font-size: 13px; }
+.filters { height: 41px; margin: 0 0 14px; border-bottom: 1px solid #e5e4de; }
+.filters button { height: 42px; padding: 0 7px; color: #686970; }
+.filters .selected { box-shadow: inset 0 -3px #2545d3; color: #2545d3; font-weight: 700; }
+.grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); grid-gap: 13px; }
+.preview { width: 100%; display: block; position: relative; padding-top: 133.333%; border-radius: 8px; overflow: hidden; background: #e8e8e4; }
+.preview .plate { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.heart, .back { width: 44px; height: 44px; }
+.heart { margin-right: -9px; }
+.heart image { width: 18px; height: 18px; }
+.label { justify-content: flex-start; height: 44px; font-weight: 600; }
+.shelf { box-sizing: border-box; position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: #faf9f5; z-index: 2; }
+.shelf-name, .draft { font-size: 17px; font-weight: 600; }
+.search { margin: 14px 18px 5px; border-radius: 10px; height: 44px; background: #eeede8; }
+.search image { width: 18px; height: 18px; margin: 0 12px; }
+.draft { text-align: left; }
+.entry { padding: 14px 0; border-bottom: 1px solid #e5e4de; }
+.thumb { width: 72px; height: 96px; border-radius: 5px; margin-right: 16px; }
+.draft .muted { font-weight: 400; margin-top: 6px; }
+.empty, .local { text-align: center; padding: 28px 26px; color: #666971; line-height: 1.7; }
+.empty button { height: 44px; }
+@media (max-width: 355px) {
+  .title-cn { font-size: 26px; }
+  .title-en { font-size: 17px; }
+  .use { padding: 0 10px; }
+  .logo { font-size: 22px; }
+  .actions button { font-size: 14px; }
+}

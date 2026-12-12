@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArtNow · 小程序本机预览</title>
+<link rel="icon" href="/icons/style.svg">
+<link rel="stylesheet" href="/app.css"><link rel="stylesheet" href="/home.css"><link rel="stylesheet" href="/editor.css" disabled>
+<style>
+html,body {height:100%;margin:0}
+body {display:grid;place-items:center;background:#dedfdb}
+main {width:min(100%,410px);height:min(100dvh,860px);background:#faf9f5;overflow:hidden;position:relative;transform:translateZ(0)}
+@media(min-width:500px) and (min-height:660px){main{height:min(94dvh,860px);border-radius:24px;box-shadow:0 10px 50px #1c21311c}}
+button{border:0;cursor:pointer;position:relative;box-sizing:border-box;font-family:inherit}
+button:hover{opacity:.88}button:disabled{cursor:default}button:active{transform:scale(.98)}
+input,textarea{font:inherit;border:none;background:transparent;resize:none}
+img{user-select:none;-webkit-user-drag:none}
+img[mode=aspectFit]{object-fit:contain}img[mode=aspectFill]{object-fit:cover}
+.feed,.ai-scroll{overflow-y:auto}.strip,.layer-scroll{overflow-x:auto}::-webkit-scrollbar{display:none}
+.hero{position:relative}.hero-item{position:relative;height:100%}
+#poster{touch-action:none;cursor:pointer}.desk .nav,.home .mast{box-sizing:content-box}
+.pages .dash{cursor:pointer;padding:8px;background-clip:content-box;margin:0 -3px;box-sizing:content-box}
+.pages .dash::after{content:"";position:absolute}
+#toast{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);z-index:10;background:#15161be8;color:white;padding:14px 20px;white-space:nowrap;border-radius:12px;pointer-events:none}
+#toast:empty{display:none}
+dialog{background:#191a20;border:0;padding:0;cursor:zoom-out}
+dialog img{display:block;max-height:90vh;max-width:94vw}
+dialog::backdrop{background:#15151ae3}
+</style>
+<body><main><div id="view" style="height:100%"></div><div id="toast"></div></main>
+<dialog><img alt="全屏预览，点击返回"></dialog>
+<script src="/templates.js"></script><script src="/client.js"></script>
+</body></html>

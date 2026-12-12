@@ -4,6 +4,12 @@ ARTNOW 是一个本地海报工作台。你可以编辑中英文案、导入参�
 
 [产品需求与验收标准](PRD.md) · [优化升级清单](PRD.md#next) · [Agent 接手与测试指南](AGENTS.md)
 
+## 微信小程序
+
+在微信开发者工具中导入 [miniprogram/](miniprogram/) 即可试用独立的海报编辑器。从照片、文字或 3 套专题模板起稿。可收藏 20 种风格，点字直改、左滑抽卡、按住对比原稿。支持独立文字图层、拖动缩放、30 步历史与四种画幅。可取色、预览文案、提取参考图风格，草稿在设备上自动暂存。Mac 本机预览可使用 Qwen 和 Vision，外部生图需配置并确认。使用游客占位 AppID，真机预览需换用有权限的 AppID。
+
+[本机预览](http://127.0.0.1:8789/) · [图层](docs/miniprogram/v4/layers.png) · [试稿](docs/miniprogram/v4/caption.png) · [配色](docs/miniprogram/v4/palette.png) · [导入与操作说明](miniprogram/README.md) · [首页模拟预览](docs/miniprogram/home.png) · [编辑器](docs/miniprogram/editor.png) · [智能选稿](docs/miniprogram/compare.png) · [草稿箱](docs/miniprogram/drafts.png) · [20 种风格试排](docs/miniprogram/styles.png)
+
 ## 启动
 
 双击「打开 ArtNow.command」进入[完整工作台](http://127.0.0.1:8778/workspace/)，需要相邻的 `artnow-workbench` 目录。双击「打开 ArtNow 后台.command」进入管理员验证。升级前请先保存已打开的页面。再次打开时，支持列出 IndexedDB 数据库的浏览器会在同一地址、同一账号下复制旧草稿，已有的新库优先保留。

@@ -1,0 +1,13 @@
+{
+  "description": "ArtNow 海报工作台",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "app/",
+  "projectname": "ArtNow",
+  "appid": "touristappid",
+  "setting": {
+    "es6": true,
+    "enhance": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}
