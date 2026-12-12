@@ -30,7 +30,7 @@ const texts = [
   '2026.06.06',
 ];
 async function run() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'banka-seven-check-'));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'artnow-seven-check-'));
   const output = process.argv[2]
     ? path.resolve(process.argv[2])
     : path.join(dir, 'png');
@@ -290,6 +290,10 @@ async function run() {
     await trigger.click();
     await panel.locator('#open:enabled').waitFor();
     await panel.locator('.options summary').click();
+    let autoRequests = 0;
+    page.on('request', request => {
+      if (new URL(request.url()).pathname === '/v1/copy/from-image') autoRequests++;
+    });
     await page.locator('#title').fill('河口观察\nTHE RIVER');
     await page.locator('#zh').fill('《河流与岸线》');
     await page.locator('#asset').selectOption('upload');
@@ -306,6 +310,7 @@ async function run() {
     const item = JSON.parse(
       await fs.readFile(await projectFile.path(), 'utf8'),
     );
+    assert.equal(autoRequests, 0, '手填文案后换图应保留原稿，不自动调用模型');
     assert.equal(item.page.copy.zh, '《河流与岸线》');
     assert.equal(item.page.copy.title, '河口观察\nTHE RIVER');
     await panel.locator('.options summary').click();

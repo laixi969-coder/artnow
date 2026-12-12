@@ -1,4 +1,4 @@
-/* Run the archived editor in Chrome with an isolated SQLite database and no WAN. */
+/* Run the ArtNow editor in Chrome with an isolated SQLite database and no WAN. */
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -10,11 +10,11 @@ let playwright;
 try { playwright = require('playwright'); }
 catch { playwright = require(process.env.PLAYWRIGHT_PATH || '/opt/homebrew/lib/node_modules/playwright'); }
 
-const root = path.resolve(__dirname, '..'), archive = path.resolve(root, '../engineering/raw');
-const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'banka-workflow-'));
+const root = path.resolve(__dirname, '..');
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'artnow-workflow-'));
 const retain = process.argv.includes('--evidence');
 const records = [], requests = new Set(), failures = [], external = [], errors = [];
-const fmt = process.env.UI_MODE === 'refined' ? 'refined' : 'original';
+const fmt = 'refined';
 const record = (label,value) => {records.push({check:label,result:value});console.log(label,JSON.stringify(value));};
 const checksum = b => crypto.createHash('sha256').update(b).digest('hex');
 const sleep = n=>new Promise(r=>setTimeout(r,n));
@@ -44,12 +44,12 @@ async function run() {
       const res=await context.request.fetch(origin+link,{method,data});
       assert(res.ok(),method+' '+link+' '+res.status()+' '+(await res.text()).slice(0,140));return res.json();
     };
-    const published=await (await context.request.get(origin+'/app/')).body();
-    assert.equal(checksum(published),checksum(fs.readFileSync(path.join(archive,'app/index.html'))));record('原版入口逐字节校验',true);
-    await page.goto(origin+'/local/');
-    await page.getByRole('button',{name:fmt==='refined'?'进入优化工作台':'进入原版工作台',exact:true}).click();
+    await page.goto(origin+'/app/');
+    assert.equal(page.url(),origin+'/workspace/');
+    record('旧入口直接打开新版工作台',true);
     await page.waitForSelector('#scene-dialog[open]');
     await page.locator('#scene-pick [data-scene="portfolio"]').click();
+    await page.locator('#scene-fields summary').click();
     for(const [key,value] of Object.entries({title:'TIDAL PRESS',zh:'潮间印刷室',brand:'海岸编辑部',brandEn:'COAST STUDIO',note:'设计与出版',date:'2026',contact:'Port 08',works:'Selected Prints'}))
       await page.locator('#scene-fields [name="'+key+'"]').fill(value);
     await page.locator('#scene-go').click();
@@ -112,7 +112,7 @@ async function run() {
       if(type==='svg')assert(raw.toString().includes('<path')&&!/<text\b/.test(raw.toString()),'Outlined SVG');
       files[type]={bytes:raw.length};
       if(type==='png') Object.assign(files[type],{width:raw.readUInt32BE(16),height:raw.readUInt32BE(20)});
-      record('原版导出 '+type.toUpperCase(),files[type]);
+      record('导出 '+type.toUpperCase(),files[type]);
     }
     record('本机积分与策略面板', (await api('GET','/v1/credits/me')).policy.costs);
     await page.locator('#credits-open').click();await page.waitForSelector('#credits-dialog[open]');assert((await page.locator('#credits-costs').innerText()).includes('导出'));await page.locator('#credits-close').click();
@@ -125,7 +125,7 @@ async function run() {
       await api('DELETE','/v1/shares/'+share.token);assert.equal((await anonymous.request.get(share.url)).status(),404);
     }finally{await anonymous.close();}
     record('匿名只读分享、预览字节与撤销',true);
-    if(fmt==='refined')await checkRefined(page,origin,work,api);
+    await checkRefined(page,origin,work,api);
     assert.deepEqual(external,[]);assert.deepEqual(errors,[]);assert.deepEqual(failures,[]);
     record('外网调用、页面脚本错误与未预期 HTTP 错误',[external.length,errors.length,failures.length]);
     if(retain)fs.writeFileSync(path.join(root,'evidence',fmt+'-workflow.json'),JSON.stringify({browser:browser.version(),checks:records,requests:[...requests].sort(),files},null,2)+'\n');

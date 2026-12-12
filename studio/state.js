@@ -1,3 +1,4 @@
+import { migrateStorage } from './storage-upgrade.js';
 import { copy, uid, clamp, number } from './artwork.js';
 const editableKeys = [
   'width',
@@ -117,7 +118,7 @@ function validPart(p) {
 export function pack(doc, deck, index) {
   const out = {
     ...doc,
-    format: 'banka-local-studio',
+    format: 'artnow-local-studio',
     formatVersion: 1,
     candidates: deck,
     activeCandidate: index,
@@ -170,12 +171,12 @@ export function unpack(source) {
 let dbPromise;
 function drafts() {
   if (!dbPromise)
-    dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open('banka-studio-drafts', 1);
+    dbPromise = migrateStorage('artnow-studio-drafts', 'drafts').then(() => new Promise((resolve, reject) => {
+      const req = indexedDB.open('artnow-studio-drafts', 1);
       req.onupgradeneeded = () => req.result.createObjectStore('drafts');
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
-    });
+    }));
   return dbPromise;
 }
 export async function draftIO(action, value) {

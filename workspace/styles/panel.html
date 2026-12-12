@@ -18,6 +18,10 @@
       <button type="button" id="palette-reset">恢复风格默认配色</button>
     </div>
   </details>
+  <div id="style-photo-actions" hidden>
+    <button id="restyle-photo" type="button" aria-haspopup="dialog">生成风格图</button>
+    <button id="restore-photo" type="button" hidden>恢复原图</button>
+  </div>
   <details class="options">
     <summary>文案、图片与画幅</summary>
     <form id="brief">
@@ -53,6 +57,7 @@
         aria-label="上传图片"
         hidden
       />
+      <button id="write-from-upload" type="button" hidden>用这张图写文案</button>
       <button class="primary" type="submit">生成样稿</button>
     </form>
   </details>

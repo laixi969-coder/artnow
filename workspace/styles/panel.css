@@ -427,3 +427,8 @@ form .primary:hover:not(:disabled) {
   :host([data-gallery]) .choice {flex:0 0 73px;justify-items:stretch;}
   :host([data-gallery]) .proof #stage canvas {max-height:32dvh;}
 }
+
+#write-from-upload:not([hidden]) {width:100%;color:#2339a2;background:#eef0f8;border:1px solid #9ea8c7;min-height:38px}
+
+#style-photo-actions:not([hidden]) {display:flex;gap:8px;margin:10px 0}
+#restyle-photo {flex:1;min-height:38px;background:#e7eaf7;color:#213bb1;border:1px solid #aeb9d9}

@@ -46,8 +46,8 @@ def identifier(value):
 
 
 def default_folder():
-    if "BANKA_STUDIO_DATA" in os.environ:
-        return Path(os.environ["BANKA_STUDIO_DATA"]).expanduser()
+    if "ARTNOW_STUDIO_DATA" in os.environ:
+        return Path(os.environ["ARTNOW_STUDIO_DATA"]).expanduser()
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "ArtNow"
     return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "artnow"

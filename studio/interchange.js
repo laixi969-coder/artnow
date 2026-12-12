@@ -1,3 +1,4 @@
+import { upgradeDocument } from './storage-upgrade.js';
 // Conversion between a pianke-studio project and the editable local artboard model.
 const core=['title','zh','brand','date','note'];
 const added=['brandEn','contact','works'];
@@ -9,7 +10,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const hex=(x,d)=>typeof x==='string'&&/^#[0-9a-f]{6}$/i.test(x)?x:d;
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const imageURI=/^data:image\/(png|jpeg|webp);base64,[a-z\d+/=]+$/i;
-const itemURI=/^(?:data:image\/(?:png|jpeg|webp|svg\+xml);base64,[a-z\d+/=]+|banka-local:[0-9a-f]{64})$/i;
+const itemURI=/^(?:data:image\/(?:png|jpeg|webp|svg\+xml);base64,[a-z\d+/=]+|artnow-local:[0-9a-f]{64})$/i;
 const localImage=s=>typeof s==='string'&&/^data:image\//i.test(s);
 const accepts=(s,page)=>typeof s==='string'&&(page?imageURI:itemURI).test(s)&&s.length<(page?30000000:300001);
 const thumbs=new Map();
@@ -140,6 +141,7 @@ function verticalSequence(items,index,g){
   return run.length===entry.count&&run.every((item,k)=>(!entry.group||entry.group===groupStamp(g))&&item.studioVertical?.id===entry.id&&item.studioVertical?.index===k&&item.studioVertical?.stamp===stamp(item))?{count:entry.count,local:entry.local}:null;
 }
 function decodePage(page){
+  upgradeDocument(page);
   if(!page||!Number.isFinite(page.width)||!Number.isFinite(page.height)||!Array.isArray(page.design?.groups)||!page.design?.grid)throw new Error('工程页缺少设计图层或网格。');
   if(page.width<10||page.height<10||page.width>7200||page.height>7200||page.design.groups.length>40)throw new Error('工程页尺寸或组数超出支持范围。');
   let elements=[];for(const [gi,g] of page.design.groups.entries()){

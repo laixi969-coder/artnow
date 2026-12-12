@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import re
 import shutil
+import textwrap
 
 HERE = Path(__file__).resolve().parent
 STUDIO = HERE.parent / 'studio'
@@ -17,6 +18,240 @@ def update(path, replacements):
         path.write_text(result)
 
 
+def integrate_image_copy(root):
+    """Connect the new scene to the pinned editor's leave guard and normal upload."""
+    entry = root / 'site/assets/app-BLONGLGC.js'
+    api = root / 'editor_api.py'
+    scene_hook = 'if(!await e.leaveFor(()=>{}))return;if($.dataset.scene==="blank")'
+    scene_adapter = """if(!await e.leaveFor(()=>{}))return;
+if($.dataset.scene==="caption"){
+  r.dispatchEvent(new CustomEvent("artnow:caption",{detail:{
+    back:p,
+    start:(file,copy)=>v("caption",()=>e.upload(file,{scene:{scene:null,copy,owned:bl},written:true}))
+  }}));
+  return;
+}
+if($.dataset.scene==="blank")"""
+    api_hook = '    if path == "/v1/copy/starter" or path == "/v1/scenes/blank/starter":'
+    api_adapter = """    if path == "/v1/copy/from-image":
+        from image_copy import generate
+        result = generate(data)
+    elif path == "/v1/copy/starter" or path == "/v1/scenes/blank/starter":"""
+    state_hook = 'updateScene:Bo,'
+    state_adapter = 'updateScene:Bo,previousCaption:T,flushCaption:nn,'
+    panel_hook = 'mountStylePanel({'
+    panel_adapter = 'mountStylePanel({\n  studio: e,'
+    for file, hook, adapter in ((entry, scene_hook, scene_adapter), (api, api_hook, api_adapter),
+                                (entry, panel_hook, panel_adapter), (entry, state_hook, state_adapter)):
+        source = file.read_text()
+        if adapter not in source:
+            if source.count(hook) != 1:
+                raise SystemExit(f"看图写文案无法接入当前版本的 {file.name}")
+            update(file, [(hook, adapter)])
+    for name in ('image_copy.py', 'quick_copy.py', 'classify.swift'):
+        shutil.copy2(HERE / name, root / name)
+
+
+def integrate_layer_actions(root):
+    """Share the pinned editor's selection, clipboard, history and grouping commands."""
+    entry = root / 'site/assets/app-BLONGLGC.js'
+    source = entry.read_text()
+    module = 'import {prepareLayerSwap} from "/styles/keep-layers.js";'
+    if module not in source:
+        source = module + '\n' + source
+    # Split out the existing copy/paste operations so Duplicate uses the same
+    # item ids, copy fields and offsets without touching the system clipboard.
+    hooks = [
+        ('const N=a().map(fe=>{const be=Ao(fe);if(!be.color)',
+         'const N=copyLayerItems(),se=JSON.stringify({artnow:"groups",version:1,groups:N});'
+         'return I.clipboardData.setData(Je,se),I.clipboardData.setData("text/plain",pt(N)),'
+         'Ze={payload:se,text:pt(N)},I.preventDefault(),!0}'
+         'function copyLayerItems(){return a().map(fe=>{const be=Ao(fe);if(!be.color)'),
+        ('return delete be.autoInk,be}),se=JSON.stringify({artnow:"groups",version:1,groups:N});'
+         'return I.clipboardData.setData(Je,se),I.clipboardData.setData("text/plain",pt(N)),'
+         'Ze={payload:se,text:pt(N)},I.preventDefault(),!0}',
+         'return delete be.autoInk,be})}'),
+        ('I.preventDefault(),I.stopImmediatePropagation();const fe=Ao(i.groups),be=e.pageState(),Re=Math.round(',
+         'I.preventDefault(),I.stopImmediatePropagation();pasteLayerItems(se)},!0);'
+         'function pasteLayerItems(se){const fe=Ao(i.groups),be=e.pageState(),Re=Math.round('),
+        ('ct&&t.selectGroups(it.groups.map(nt=>nt.id))},!0);const At=',
+         'ct&&t.selectGroups(it.groups.map(nt=>nt.id))}const At='),
+        ('{render:ge,renderObjects:n.render}}const ub=',
+         '{render:ge,renderObjects:n.render,duplicate:place=>pasteLayerItems({groups:copyLayerItems(),place}),'
+         'order:Ke,orders:()=>sb(i.groups,a())}}const ub='),
+        ('{render:me,pack:D,unpack:V}}const Kw=',
+         '{render:me,pack:D,unpack:V,canUnpack:group=>d(group.items)}}const Kw='),
+        ('refreshLayers:()=>Be?.render(),',
+         'refreshLayers:()=>Be?.render(),layerTools:()=>({selection:d,text:Ie,groups:Be,objects:p,'
+         'history:ym,canUndo:j.length>0,canRedo:F.length>0}),'),
+        ('function He(te="",{via:re}={}){if(!o.design', 'function He(te="",{via:re,anchor}={}){if(!o.design'),
+        ('De=Ve?Ve.x*ue+Ve.w*ue*.1:ue*.3,Ne=Ve?Ve.y*de+Ve.h*de*.3:de*.45;',
+         'De=anchor?.x??(Ve?Ve.x*ue+Ve.w*ue*.1:ue*.3),Ne=anchor?.y??(Ve?Ve.y*de+Ve.h*de*.3:de*.45);'),
+        ('de=G.ctrlKey||G.metaKey;if(!G.shiftKey&&!de&&c&&ne-c.at<350',
+         'de=G.ctrlKey||G.metaKey||Er("layer-tree").hasAttribute("data-multi");if(!G.shiftKey&&!de&&c&&ne-c.at<350'),
+        # Explicitly packed overlapping items are separate even when their
+        # baselines make the automatic text detector count them as one block.
+        ('d=O=>r().units(O).length>1&&i().blocks(O.filter(Q=>!Q.hidden)).length>1,',
+         'd=O=>r().units(O,{near:false}).length>1&&(O.some(item=>item.tree?.length)||i().blocks(O.filter(Q=>!Q.hidden)).length>1),'),
+        ('pe=r().units(Q.items).map(Me=>i().refit(', 'pe=r().units(Q.items,{near:false}).map(Me=>i().refit('),
+        ('name:"编组",layerName:void 0,dx:0,dy:0,items:ie,',
+         'name:"编组",manual:O.some(g=>g.manual),layerName:void 0,dx:0,dy:0,items:ie,'),
+        ('d(ie)?r().units(ie).length:', 'd(ie)?r().units(ie,{near:false}).length:'),
+        ('r().units(ie).map((G,ne)=>({kind:"unit"', 'r().units(ie,{near:false}).map((G,ne)=>({kind:"unit"'),
+        ('jl(e.items).length>1&&yo(e.items.filter(t=>!t.hidden)).length>1;function P0(',
+         'jl(e.items,{near:false}).length>1&&(e.items.some(item=>item.tree?.length)||yo(e.items.filter(t=>!t.hidden)).length>1);function P0('),
+        ('if(!zh(o))return null;const i=jl(o.items),', 'if(!zh(o))return null;const i=jl(o.items,{near:false}),'),
+        ('oe.locked=!oe.locked,e.remember(),e.render()', 'const beforeLock=uo(o.groups);oe.locked=!oe.locked,e.commitEdit(beforeLock,null,{preserveInk:!0}),e.render()'),
+        ('i.groups.push(...it.groups),i.copy=it.copy,i.design.groups=i.groups;',
+         'if(typeof se.place==="function")se.place(it.groups);i.groups.push(...it.groups),i.copy=it.copy,i.design.groups=i.groups;'),
+        # Finish pending canvas and inspector edits before reading the next brief.
+        ('function gr(){if(u?.close(),n.loading||n.generating||n.rewriting||d?.busy)return;d?.hideZones()',
+         'async function gr(){if(u?.close(),n.loading||n.generating||n.rewriting||d?.busy)return;'
+         'const page=n.photoId;if(Ie&&!await Ie.flush())return;await nn();if(n.photoId!==page)return;d?.hideZones()'),
+        ('let K,ce;if(H){const Ae=Ur();','let K,ce,layerSwap;if(H){const Ae=Ur();'),
+        ('K=await pr(H||A||b!==void 0?"compose":"swap",we,',
+         'if(S&&!H&&!A&&b===void 0)layerSwap=prepareLayerSwap(n,we);'
+         'K=await pr(H||A||b!==void 0?"compose":"swap",we,'),
+        ('let Y=K.drafts[0].design,Fe;', 'let Y=layerSwap?.resolve(K)??K.drafts[0].design,Fe;'),
+        ('{res:K,gridFitted:!!H}', '{res:K,gridFitted:!!H,layerSwap}'),
+        ('n.groups=n.design.groups,Ei(R,S),mr(R,y);',
+         'n.groups=n.design.groups;const base=z?.layerSwap?.base||R;Ei(base,S),mr(base,y);'
+         'if(z?.layerSwap)n.groups=n.design.groups=z.layerSwap.restore(n.groups,g=>Oe.inner.refit(g));'),
+        # Snapshot copy along with the canvas. Otherwise undoing a text edit
+        # restores only its glyphs and a subsequent layout reuses stale text.
+        ('const Be=ue.value.replace(/\\r/g,""),Ie=Be.split(',
+         'const beforeWords=e.pageState(),Be=ue.value.replace(/\\r/g,""),Ie=Be.split('),
+        ('if(!Be.trim()){Ge(G,De,ne);return}', 'if(!Be.trim()){Ge(G,De,ne,beforeWords);return}'),
+        ('function Ge(te,re,G){const ne=g(te,G);', 'function Ge(te,re,G,page){const ne=g(te,G);'),
+        ('t.clearSelection(),e.commitEdit(re),e.render()}function He(te=""',
+         't.clearSelection(),e.commitEdit(re,page),e.render()}function He(te=""'),
+        ('o.copy={...o.copy},o.design.groups=o.groups,e.commitEdit(De),e.render(),Je()',
+         'o.copy={...o.copy},o.design.groups=o.groups,e.commitEdit(De,beforeWords),e.render(),Je()'),
+    ]
+    for old, new in hooks:
+        if new in source:
+            continue
+        if source.count(old) != 1:
+            raise SystemExit('无法接入对象列表，请检查编辑器版本。' + old[:40])
+        source = source.replace(old, new)
+    if source != entry.read_text():
+        entry.write_text(source)
+
+
+def integrate_operations(root):
+    for name in ('operations', 'skills'):
+        shutil.copytree(HERE / name, root / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
+    shutil.copytree(HERE / 'admin', root / 'admin', dirs_exist_ok=True)
+    shutil.copy2(HERE / 'admin_open.py', root / 'admin_open.py')
+    hooks = [
+        # Only ordinary background changes opt into automatic text. Scene uploads already
+        # carry a brief. The ready event must follow the original photo stream's last edit.
+        ('site/assets/app-BLONGLGC.js','await du(ze.jobId,z,{awaitCopy:!A,kept:!!A})',
+         'await du(ze.jobId,z,{awaitCopy:!A,kept:!!A,caption:!y&&!S})'),
+        ('site/assets/app-BLONGLGC.js','function du(l,y,{awaitCopy:b=!1,kept:A=!1}={})',
+         'function du(l,y,{awaitCopy:b=!1,kept:A=!1,caption:autoCaption=!1}={})'),
+        ('site/assets/app-BLONGLGC.js','done:Ae,lost:()=>{S()&&!z',
+         'done:()=>{Ae();if(autoCaption&&S()&&n.design)document.dispatchEvent(new Event("artnow:background"))},lost:()=>{S()&&!z'),
+        ('site/assets/app-BLONGLGC.js','Fo(ce.design,Y),Mr()}finally{A===E',
+         'Fo(ce.design,Y),Mr();if(!n.video)queueMicrotask(()=>{if(A===E)document.dispatchEvent(new Event("artnow:background"))})}finally{A===E'),
+        ('site/assets/app-BLONGLGC.js', 'const vn=async(e,t,{headers:o,signal:r}={})=>{const i=t?.photoId;',
+         """const vn=async(e,t,{headers:o,signal:r}={})=>{
+if (["/v1/copy","/v1/copy/selection","/v1/copy/variant"].includes(e)) {
+  const policy=await fetch("/v1/copy/policy",{signal:r}).then(response=>response.json());
+  if (policy.text==="api") {
+    if (!confirm("本次改写会将相关文案发送至管理员配置的文字服务。继续改写？")) throw Error("已取消改写");
+    t={...t,artnowRevision:policy.revision};
+  }
+}
+const i=t?.photoId;"""),
+        ('editor_api.py', '    data = payload(h)\n    if path == "/v1/copy/from-image":',
+         '    data = payload(h)\n    models.check_text_policy(path, data)\n    if path == "/v1/copy/from-image":'),
+        ('launcher.py', '        if args.rules_only:\n            env.pop("ARTNOW_LOCAL_MODEL_URL",None)',
+         '        if args.rules_only:\n            env["ARTNOW_RULES_ONLY"]="1"\n            env.pop("ARTNOW_LOCAL_MODEL_URL",None)'),
+        ('server.py', '            if path == "/comparison" and method == "GET":',
+         '            if path == "/v1/images/style":\n                from operations import images\n                return images.route(self, method)\n            if path == "/comparison" and method == "GET":'),
+        ('server.py', '    def set_cookie(self, key, value, seconds):',
+         '    def set_cookie(self, key, value, seconds):\n'
+         '        if key == "local_session" and hasattr(self.server, "ops"):\n'
+         '            self.server.ops.revoke(self)'),
+        ('server.py', '    server.store=Store(args.data_dir)',
+         '    server.store=Store(args.data_dir)\n    import operations\n    operations.initialize(server)'),
+        ('server.py', '            if path == "/local/health" and method=="GET":',
+         '            if path.startswith(("/ops/","/admin/")) or path == "/v1/copy/policy":\n'
+         '                import operations\n                return operations.route(self, method, path, query)\n'
+         '            if path == "/local/health" and method=="GET":'),
+        ('editor_api.py', '    owner = h.owner()\n    info = re.fullmatch(',
+         '    owner = h.owner()\n    from operations import models\n'
+         '    if hasattr(h.server, "ops"):\n        models.bind(h.store, owner, path.rsplit("/",1)[-1], h.server.ops.config)\n    info = re.fullmatch('),
+        ('editor_model.py', 'def endpoint():',
+         'def endpoint():\n    from operations import models\n    if models.CURRENT.get():\n        return models.text_target()'),
+        ('editor_model.py', 'def cache_id():\n    config = endpoint()',
+         'def cache_id():\n    from operations import models\n    config = (endpoint(),models.revision()) if models.CURRENT.get() else endpoint()'),
+        ('editor_model.py', '    # http.client uses the fixed numeric address,',
+         '    from operations import models\n    if models.CURRENT.get():\n        return models.text_chat(body)\n    # http.client uses the fixed numeric address,'),
+    ]
+    for filename, old, new in hooks:
+        path = root / filename
+        source = path.read_text()
+        if new not in source:
+            if source.count(old) != 1:
+                raise SystemExit(f'无法接入运营后台，请检查 {filename} 版本。')
+            update(path, [(old,new)])
+
+
+def integrate_workspace_entry(root):
+    """Retire the local chooser. Keep old links, the mailbox and project URLs working."""
+    server = root / 'server.py'
+    source = server.read_text()
+    if '    def portal(self, path):' in source:
+        # The mailbox is still needed by email sign-in. Drop only the old chooser.
+        start = source.index('        self.device()\n        account = self.user()', source.index('    def portal('))
+        end = source.index('    def account_api(', start)
+        source = source[:start] + '\n' + source[end:]
+        source = source.replace('    def portal(self, path):\n        if path == "/local/mail":\n',
+                                '    def mailbox(self):\n')
+        start = source.index('    def mailbox(self):\n') + len('    def mailbox(self):\n')
+        end = source.index('    def account_api(', start)
+        mail = textwrap.indent(textwrap.dedent(source[start:end]), '        ')
+        source = source[:start] + mail + source[end:]
+        source = source.replace('href="/local/">返回</a>', 'href="/workspace/">返回工作台</a>')
+        source = source.replace('''            if path in ("/local","/local/","/local/mail") and method=="GET":
+                return self.portal(path)''', '''            if path == "/local/mail" and method == "GET":
+                return self.mailbox()
+            if method == "GET" and path in (
+                "/", "/index.html", "/app", "/app/", "/app/index.html", "/local", "/local/",
+                "/local/open", "/workspace", "/workspace/index.html",
+            ):
+                return self.redirect("/workspace/" + ("?" + parsed.query if parsed.query else ""))''')
+        source = source.replace('''                return self.redirect("/workspace/" if query.get("view") == ["refined"] else "/app/")
+            if path in ("/workspace","/workspace/") and method=="GET":''', '''                return self.redirect("/workspace/")
+            if path == "/workspace/" and method == "GET":
+                # First-time local visitors can start immediately. Never sign a known
+                # account back in after explicit logout, or create profiles for probes.
+                if (self.command == "GET" and not self.read_cookie("local_session")
+                        and self.header("Sec-Fetch-Dest") == "document"
+                        and self.header("Sec-Purpose") != "prefetch"):
+                    device = self.device()
+                    with self.store.connect() as db:
+                        known = db.execute("SELECT 1 FROM accounts WHERE device=? LIMIT 1", (device,)).fetchone()
+                    if not known:
+                        self.login()''')
+        source = source.replace(':{server.server_port}/local/', ':{server.server_port}/workspace/')
+        if 'self.portal(' in source or 'else "/app/"' in source or 'def mailbox(self)' not in source:
+            raise SystemExit("无法识别当前版本的工作台入口。")
+        compile(source, str(server), 'exec')
+        server.write_text(source)
+    update(root / 'launcher.py', [
+        (':{port}/local/"', ':{port}/workspace/"'),
+        # Mirror ThreadingHTTPServer so an idle browser socket from the previous
+        # process doesn't move the workspace to an unrelated ephemeral port.
+        ('        with socket.socket() as probe:\n            try:probe.bind(',
+         '        with socket.socket() as probe:\n'
+         '            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)\n'
+         '            try:probe.bind('),
+    ])
+
+
 def install(root):
     site = root / 'site'
     styles = site / 'styles'
@@ -25,6 +260,10 @@ def install(root):
                                      styles / 'material.js', root / 'tools/style_metrics.py')):
         raise SystemExit('请选择包含 server.py 和 site/styles 的排版工作台目录。')
 
+    integrate_image_copy(root)
+    integrate_layer_actions(root)
+    integrate_operations(root)
+    integrate_workspace_entry(root)
     for name in ('layout.js', 'strategies.js', 'reference.js'):
         shutil.copy2(STUDIO / 'engine' / name, root.parent / 'studio/engine' / name)
     # The host supplies the original portfolio frames alongside the shared layout engine.
@@ -54,33 +293,23 @@ def install(root):
         shutil.copytree(STUDIO / 'styles' / name, styles / name, dirs_exist_ok=True)
     shutil.copy2(STUDIO / 'favicon.svg', styles / 'artnow-icon.svg')
 
-    # Match presentation strings only. Stored projects, protocol IDs and sessions use stable keys.
+    shutil.copy2(STUDIO / 'storage-upgrade.js', styles)
+    for variant in ('raw', 'readable'):
+        assets = root.parent / 'engineering' / variant / 'assets'
+        if assets.is_dir():
+            shutil.copy2(STUDIO / 'storage-upgrade.js', assets)
     workspace_page = site / 'app/index.html'
     workspace_page.parent.mkdir(exist_ok=True)
     if not workspace_page.exists():
         shutil.copy2(editor, workspace_page)
     for page in (workspace_page, site / 'index.html', site / 'sign-in/index.html', styles / 'index.html'):
         content = page.read_text()
-        content = re.sub(r'\bBanka(?:\.Design)?\b', 'ARTNOW', content, flags=re.I)
         content = re.sub(r'(/site/assets/favicon\.png)" type="image/png"', '/styles/artnow-icon.svg" type="image/svg+xml"', content)
         for src in ('/logo.webp','/site/assets/logo.webp','/brand-mark.webp'):
             content = content.replace('src="' + src + '"', 'src="/styles/artnow-wordmark.svg"')
         page.write_text(content)
-    for file in (site / 'assets').glob('signIn-*.js'):
-        update(file, [('Banka', 'ARTNOW')])
-    for file in (site / 'assets').glob('app-*.js'):
-        update(file, [('旧版 banka 作品', '旧版 ARTNOW 作品'), ('banka-未命名', 'ARTNOW-未命名'),
-                      ('"banka-"+', '"ARTNOW-"+'), ('`banka-${', '`ARTNOW-${'),
-                      ('/^banka-/', '/^(?:banka|ARTNOW)-/')])
-    update(site / 'site/js/main.js', [('banka.compose', 'ARTNOW.compose'), ('banka.export', 'ARTNOW.export')])
     update(root / 'server.py', [('original=(ARCHIVE/"app/index.html").read_bytes()',
-                                 'original=(SITE/"app/index.html").read_bytes()'),
-                                ('<b>Banka</b>', '<b>ARTNOW</b>'), ('Banka · 本机入口', 'ARTNOW · 本机入口'),
-                                ('Banka · archived application', 'ARTNOW · archived application'),
-                                ('<code>@banka.invalid', '<code>@artnow.invalid')])
-    update(root / 'storage.py', [(r'@banka\.invalid$', r'@(?:artnow|banka)\.invalid$'),
-                                 ('@banka.invalid 地址', '@artnow.invalid 地址'),
-                                 ('+ "@banka.invalid"', '+ "@artnow.invalid"')])
+                                 'original=(SITE/"app/index.html").read_bytes()')])
 
 
 if __name__ == '__main__':

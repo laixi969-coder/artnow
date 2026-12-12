@@ -1,3 +1,5 @@
+import { mountLayerActions } from './layer-actions.js';
+import { mountEditorCopy } from './editor-copy.js';
 import { mountComposer } from './app.js';
 import { cards } from './cards.js';
 
@@ -142,6 +144,8 @@ export function mountStylePanel(editor) {
       root.querySelector('.options').open = false;
       composer.start(source, button?.dataset.style);
       root.getElementById('close').focus({ preventScroll: true });
+      if (button?.hasAttribute('data-restyle') && !await composer.restyle() && ticket===generation)
+        dialog.close();
     } catch (e) {
       dialog.close();
       console.error(e);
@@ -162,6 +166,10 @@ export function mountStylePanel(editor) {
     else location.prepend(button);
   }
   if (/^\/workspace\/?$/.test(location.pathname)) {
+    if (editor.studio) {
+      mountEditorCopy(editor);
+      mountLayerActions(editor.studio);
+    }
     const shelf = document.createElement('section');
     shelf.className = 'desk-style-shelf';
     shelf.setAttribute('aria-label', '风格样本');
@@ -178,6 +186,8 @@ export function mountStylePanel(editor) {
       row.append(tile);
     }
     shelf.append(row);
+    const restyle = document.getElementById('style-photo');
+    if (restyle) shelf.append(restyle);
     document.querySelector('#panel-layout .editor-panel')?.prepend(shelf);
   }
   document.addEventListener('click', (event) => {

@@ -448,3 +448,41 @@ html.desk-refined body.focus-canvas .editing-desk .canvas-side {background:#272a
 html.desk-refined body.focus-canvas .editing-desk .preview-area {margin:6px;}
 
 html.desk-refined .editing-desk #panel-layout .canvas-style-trigger {display:none;}
+
+/* Layer commands use the same selection as the canvas. */
+#layer-actions {display:grid;gap:6px;padding:11px 0 9px}
+#layer-actions > div {display:grid;grid-template-columns:1fr 52px 36px 36px;gap:6px}
+#layer-actions > div:nth-child(2) {grid-template-columns:1.3fr 1fr 1fr}
+#layer-actions > div:last-child {grid-template-columns:repeat(4,1fr) 1.4fr 1.4fr;gap:3px}
+#layer-actions button {
+  display:flex;align-items:center;justify-content:center;gap:5px;min-height:34px;min-width:0;
+  color:var(--sheet-ink);background:var(--sheet-field);border:1px solid var(--sheet-rule);
+  border-radius:4px;font:550 13px/1.2 var(--desk-type);padding:0 4px;white-space:nowrap;
+}
+#layer-actions > div:last-child button {background:none;border-color:transparent;font-size:12px}
+#layer-actions button:hover:not(:disabled) {background:#e4e7f4;color:#1e36a5}
+#layer-actions button:disabled {opacity:.42;cursor:default}
+#layer-actions #layer-add {background:#253eaa;border-color:#253eaa;color:white;min-height:37px}
+#layer-actions #layer-add:hover:not(:disabled) {background:#192d87}
+#layer-actions #layer-remove:not(:disabled) {color:#9d3141}
+#layer-actions #layer-remove:hover:not(:disabled) {background:#f8dedc}
+#layer-actions button:focus-visible {outline:2px solid #253eaa;outline-offset:1px}
+#layer-tree .layer-row:is(.selected,:focus-within) .layer-flag {visibility:visible;opacity:1}
+#panel-layers .field-help {margin-top:9px;line-height:1.65}
+@media (pointer:coarse), (max-width:720px) {
+  #layer-actions button {min-height:42px}
+  #layer-tree .layer-row {min-height:40px}
+  #layer-tree .layer-row .layer-flag {visibility:visible;opacity:1;min-width:32px}
+}
+
+#layer-more {display:none!important}
+#layer-actions #layer-multi[aria-pressed=true] {background:#e3e7fd;color:#213bb1;border-color:#7787c5}
+@media (max-width:720px) {
+  #panel-layers[open] > summary {display:none}
+  #layer-actions {padding:6px 0;gap:4px}
+  #layer-actions>div:first-child {grid-template-columns:1fr 48px 36px 36px 48px;gap:4px}
+  #layer-actions #layer-more {display:flex!important}
+  #layer-actions:not(.expanded)>div:last-child {display:none}
+  #layer-actions button {min-height:38px}
+  #layer-actions button svg {flex:none}
+}

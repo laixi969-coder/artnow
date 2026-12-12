@@ -1,3 +1,6 @@
+import {chooseStyleImage} from './style-image.js';
+import { autoCopy, trackCopy } from './copy-request.js';
+import { openImageCopy } from './editor-copy.js';
 import { chosenColors } from './palette.js';
 import { cards, defaultBrief } from './cards.js';
 import { compositionOptions } from './directions.js';
@@ -85,6 +88,7 @@ export function mountComposer(root, hooks) {
         composition: composition.value,
         draw: sourceLayout?.styleId === style ? sourceLayout.styleDraw || 0 : 0,
         effect: el('image-effect').value, focus: el('effect-focus').value,
+        generatedPlate: generated && asset === 'upload',
         asset: asset === 'upload' ? upload : asset === 'sample' ? 'sample' : null,
       });
       if (version !== generation) return;
@@ -145,6 +149,8 @@ export function mountComposer(root, hooks) {
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
+    stopCopy();
     generate();
   });
   el('image-effect').onchange = () => {
@@ -152,7 +158,98 @@ export function mountComposer(root, hooks) {
     generate();
   };
   el('effect-focus').onchange = generate;
+  const write = el('write-from-upload');
+  let original, generated = false;
+  el('restyle-photo').onclick = () => restyle(style);
+  async function restyle(initialStyle) {
+    const source = upload;
+    const choice = await chooseStyleImage({source,style:initialStyle,colors});
+    if (!choice || source!==upload) return;
+    stopCopy();
+    original ||= {upload,style,generated};
+    upload = choice.image;
+    style = choice.style || style;
+    generated = true;
+    syncWrite();
+    await generate();
+    return true;
+  }
+  el('restore-photo').onclick = () => {
+    stopCopy();
+    ({upload,style,generated} = original);
+    original = null;
+    syncWrite();
+    generate();
+  };
+  function syncWrite() {
+    el('style-photo-actions').hidden = !upload || el('asset').value !== 'upload';
+    el('restore-photo').hidden = !original;
+    write.hidden = !upload || el('asset').value !== 'upload' || !document.getElementById('caption-form');
+  }
+  let autoJob, editedCopy = false;
+  const submit = form.querySelector('[type=submit]');
+  let fileVersion = 0;
+  function cancelRead() {
+    fileVersion++;
+    submit.disabled = false;
+  }
+  const stopCopy = () => {
+    autoJob?.abort();
+    autoJob = null;
+    write.textContent = '看图写文案';
+  };
+  async function writeAutomatically(source) {
+    if (!document.getElementById('caption-form')) return;
+    const request = autoJob = new AbortController();
+    const original = readBrief().fields;
+    write.textContent = '正在写文案 · 自己选';
+    try {
+      const {values,language} = await autoCopy(source,request.signal);
+      if (source!==upload || request.signal.aborted || el('asset').value!=='upload' ||
+          fields.some(k=>el(k).value!==original[k])) return;
+      for (const k of Object.keys(values)) el(k).value = values[k];
+      await generate();
+      if (request.signal.aborted) return;
+      if (current) trackCopy('style',language,true);
+      else {
+        for (const k of Object.keys(values)) el(k).value = original[k];
+        await generate();
+      }
+    } catch (err) {
+      if (!request.signal.aborted) message(err.message,true);
+    } finally {
+      if (request===autoJob) stopCopy();
+    }
+  }
+  function keepWords() {
+    editedCopy = true;
+    stopCopy();
+  }
+  for (const k of fields) el(k).addEventListener('input',keepWords);
+  write.onclick = () => {
+    stopCopy();
+    const image = upload;
+    const previous = readBrief().fields;
+    openImageCopy({
+      context:'视觉风格', source:image, action:'放入风格样稿',
+      hint:'替换样稿的标题、副标题和说明。确认应用风格后才会更新主画布。',
+      async start(file, values) {
+        if (upload !== image) throw Error('图片已变化，请重新打开。');
+        for (const key of Object.keys(values)) el(key).value = values[key];
+        await generate();
+        if (!current) {
+          for (const key of Object.keys(values)) el(key).value = previous[key];
+          await generate();
+          throw Error('这组文字不适合当前风格，请缩短后重试。');
+        }
+        keepWords();
+      },
+    });
+  };
   el('asset').onchange = () => {
+    cancelRead();
+    stopCopy();
+    syncWrite();
     el('photo').hidden = el('asset').value !== 'upload';
     if (el('asset').value !== 'upload' || upload) generate();
     else message('请选择图片');
@@ -168,11 +265,23 @@ export function mountComposer(root, hooks) {
   el('photo').onchange = async () => {
     const file = el('photo').files[0];
     if (!file) return;
+    const version = ++fileVersion;
+    submit.disabled = true;
     try {
-      upload = await asData(file);
+      stopCopy();
+      const nextImage = await asData(file);
+      if (version !== fileVersion || el('asset').value !== 'upload') return;
+      original = null;
+      generated = false;
+      upload = nextImage;
+      syncWrite();
       generate();
+      // A manually edited or imported brief wins, even if it preceded the photo.
+      if (!editedCopy) writeAutomatically(upload);
     } catch {
-      message('图片无法读取。', true);
+      if (version === fileVersion) message('图片无法读取。', true);
+    } finally {
+      if (version === fileVersion) submit.disabled = false;
     }
   };
   function fromPage(page) {
@@ -236,6 +345,7 @@ export function mountComposer(root, hooks) {
       );
       selector.value = String(Math.max(0, Math.min(pages.length - 1, doc.seriesIndex ?? 0)));
       el('source-pages').hidden = false;
+      keepWords();
       fromPage(importedPage());
       await generate();
     } catch (e) {
@@ -244,6 +354,7 @@ export function mountComposer(root, hooks) {
     el('project-input').value = '';
   };
   el('source-page').onchange = () => {
+    keepWords();
     fromPage(importedPage());
     generate();
   };
@@ -295,7 +406,14 @@ export function mountComposer(root, hooks) {
     openInEditor(project, el('source-open'));
   };
   return {
+    restyle: () => restyle(sourceLayout?.styleId),
     start(page, requestedStyle) {
+      cancelRead();
+      stopCopy();
+      editedCopy = false;
+      root.querySelector('.downloads').open = false;
+      original = null;
+      generated = !!page?.design?.stats?.generatedPlate;
       el('image-effect').value = page?.design?.stats?.imageEffect || 'none';
       el('effect-focus').value = page?.design?.stats?.effectFocus || 'auto';
       el('focus-row').hidden = el('image-effect').value !== 'diffusion';
@@ -329,9 +447,12 @@ export function mountComposer(root, hooks) {
       if (Object.hasOwn(cards, requestedStyle)) style = requestedStyle;
       el('photo').hidden = el('asset').value !== 'upload';
       el('photo').value = '';
+      syncWrite();
       generate();
     },
     cancel() {
+      cancelRead();
+      stopCopy();
       generation++;
       current = null;
     },

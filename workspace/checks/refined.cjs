@@ -37,9 +37,18 @@ async function run() {
       const open=async()=>{await menu.click();await file.waitFor();};
       const screenshot=async key=>{if(record)await p.screenshot({path:path.join(evidence,'refined-'+key+'-'+device+'.png')});};
       try {
-        const archivedHtml=await (await c.request.get(origin+'/app/')).text();
-        pass('原工作台使用独立入口',!archivedHtml.includes('/local/refined.js')&&!archivedHtml.includes('/local/refined.css'));
-        await p.goto(origin+'/local/');await p.getByRole('button',{name:'进入优化工作台',exact:true}).click();
+        await p.goto(origin+'/local/');
+        await p.locator('[data-scene="caption"]').waitFor();
+        const account=async()=> (await (await c.request.get(origin+'/v1/me')).json()).id;
+        const uid=await account();
+        pass('首次打开直接进入新版工作台',!!uid && p.url()===origin+'/workspace/');
+        for(const route of ['/','/app/','/app/index.html','/local','/workspace/']){
+          const response=await c.request.get(origin+route+'?from=bookmark');
+          assert.equal(response.url(),origin+'/workspace/?from=bookmark');
+          assert((await response.text()).includes('/local/refined.js'));
+        }
+        await p.goto(origin+'/app/');
+        pass('旧书签保留当前档案',uid===await account());
         await p.waitForURL('**/workspace/');await p.locator('.scene-card[data-scene="portfolio"]').click();
         await p.locator('#scene-fields [name=title]').fill('TIDAL');
         await p.locator('#scene-fields [name=zh]').fill('潮汐档案');

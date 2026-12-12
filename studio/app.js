@@ -139,7 +139,7 @@ function begin() {
   if (undo.length > 30) undo.shift();
   redo = [];
 }
-const journalKey = 'banka-studio-small-draft';
+const journalKey = 'artnow-studio-small-draft';
 let lastDraftTime = 0;
 function persistSoon() {
   const now = (lastDraftTime = Math.max(Date.now(), lastDraftTime + 1));
@@ -1342,7 +1342,7 @@ async function openFile(f) {
   const data = JSON.parse(await f.text());
   let loaded;
   if (
-    data?.format === 'banka-local-studio' ||
+    data?.format === 'artnow-local-studio' ||
     (Array.isArray(data?.elements) && data.width && data.height)
   )
     loaded = unpack(data);
@@ -2102,7 +2102,7 @@ document.addEventListener('keydown', (e) => {
     });
   }
 });
-const clipboardType = 'application/x-banka-local-layers';
+const clipboardType = 'application/x-artnow-local-layers';
 let copiedItems = [];
 function copiesForPaste(items) {
   const groups = new Map(),

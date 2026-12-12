@@ -72,13 +72,18 @@ function artwork(style, card, width, height, image, options) {
   const frame = compositionFrames[composition];
   let plate = makeCanvas(width, height);
   let photo = image;
-  if (image && effect === 'diffusion' && (demo || style === 'editorial' || !originalStyles.has(style))) {
+  if (image && effect === 'diffusion' && (options.generatedPlate || demo || style === 'editorial' || !originalStyles.has(style))) {
     const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
     photo = makeCanvas(image.width * scale, image.height * scale);
     photo.getContext('2d').drawImage(image, 0, 0, photo.width, photo.height);
     diffusePhoto(photo, focus);
   }
-  if (style === 'editorial' && photo) {
+  if (options.generatedPlate && photo) {
+    // The generated image already carries the chosen treatment.
+    const scale = Math.max(width/photo.width, height/photo.height);
+    const w = photo.width*scale, h = photo.height*scale;
+    plate.getContext('2d').drawImage(photo,(width-w)/2,(height-h)/2,w,h);
+  } else if (style === 'editorial' && photo) {
     const crop = editorialFrame(editorialLayout(), width, height, photo.width, photo.height);
     plate.getContext('2d').drawImage(photo, ...crop);
   } else if (originalStyles.has(style)) {
@@ -100,7 +105,7 @@ export async function renderStyle({
   seed = 1,
   draw = 0,
   composition = 'native',
-  asset = null, effect = 'none', focus = 'auto',
+  generatedPlate = false, asset = null, effect = 'none', focus = 'auto',
   colors = {},
   textColor = null,
   sourceGroups = null,
@@ -118,7 +123,7 @@ export async function renderStyle({
   const factor = Math.min(1, 1800 / Math.max(W, H)),
     pw = Math.max(1, Math.round(W * factor)),
     ph = Math.max(1, Math.round(H * factor));
-  const plate = artwork(style, card, pw, ph, img, {asset, seed, accent: colors.accent, effect, focus, composition, draw}),
+  const plate = artwork(style, card, pw, ph, img, {generatedPlate, asset, seed, accent: colors.accent, effect, focus, composition, draw}),
     preview = makeCanvas(W, H),
     ctx = preview.getContext('2d');
   ctx.fillStyle = card.paper;
@@ -129,7 +134,7 @@ export async function renderStyle({
     grid = design.grid;
   Object.assign(design.stats, {
     stylePaperLayer: true,
-    styleSource: asset, imageEffect:effect, effectFocus:focus,
+    generatedPlate, styleSource: asset, imageEffect:effect, effectFocus:focus,
     styleColors: { ...colors },
     styleGlobalInk: !!textColor,
   });
