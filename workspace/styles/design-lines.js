@@ -16,7 +16,7 @@ export function joinDesignLines(groups, prefix) {
 }
 
 const keys = ['title', 'zh', 'brand', 'note', 'date'];
-const lineOf = (i, copy) =>
+export const lineOf = (i, copy) =>
   i.line || copy.extras?.[i.extra]?.id || (keys.includes(i.field) && 'f:' + i.field);
 export function sourceFor(page) {
   const { copy, design } = page;

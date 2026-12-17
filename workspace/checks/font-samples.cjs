@@ -30,7 +30,9 @@ async function run(){
     await $('#scene-dialog').waitFor({state:'hidden'});
     await $('#desk-tab-layers').click();
     const choose=async (line,key,name)=>{
-      await $('#layer-tree .layer-pick').filter({hasText:line}).first().click();
+      // Wrapped rows are shown as one layer, e.g. 露天 · 放映.
+      const label=new RegExp([...line].join('[\\s·]*'));
+      await $('#layer-tree .layer-pick').filter({hasText:label}).first().click();
       await $('#desk-tab-appearance').click();
       if(key==='hunter') assert.notEqual(await $('#font-one-trigger').innerText(),'混合');
       await $('#font-one-trigger').click();
@@ -49,10 +51,48 @@ async function run(){
       assert(await row.locator('.font-sample').evaluate(el=>el.offsetWidth>70 && el.clientWidth>=el.scrollWidth));
       await shot(key);
       await row.locator('.font-picker-choose').click();
-      await $('#poster text[font-family*="bk-'+key+'@"]').filter({hasText:line}).first().waitFor();
+      await $('#poster text[font-family*="bk-'+key+'@"]').first().waitFor();
+      assert.equal((await $('#poster text[font-family*="bk-'+key+'@"]').allTextContents()).join(''),line);
       await p.evaluate(()=>document.fonts.ready);
     };
+    const draw=async()=>{
+      const [response]=await Promise.all([
+        p.waitForResponse(r=>r.url().endsWith('/v1/swap')),
+        $('#shuffle').click()
+      ]);
+      assert(response.ok());
+      await $('#shuffle[aria-busy=false]').waitFor();
+    };
+    const subtitle=$('#poster text[data-role=zh]');
+    const checkSubtitle=async()=>{
+      const fonts=await subtitle.evaluateAll(nodes=>nodes.map(el=>el.getAttribute('font-family')));
+      assert.equal((await subtitle.allTextContents()).join(''),'露天放映');
+      assert(fonts.every(f=>f===picked),JSON.stringify(fonts));
+    };
     await choose('露天放映','hunter','创意猎人峻黑体');
+    const blue='rgb(30, 107, 255)';
+    await $('#quick-colors [data-hex="#1E6BFF"]').click();
+    await p.waitForFunction(ink=>getComputedStyle(document.querySelector('#poster text[data-role=zh]')).fill===ink,blue);
+    const colors=rows=>rows.evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).fill));
+    const checkInk=async()=>{
+      assert.deepEqual([...new Set(await colors(subtitle))],[blue]);
+      assert(!(await colors($('#poster text[data-role=title]'))).includes(blue));
+    };
+    await checkInk();
+    const picked=await subtitle.first().getAttribute('font-family');
+    assert.match(picked,/bk-hunter@/);
+    const layouts=new Set();
+    for(let i=0;i<3;i++){
+      await draw();
+      await checkSubtitle();
+      await checkInk();
+      assert.equal((await $('#poster text[data-role=title]').allTextContents()).join('').replace(/\s/g,''),'OPENAIR');
+      assert.equal(await $('#poster text[data-role=title][font-family*="bk-hunter"]').count(),0);
+      const titleBox=await subtitle.first().boundingBox();
+      layouts.add(JSON.stringify(titleBox));
+    }
+    assert(layouts.size>1,'抽卡应改变版式');
+    await shot('redrawn');
     await $('#desk-tab-layers').click();
     await $('#layer-add').click();
     await $('textarea.text-edit').fill('周末见');
@@ -63,6 +103,10 @@ async function run(){
     await $('.work-open').first().click();
     await $('#works-dialog').waitFor({state:'hidden'});
     for(const key of ['hunter','kuaile']) await $('#poster text[font-family*="bk-'+key+'@"]').first().waitFor();
+    await draw();
+    await checkSubtitle();
+    await checkInk();
+    assert.equal((await $('#poster text[font-family*="bk-kuaile@"]').allTextContents()).join(''),'周末见');
     await shot('applied');
     const fonts = new Set();
     const outlines=[];
@@ -83,8 +127,25 @@ async function run(){
     }
     await Promise.all(outlines);
     for(const name of ['HunterNarrowCN-Heavy','ZCOOLKuaiLe-Regular']) assert(fonts.has(name),name);
+    // An explicit page color should reach automatic text but leave the
+    // customized subtitle intact until the user clicks Follow.
+    await $('#desk-tab-appearance').click();
+    await $('#quick-colors [data-hex="#FF5A1F"]').click();
+    const orange='rgb(255, 90, 31)';
+    await p.waitForFunction(ink=>getComputedStyle(document.querySelector('#poster text[data-role=title]')).fill===ink,orange);
+    await draw();
+    await checkInk();
+    assert.deepEqual([...new Set(await colors($('#poster text[data-role=title]')))], [orange]);
+    await $('#desk-tab-layers').click();
+    await $('#layer-tree .layer-pick').filter({hasText:/露[\s·]*天[\s·]*放[\s·]*映/}).first().click();
+    await $('#desk-tab-appearance').click();
+    await $('#sel-color-reset').click();
+    await p.waitForFunction(ink=>getComputedStyle(document.querySelector('#poster text[data-role=zh]')).fill===ink,orange);
+    await draw();
+    await checkSubtitle();
+    assert.deepEqual([...new Set(await colors(subtitle))],[orange]);
     assert.deepEqual(errors,[]);
-    console.log('PASS 选中文字试字、切换两款标题字、保存重开、矢量字形与 PDF、PSD、PNG 导出');
+    console.log('PASS 选中文字试字、三次抽卡保留字体与字色、跟随整页颜色、保存重开再抽卡保留两款字、矢量字形与 PDF、PSD、PNG 导出');
   } catch(e){await shot('failure');throw e;}
   finally{await browser?.close();srv.kill();await fs.rm(dir,{recursive:true,force:true});}
 }

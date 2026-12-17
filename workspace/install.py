@@ -65,6 +65,8 @@ def integrate_layer_actions(root):
     entry = root / 'site/assets/app-BLONGLGC.js'
     source = entry.read_text()
     module = 'import {prepareLayerSwap} from "/styles/keep-layers.js";'
+    draw_import = 'import {applyPageInk,carryDrawFonts,carryDrawColors} from "/styles/draw-fonts.js";'
+    source = re.sub(r'import [{][^}]+[}] from "/styles/draw-fonts.js";', draw_import, source)
     if module not in source:
         source = module + '\n' + source
     lines = 'import {joinDesignLines} from "/styles/design-lines.js";'
@@ -132,6 +134,27 @@ def integrate_layer_actions(root):
         ('oe.locked=!oe.locked,e.remember(),e.render()', 'const beforeLock=uo(o.groups);oe.locked=!oe.locked,e.commitEdit(beforeLock,null,{preserveInk:!0}),e.render()'),
         ('i.groups.push(...it.groups),i.copy=it.copy,i.design.groups=i.groups;',
          'if(typeof se.place==="function")se.place(it.groups);i.groups.push(...it.groups),i.copy=it.copy,i.design.groups=i.groups;'),
+        # Match font choices by manuscript line before scoring or committing new layouts.
+        (module, module + '\n' + draw_import),
+        ('if(B!==C)return!1;if(!K)throw ce;let Y=',
+         'if(B!==C)return!1;if(!K)throw ce;'
+         'if(S&&!A&&b===void 0){await carryDrawFonts(n,K.drafts.map(d=>d.design),Oe);if(B!==C)return!1;}let Y='),
+        ('const Z=a0(b,Oe.metrics,R,P,B);let K=l0(b,Z,z),ce;',
+         'const Z=a0(b,Oe.metrics,R,P,B);await carryDrawFonts(n,Z,Oe);'
+         'if(y!==n.design)return;let K=l0(b,Z,z),ce;'),
+        # bo() already strips local font names from server requests. Keep the
+        # user's actual settings on the client for the next draw.
+        ('n.settings.fonts=_t.serverSettings(n.settings.fonts),n.design=z?.gridFitted',
+         'S||z?.gridFitted||(n.settings.fonts=_t.serverSettings(n.settings.fonts)),n.design=z?.gridFitted'),
+        ('z=n.groups.filter(Y=>!Y.fontOverride).flatMap(Y=>Y.items).filter(Y=>hc(Y)||Y.anchor)',
+         'z=n.groups.filter(Y=>!Y.fontOverride).flatMap(Y=>Y.items).filter(Y=>!Y.fontOverride&&(hc(Y)||Y.anchor))'),
+        ('changeStyleInk(n,l)?Ze():Ft()', 'changeStyleInk(n,l)||applyPageInk(n,n.design)?Ze():Ft()'),
+        # Restore colors after applying the template palette. On a reference
+        # redraw, only touch the chosen candidate, never the earlier edition.
+        ('carryStyleColors(n.design,n.groups,l);const P=V;',
+         'carryStyleColors(n.design,n.groups,l);if(S||z?.gridFitted)carryDrawColors(n,l);const P=V;'),
+        ('Ls(Ic(K,A,n)),ce&&Ii(ce,"reference")',
+         'carryDrawColors(n,K),Ls(Ic(K,A,n)),ce&&Ii(ce,"reference")'),
         # Finish pending canvas and inspector edits before reading the next brief.
         ('function gr(){if(u?.close(),n.loading||n.generating||n.rewriting||d?.busy)return;d?.hideZones()',
          'async function gr(){if(u?.close(),n.loading||n.generating||n.rewriting||d?.busy)return;'
