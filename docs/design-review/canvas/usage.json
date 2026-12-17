@@ -1,0 +1,117 @@
+{
+  "model": "Qwen3-VL-2B-Instruct",
+  "answers": {
+    "aesthetic_direction": {
+      "主方向": "东方留白",
+      "选择理由": "以单个贝壳为视觉中心，利用其对称与纹理的自然美感，营造出简洁而富有意境的空间感。",
+      "留白位置": "上方"
+    },
+    "visual_hierarchy": {
+      "单点改单": "增强目标字色反差"
+    },
+    "cjk_typesetting": {
+      "优先检查": "标点与孤行",
+      "断行建议": "按语义分行"
+    },
+    "grid_reflow": {
+      "保留项": "主体与标题",
+      "重排建议": "仅裁切背景边缘"
+    },
+    "material_guide": {
+      "材质来源": "贝壳",
+      "适用边界": "仅主图局部叠色",
+      "缩略图删减": "不需要删减"
+    },
+    "interface_states": {
+      "阻断任务": "主操作不可达",
+      "易误解": "等待反馈",
+      "视觉细节": "焦点可见性"
+    },
+    "editable_type": {
+      "主行": "1",
+      "对齐": "左对齐"
+    }
+  },
+  "columns": [
+    "provider",
+    "task",
+    "skill",
+    "ok",
+    "input_tokens",
+    "output_tokens",
+    "images",
+    "cost"
+  ],
+  "rows": [
+    [
+      "local",
+      "design",
+      "custom_ojo_aesthetic_direction",
+      1,
+      646,
+      59,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_visual_hierarchy",
+      1,
+      640,
+      18,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_cjk_typesetting",
+      1,
+      639,
+      31,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_grid_reflow",
+      1,
+      637,
+      27,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_material_guide",
+      1,
+      661,
+      41,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_interface_states",
+      1,
+      269,
+      34,
+      0,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_editable_type",
+      1,
+      260,
+      21,
+      0,
+      null
+    ]
+  ]
+}

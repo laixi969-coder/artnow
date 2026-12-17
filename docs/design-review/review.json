@@ -1,0 +1,119 @@
+{
+  "model": "Qwen3-VL-2B-Instruct",
+  "liveAnswers": {
+    "视觉层级与单点精修": {
+      "单点改单": "增强目标字色反差"
+    },
+    "中文排版与字阶校样": {
+      "优先检查": "品牌与型号",
+      "断行建议": "按语义分行"
+    },
+    "网格间距与跨幅重排": {
+      "保留项": "主体与标题",
+      "重排建议": "标题按语义换行"
+    },
+    "审美定向三视角": {
+      "主方向": "结构秩序",
+      "选择理由": "以标题和图片为中心轴，保持视觉平衡与逻辑清晰。",
+      "留白位置": "上方"
+    },
+    "视觉规范与材质转译": {
+      "材质来源": "贝壳",
+      "适用边界": "仅主图局部叠色",
+      "缩略图删减": "不需要删减"
+    },
+    "界面质感与状态审查": {
+      "图1": "缩略图列表",
+      "图2": "输入表单",
+      "阻断任务": "重复提交",
+      "易误解": "等待反馈",
+      "视觉细节": "主次对比"
+    },
+    "可编辑文字层排样": {
+      "主行": "2",
+      "对齐": "左对齐"
+    }
+  },
+  "columns": [
+    "provider",
+    "task",
+    "skill",
+    "ok",
+    "input_tokens",
+    "output_tokens",
+    "images",
+    "cost"
+  ],
+  "rows": [
+    [
+      "local",
+      "design",
+      "custom_ojo_visual_hierarchy",
+      1,
+      674,
+      18,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_cjk_typesetting",
+      1,
+      329,
+      25,
+      0,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_grid_reflow",
+      1,
+      362,
+      27,
+      0,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_aesthetic_direction",
+      1,
+      586,
+      45,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_material_guide",
+      1,
+      598,
+      41,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_interface_states",
+      1,
+      1227,
+      57,
+      1,
+      null
+    ],
+    [
+      "local",
+      "design",
+      "custom_ojo_editable_type",
+      1,
+      216,
+      21,
+      0,
+      null
+    ]
+  ]
+}

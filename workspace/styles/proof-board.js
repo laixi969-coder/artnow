@@ -1,5 +1,5 @@
 import { prepareStyle } from './render.js';
-import { inspect, shortlist } from './ranking.js';
+import { inspect, shortlist, compareHierarchy } from './ranking.js';
 import { compositionOptions } from './directions.js';
 import { bounds, move, extent } from './people.js';
 
@@ -64,7 +64,7 @@ export function redraw(item, index, history) {
   return shortlist(candidates, 1, [item])[0];
 }
 
-export function proofBoard(root, { select, download }) {
+export function proofBoard(root, { select, download, optimize }) {
   const el = (id) => root.getElementById(id);
   const dialog = el('proof-board'),
     list = el('proof-list'),
@@ -78,6 +78,7 @@ export function proofBoard(root, { select, download }) {
     undo = [],
     history = new Map();
   function reset() {
+    compare.open = false;
     ticket++;
     items = [];
     stars.clear();
@@ -92,6 +93,12 @@ export function proofBoard(root, { select, download }) {
     event.preventDefault();
     reset();
   });
+  const compare = el('proof-compare');
+  function describePair() {
+    if (compare.open && pinned && items[selected])
+      compare.querySelector('p').textContent = compareHierarchy(pinned.quality, items[selected].quality);
+  }
+  compare.ontoggle = describePair;
   el('proof-back').onclick = reset;
   const show = (message) => (info.textContent = message);
   async function open(options, current) {
@@ -168,6 +175,9 @@ export function proofBoard(root, { select, download }) {
       fig.append(proof.paint(proof.project.page, 1152), label);
       view.append(fig);
     }
+    compare.hidden = !pinned || pinned === item;
+    if (compare.hidden) compare.open = false;
+    describePair();
     el('proof-score').textContent = item.score + ' 分';
     el('proof-parts').textContent = Object.entries(item.parts)
       .map(([k, v]) => k + ' ' + v)
@@ -250,6 +260,10 @@ export function proofBoard(root, { select, download }) {
     if (stars.delete(items[selected])) stars.add(item);
     items[selected] = item;
     render();
+  };
+  el('proof-optimize').onclick = () => {
+    const item=items[selected];
+    if (item) optimize(item,null,()=>dialog.open && items[selected]===item);
   };
   el('proof-select').onclick = () => {
     const item = items[selected];

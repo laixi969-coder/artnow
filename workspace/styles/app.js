@@ -63,7 +63,7 @@ export function mountComposer(root, hooks) {
     el('status').dataset.error = String(error);
   }
   function actions(enabled) {
-    for (const id of ['open', 'project', 'png','proof-run']) el(id).disabled = !enabled;
+    for (const id of ['open', 'project', 'png','proof-run','design-compose']) el(id).disabled = !enabled;
   }
   function readBrief() {
     const f = Object.fromEntries(fields.map((field) => [field, el(field).value]));
@@ -92,6 +92,7 @@ export function mountComposer(root, hooks) {
   function display(result) {
     const card=cards[style], brief=readBrief();
     current = result;
+    el('design-compose').textContent=result.quality.warning?'优化排版 · 检查字色反差':'优化排版 · 对比原稿';
     const fit=result.project.page.design.stats.peopleFit;
     note.textContent = avoid.checked ? ({
       none:'未检测到人物', body:'已避开人物',
@@ -108,7 +109,24 @@ export function mountComposer(root, hooks) {
       (result.score ? '选稿评分 '+result.score+' / 100' : '基础评分 '+q.base+' / 90')+
       ' · '+(q.warning || (result.score?'含方案差异分':'智能选稿会再比较方案差异'));
   }
-  const board=proofBoard(root,{download,select(result) {
+  const review = el('design-review');
+  function optimize(result,preset,valid=()=>result===current) {
+    stopCopy();
+    hooks.optimize({result,preset,valid,root});
+  }
+  el('design-compose').onclick = () => { if (current) optimize(current); };
+  let desk;
+  el('design-open').onclick = async () => {
+    try {
+      const { mountReview } = await import('./design-desk.js');
+      if (!root.host.closest('dialog').open) return;
+      desk ??= mountReview(root, download, optimize);
+      await desk.open(current, readBrief(), {...cards[style], ...colors});
+    } catch (e) {
+      message(e.message, true);
+    }
+  };
+  const board=proofBoard(root,{download,optimize,select(result) {
     const {signature,stats}=result.project.page.design;
     composition.value=signature.styleComposition;
     chosenDraw=signature.styleDraw;
@@ -539,6 +557,7 @@ export function mountComposer(root, hooks) {
       generate();
     },
     cancel() {
+      if (review.open) review.close();
       board.reset();
       resetLibrary();
       protectedLayers=null;

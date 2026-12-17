@@ -83,9 +83,18 @@ async function run() {
     assert.equal(await $('#proof-list button').count(), 6);
     assert.match(await $('#proof-info').innerText(), /30/);
     assert.equal(await $('#proof-view canvas').count(), 2);
+    await $('#proof-compare summary').click();
+    await $('#proof-compare p').filter({hasText:'右稿'}).waitFor();
+    await $('#proof-compare summary').click();
     await shot('compare');
     await $('#proof-star').click();
     await $('#proof-list button').nth(1).click();
+    await $('#proof-optimize').click();
+    await $('#design-flow #before svg').waitFor();
+    await $('#design-flow #cancel').click();
+    await $('#design-flow').waitFor({state:'hidden'});
+    assert.equal(await $('#proof-list button').nth(1).getAttribute('aria-pressed'),'true');
+    assert.equal(await $('#proof-list button').count(),6);
     await $('#proof-star').click();
     const series = await doc(() => $('#proof-series').click());
     assert.equal(series.series.length, 2);

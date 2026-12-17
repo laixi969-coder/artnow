@@ -92,6 +92,17 @@ export function mountStylePanel(editor) {
       applying = false;
     }
   }
+  let flow;
+  async function optimize(draft) {
+    try {
+      const {mountFlow} = await import('./design-flow.js');
+      flow ??= mountFlow(editor, apply);
+      await flow(draft);
+    } catch (error) {
+      if (draft?.result) root.getElementById('status').textContent=error.message;
+      else editor.studio.toast(error.message);
+    }
+  }
   async function open(button) {
     if (dialog.open) return;
     // A blur can start a pending font load. Wait for the live layer and manuscript
@@ -133,6 +144,7 @@ export function mountStylePanel(editor) {
             };
             composer = mountComposer(root, {
               apply,
+              optimize,
               clear,
               preview(canvas, stage) {
                 clear();
@@ -182,6 +194,22 @@ export function mountStylePanel(editor) {
       mountEditorCopy(editor);
       mountLayerActions(editor.studio);
       mountFontSamples(editor.studio);
+      for (const [selector,label,method] of [
+        ['#panel-layout .editor-panel','优化排版',''],
+        ['#layer-actions','文字层排样','editable_type'],
+      ]) {
+        const location=document.querySelector(selector);
+        if (!location) continue;
+        const button=document.createElement('button');
+        button.type='button';
+        button.className='button secondary';
+        button.id=method?'canvas-typeset':'canvas-optimize';
+        button.setAttribute('aria-haspopup','dialog');
+        button.textContent=label;
+        button.onclick=()=>optimize(method?{method}:undefined);
+        if (method) location.before(button);
+        else location.prepend(button);
+      }
     }
     const shelf = document.createElement('section');
     shelf.className = 'desk-style-shelf';

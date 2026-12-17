@@ -1,12 +1,13 @@
 <link rel="stylesheet" href="/styles/panel.css" />
 <header>
-  <strong>视觉风格</strong><button type="button" id="close" aria-label="关闭视觉风格">×</button>
+  <strong>视觉风格</strong><button type="button" id="design-open" aria-haspopup="dialog">设计校样</button><button type="button" id="close" aria-label="关闭视觉风格">×</button>
 </header>
 <div class="style-scroll">
 <div class="studio-shortcuts">
   <button type="button" id="proof-run" disabled aria-haspopup="dialog">智能选稿</button>
   <button type="button" id="style-library-toggle" aria-expanded="false" aria-controls="style-library">参考图与我的风格</button>
 </div>
+<button type="button" id="design-compose" disabled aria-haspopup="dialog">优化排版</button>
 <section id="style-library" hidden>
   <div class="library-row">
     <button type="button" id="reference-pick">学习参考图</button>
@@ -133,6 +134,7 @@
       <span id="proof-parts"></span>
       <span id="proof-warning" role="status"></span>
     </div>
+    <details id="proof-compare"><summary>比较两稿的阅读层级</summary><p></p></details>
     <div id="proof-list" role="group" aria-label="推荐方案"></div>
     <small>本机规则评分 · 满分 100，依次为 25 / 20 / 15 / 15 / 15 / 10。收藏仅限本轮，可导出多页工程。</small>
   </div>
@@ -147,6 +149,84 @@
       <button id="proof-redraw" type="button">局部重抽</button>
       <button id="proof-undo" type="button">撤销</button>
     </div>
+    <button id="proof-optimize" type="button" aria-haspopup="dialog">优化本稿</button>
     <button id="proof-select" type="button">放入样稿</button>
+  </div>
+</dialog>
+
+<dialog id="design-review" aria-labelledby="design-heading">
+  <div class="proof-head">
+    <strong id="design-heading">设计校样</strong>
+    <small>确认应用前保留原稿</small>
+    <button id="design-close" type="button">返回样稿</button>
+  </div>
+  <div class="review-body">
+    <form id="design-input" novalidate>
+      <label>校样方法<select name="method"><option value="">按任务匹配</option></select></label>
+      <label>任务与限制<textarea name="task" maxlength="400" rows="2" placeholder="例如，检查菜单的读图顺序，价格不变"></textarea></label>
+      <small id="design-match"></small>
+      <label data-for="visual_hierarchy">第一眼目标<select name="target"></select></label>
+      <label data-for="aesthetic_direction">指定方向<select name="direction"><option value="">比较三种方向</option><option>结构秩序</option><option>情绪色彩</option><option>东方留白</option></select></label>
+      <label data-for="material_guide">应用场景<select name="touchpoint"><option>海报</option><option>界面</option></select></label>
+      <div data-for="interface_states">
+        <label>任务入口<input name="entry" maxlength="70" value="画布的导出面板"></label>
+        <label>主操作<input name="action" maxlength="36" value="批量导出"></label>
+        <label>成功信号<input name="goal" maxlength="90" value="显示已导出的文件与保存位置"></label>
+        <label>失败时需保留<input name="retain" maxlength="70" value="选中的画板与导出格式"></label>
+        <label>界面截图 · 可选，最多六张<input name="screens" type="file" multiple accept="image/png,image/jpeg,image/webp"></label>
+        <small>按文件顺序逐图编号，仅在本机模型复核时读图。</small>
+      </div>
+      <div data-for="cjk_typesetting grid_reflow editable_type">
+        <label>逐行原文 · 按阅读顺序<textarea name="copy" rows="5" maxlength="4000" spellcheck="false"></textarea></label>
+        <label>不可拆词组 · 每行一个<textarea name="keep" rows="2" maxlength="240" placeholder="品牌英文、型号等"></textarea></label>
+      </div>
+      <div data-for="cjk_typesetting" class="review-pair">
+        <label>展示宽 · CSS px<input name="display" type="number" value="328"></label>
+        <label>标题字号<input name="size" type="number" value="24"></label>
+        <label>左边距<input name="insetL" type="number" value="16"></label>
+        <label>右边距<input name="insetR" type="number" value="16"></label>
+        <label>价格栏宽<input name="price" type="number" value="64"></label>
+        <label>栏间距<input name="gap" type="number" value="12"></label>
+      </div>
+      <div data-for="grid_reflow editable_type">
+        <div class="review-pair">
+          <label>宽 · 源像素<input name="width" type="number"></label>
+          <label>高 · 源像素<input name="height" type="number"></label>
+        </div>
+        <label>禁入框 · [左, 上, 宽, 高] 数组<textarea name="avoid" rows="2" maxlength="6000"></textarea></label>
+        <small id="design-protection"></small>
+      </div>
+      <div data-for="grid_reflow">
+        <div class="review-pair">
+          <label>左边距<input name="left" type="number" value="72"></label>
+          <label>右边距<input name="right" type="number" value="72"></label>
+          <label>列数<input name="columns" type="number" value="6"></label>
+          <label>沟宽<input name="gutter" type="number" value="24"></label>
+          <label>标题跨列数<input name="span" type="number" value="3"></label>
+        </div>
+        <div class="review-pair">
+          <label>另一幅宽 · 可选<input name="otherW" type="number"></label>
+          <label>另一幅高<input name="otherH" type="number"></label>
+        </div>
+        <label>另一幅禁入框 · 重新核对位置<textarea name="otherAvoid" rows="2" placeholder="无保护区时填 []"></textarea></label>
+      </div>
+      <div data-for="editable_type">
+        <div class="review-pair">
+          <label>主行序号<input name="lead" type="number" min="1" max="24" placeholder="自动"></label>
+          <label>对齐方式<select name="align"><option value="">自动</option><option>左对齐</option><option>居中</option><option>右对齐</option></select></label>
+        </div>
+        <small>纯色底，仅排文字。默认首行突出，指定主行优先。</small>
+      </div>
+      <div class="review-buttons">
+        <button class="primary" type="submit" id="design-run">规则校样</button>
+        <button type="button" id="design-model">本机模型复核</button>
+      </div>
+      <small id="design-policy"></small>
+    </form>
+    <div class="review-result">
+      <p role="status" id="design-status" tabindex="-1"></p>
+      <div id="design-output"></div>
+      <div id="design-files"></div>
+    </div>
   </div>
 </dialog>

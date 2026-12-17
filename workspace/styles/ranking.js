@@ -29,7 +29,7 @@ export function sampleBackground(canvas, paper) {
     light[Math.min(h - 1, Math.floor(clamp(y) * h)) * w + Math.min(w - 1, Math.floor(clamp(x) * w))];
 }
 
-function legibility(box, ink, alpha, sample) {
+export function legibility(box, ink, alpha, sample) {
   const hex = typeof ink === 'string' ? ink : ink?.hex;
   if (!/^#[a-f0-9]{6}$/i.test(hex)) return [0, 0];
   const fg = luminance(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
@@ -126,6 +126,19 @@ export function inspect(page, sample) {
     vector,
     warning: rows.some((r) => r.contrast < 0.45) ? '局部反差偏低，建议检查字色' : '',
   };
+}
+
+// Compare the same brief against a pinned proof. Novelty must not change this decision.
+export function compareHierarchy(left, right) {
+  if (left.error) return '对照稿有「' + left.error + '」问题，优先右稿。';
+  if (right.error) return '右稿有「' + right.error + '」问题，保留对照稿。';
+  const metrics = ['层级', '对比', '字号'];
+  const deltas = metrics.map(k => right.parts[k] - left.parts[k]);
+  const first = deltas.find(v => v !== 0);
+  const choose = !!left.warning !== !!right.warning ? !!left.warning : first > 0;
+  const changes = deltas.map((v,i) => metrics[i] + (v ? (v > 0 ? ' +' : ' ') + v : '持平'));
+  return '右稿相对左稿 · ' + changes.join('，') + '。' +
+    (choose ? '优先右稿。' : '保留对照稿。') + '先排除低反差，再按层级、对比、字号依次比较。缩小后核对主标题是否先被读到。';
 }
 
 function distance(a, b) {

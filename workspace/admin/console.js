@@ -7,7 +7,7 @@ const actions = {editor_open:'打开工作台',home_choice:'选择起稿入口',
   edit:'修改画稿',image_copy_apply:'写入看图文案',export:'导出',share:'分享',save:'保存',
   photo:'上传底图',export_svg:'矢量导出',export_video:'视频导出',split:'拆分文案',ai_copy:'生成文案',
   zh:'中文',en:'英文',both:'中英双语',home:'首页上传',editor:'当前底图',background:'自动换底图',upload:'先挑文案再换图',style:'风格样稿',
-  'from-image':'看图写文案',refine:'文字润色',selection:'选区改写',copy:'生成文案',variant:'换文案',test:'管理员测试',
+  design:'设计校样','from-image':'看图写文案',refine:'文字润色',selection:'选区改写',copy:'生成文案',variant:'换文案',test:'管理员测试',
   image:'生图模型','style-image':'生成风格图',vision:'识图模型',text:'文字模型',skill:'文案技能',budget:'月预算'};
 const icons = {overview:'layout-dashboard',models:'cpu',cost:'currency-yen',users:'users',usage:'chart-pie',
   logs:'list-details',settings:'settings',skills:'book-2'};
@@ -456,6 +456,8 @@ function skills(t) {
       <div><b>02　海报文案</b><div class="meta">中文与英文分别成句，三组不同构思，避免虚构品牌、功效或价格。</div></div>
       <div><b>03　选稿与排版</b><div class="meta">用户选择语言、调整文字。应用后回到原排版工作台。</div></div>
     </div>`)}
+    ${card('设计校样 · 按需使用', '<div class="meta">在视觉风格中选一项校样。规则校样离线运行，主动复核仅使用本机识图模型，独立于文案开关。</div>'+
+      data.designSkills.map(s=>'<div class="barline">'+esc(s.name)+'</div>').join(''),'wide')}
     ${saveRow()}</form>
     ${card('技能调用趋势',chart([['带技能的模型请求',metric('skillCalls')]],{type:'bar'}),'wide')}
     ${card('调用覆盖',bars([['使用技能',t.skillCalls],['所有模型请求',t.calls]]),'narrow')}`;

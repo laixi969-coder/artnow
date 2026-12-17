@@ -237,7 +237,8 @@ def route(h, method, path, query):
             days = 0
         if days not in (7,30,90):
             raise Problem('range','请选择最近 7、30 或 90 天。')
-        return h.json({'config':admin.settings(h.store),
+        from .design import catalog
+        return h.json({'config':admin.settings(h.store), 'designSkills':catalog()['methods'],
                        'skill':{'name':agent.NAME,'version':agent.VERSION},
                        **report(h.store,days)})
     if method=='POST' and path=='/ops/config':

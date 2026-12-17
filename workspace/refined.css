@@ -506,3 +506,14 @@ html.desk-refined .font-sample {
 }
 html.desk-refined .font-picker-star {color:var(--sheet-muted)}
 html.desk-refined .font-picker-star[aria-pressed=true] {color:#963547}
+
+.editing-desk :is(#canvas-optimize,#canvas-typeset) {
+  width:100%;min-height:36px;margin:4px 0 8px;font-weight:600;
+}
+dialog#design-flow {
+  width:min(1160px,96vw); max-width:96vw; height:min(816px,94dvh); max-height:94dvh; margin:auto;
+  padding:0; border:0; border-radius:10px; color:#352c30; background:#f6f3ec;
+  box-shadow:0 20px 65px #23191c42; font:14px/1.55 -apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif;
+}
+dialog#design-flow[open] {display:grid;grid-template-rows:minmax(0,1fr)}
+dialog#design-flow::backdrop {background:#171614b5}

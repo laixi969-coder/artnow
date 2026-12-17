@@ -48,7 +48,8 @@ export const cards = {
     paper: '#E9DFC8',
     ink: '#37322A',
     accent: '#99482F',
-    title: slot(.09,.112,.81,.105,.084,'sourceserifi',500),
+    // End above the translation at .213 even with a two-line, flush-right title.
+    title: slot(.09,.112,.81,.095,.084,'sourceserifi',500),
     zh: sub(.46,.213,.43,.055,'kai',500,'right','accent'),
     brand: caption(.085,.045,.59,.05),
     note: slot(.092,.832,.66,.091,.03,'kai',500),

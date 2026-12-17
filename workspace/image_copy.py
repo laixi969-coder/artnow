@@ -102,10 +102,9 @@ def validate(result):
     return {"summary": clean(result["summary"], 90), "candidates": entries[:3]}
 
 
-def generate(data, *, test=False):
+def checked_preview(data):
     from editor_api import decode_image
     from editor_vision import size_of
-    from server import folder
 
     if not isinstance(data.get('image'), str) or len(data['image']) > 3_000_000:
         raise Problem('invalid_image', '请重新选择图片。')
@@ -113,12 +112,23 @@ def generate(data, *, test=False):
     if mime != "image/jpeg" or not raw.startswith(b'\xff\xd8') or max(size_of(raw)) > 1024:
         raise Problem('invalid_image', '无法读取预览图，请换一张图片。')
 
-    cfg = router.config()
-    if (cfg['vision']['mode']=='api' or cfg['refine'] and cfg['text']['mode']=='api') and data.get('revision') != cfg['revision']:
-        raise Problem('settings_changed','模型设置已更新，请重新打开看图写文案。',409)
+    return raw
+
+
+def local_engine():
+    from server import folder
     models = Path(os.environ.get('ARTNOW_MODEL_DIR') or folder() / 'models')
     cli = shutil.which('llama-server') or '/opt/homebrew/bin/llama-server'
     available = all(p.is_file() for p in (Path(cli), models / MODEL, models / PROJECTOR))
+    return (cli, models) if available else None
+
+
+def generate(data, *, test=False):
+    raw = checked_preview(data)
+    cfg = router.config()
+    if (cfg['vision']['mode']=='api' or cfg['refine'] and cfg['text']['mode']=='api') and data.get('revision') != cfg['revision']:
+        raise Problem('settings_changed','模型设置已更新，请重新打开看图写文案。',409)
+    engine = local_engine()
     if not BUSY.acquire(timeout=15):
         raise Problem('vision_busy', '上一张图还在分析，请稍后重试。', 503)
     try:
@@ -139,9 +149,9 @@ def generate(data, *, test=False):
                     draft = {'source':'api',**router.complete('vision',messages,SCHEMA,validate)}
                 elif mode == 'local':
                     def local(info):
-                        if not available:
+                        if not engine:
                             raise FileNotFoundError
-                        return infer(cli, models, data['image'], prompt, info)
+                        return infer(*engine, data['image'], prompt, info)
                     draft = {'source':'qwen',**router.recorded('vision',local)}
             except MODEL_ERRORS:
                 if test:
@@ -177,7 +187,7 @@ class LocalConnection(http.client.HTTPConnection):
         self.sock.connect(self.path)
 
 
-def infer(cli, models, image, prompt, info):
+def infer(cli, models, image, prompt, info, *, schema=LOCAL_SCHEMA, validate_result=local_result):
     # A private socket keeps the picture off the network. Release model memory at the end.
     with tempfile.TemporaryDirectory(prefix='an-', dir='/tmp') as tmp:
         path = Path(tmp) / 'model.sock'
@@ -202,13 +212,15 @@ def infer(cli, models, image, prompt, info):
                 time.sleep(.1)
             else:
                 raise TimeoutError('local model startup')
-            body = dict(model=router.VISION_NAME, stream=False, temperature=.78, max_tokens=640,
-                        repeat_penalty=1.12, presence_penalty=.45,
-                        messages=[{'role':'user','content':[
-                            {'type':'image_url','image_url':{'url':image}},
-                            {'type':'text','text':prompt}]}],
+            content = [{'type':'text','text':prompt}]
+            if image:
+                content.insert(0, {'type':'image_url','image_url':{'url':image}})
+            caption = schema is LOCAL_SCHEMA
+            body = dict(model=router.VISION_NAME, stream=False, temperature=.78 if caption else .15,
+                        max_tokens=640 if caption else 400, repeat_penalty=1.12, presence_penalty=.45 if caption else 0,
+                        messages=[{'role':'user','content':content}],
                         response_format={'type':'json_schema','json_schema':{
-                            'name':'poster_copy','strict':True,'schema':LOCAL_SCHEMA}})
+                            'name':'poster_copy' if caption else 'design_review','strict':True,'schema':schema}})
             conn = LocalConnection(path)
             try:
                 conn.request('POST','/v1/chat/completions',body=json.dumps(body,ensure_ascii=False).encode(),
@@ -217,7 +229,7 @@ def infer(cli, models, image, prompt, info):
                 if res.status != 200:
                     info['code'] = 'HTTP ' + str(res.status)
                     raise ValueError('local model error')
-                return router.decode_completion(res,info,local_result)
+                return router.decode_completion(res,info,validate_result)
             finally:
                 conn.close()
         finally:

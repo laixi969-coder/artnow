@@ -108,7 +108,7 @@ def report(store, days):
                 people[uid]['unknown'] += int(amount is None)
             for bucket in (stats,totals,daily[day],series[day],tasks[task]):
                 bucket['tests'] += int(task=='test')
-                bucket['imageRequests'] += int(role=='vision' and task!='test' and row['provider']!='system')
+                bucket['imageRequests'] += int(role=='vision' and row['images'] and task!='test' and row['provider']!='system')
                 bucket['calls'] += 1
                 bucket[role] += 1
                 bucket['failures'] += 1-row['ok']

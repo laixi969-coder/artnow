@@ -1,3 +1,4 @@
+import { breakLines, columnWidth } from './line-break.js';
 import { cards, layoutCard } from './cards.js';
 
 const core = ['title', 'zh', 'brand', 'note', 'date'];
@@ -42,40 +43,10 @@ function contents(raw) {
   if (copy.extras.length > 16) throw Error('单页工程最多容纳 16 项附加文字。');
   return { copy, buckets };
 }
-const words = new Intl.Segmenter('zh', { granularity: 'word' });
-const closing = /^[，。！？；：、）》」』】,.:!?%]/u,
-  opening = /[（《「『【(]$/u;
 function wrap(ctx, text, width) {
-  const result = [];
-  for (const para of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (!para.trim()) {
-      result.push('');
-      continue;
-    }
-    let line = '';
-    for (const { segment } of words.segment(para)) {
-      const next = line + segment;
-      if (
-        line.trim() &&
-        segment.trim() &&
-        ctx.measureText(next.trimEnd()).width > width &&
-        !closing.test(segment)
-      ) {
-        // Move the opening mark together with its following word.
-        const mark = opening.exec(line.trimEnd());
-        if (mark) {
-          const left = line.trimEnd().slice(0, -mark[0].length).trimEnd();
-          if (left) result.push(left);
-          line = mark[0] + segment;
-        } else {
-          result.push(line.trimEnd());
-          line = segment.trimStart();
-        }
-      } else line = next;
-    }
-    if (line.trim()) result.push(line.trimEnd());
-  }
-  return result;
+  return text.replace(/\r\n?/g, '\n').split('\n').flatMap((para) =>
+    breakLines(para, width, (s) => ctx.measureText(s.trimEnd()).width).map((s) => s.trimEnd()),
+  );
 }
 function fitSlot(ctx, slot, entries, W, H, id, role) {
   const family = fontStack(slot),
@@ -203,7 +174,7 @@ function gridFor(W, H) {
     gutter = Math.min(W, H) * 0.015,
     columns = 6,
     rows = 16,
-    column = (W - margin * 2 - gutter * (columns - 1)) / columns;
+    column = columnWidth(W, margin, margin, columns, gutter);
   const starts = Array.from({ length: columns }, (_, i) => margin + i * (column + gutter)),
     ends = starts.map((x) => x + column);
   return {

@@ -532,3 +532,48 @@ form .primary:hover:not(:disabled) {
   #proof-parts {font-size:11px}
 }
 @media(max-height:500px) {#proof-board[open] {display:block}}
+
+#design-open {margin-left:auto; font-size:13px; padding:7px 12px}
+#design-review {
+  width:min(1020px,96vw); max-width:96vw; max-height:93dvh; margin:auto; padding:0;
+  background:var(--wb-panel); color:var(--wb-ink); border:1px solid var(--wb-line);
+  border-radius:9px; box-shadow:0 18px 70px #23191c44; font-size:14px;
+}
+#design-review::backdrop {background:#19171bbb}
+#design-review[open] {display:grid; grid-template-rows:auto minmax(0,1fr)}
+#design-review small {color:var(--wb-secondary);font-size:12px;line-height:1.65}
+#design-review strong {font:700 20px 'Songti SC',serif}
+#design-close {margin-left:auto}
+.review-body {display:grid; grid-template-columns:minmax(260px,31%) minmax(0,1fr); min-height:min(520px,70dvh)}
+#design-input,.review-result {min-width:0; overflow:auto; padding:18px; overscroll-behavior:contain}
+#design-input {display:flex;flex-direction:column;gap:12px;margin:0;border-right:1px solid var(--wb-line)}
+#design-input label {font-size:13px;gap:5px}
+#design-input [data-for] {display:grid;gap:9px}
+#design-input input,#design-input textarea,#design-input select {font-size:14px}
+.review-pair {display:grid;gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.review-buttons,#design-files {display:flex;flex-wrap:wrap;gap:8px}
+.review-buttons button {flex:auto;font-weight:600;min-height:40px}
+#design-run {background:var(--wb-accent);color:var(--wb-on-accent);border-color:var(--wb-accent)}
+#design-output {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#design-output h3 {font-size:15px; margin:0 0 5px}
+#design-output p {margin:0;color:var(--wb-secondary);white-space:pre-wrap;line-height:1.75;overflow-wrap:anywhere}
+#design-output canvas,#design-output img {display:block;max-height:310px;max-width:100%;margin:auto}
+#design-output img {outline:1px solid var(--wb-line);max-height:min(46dvh,430px)}
+#design-output .review-table {overflow:auto}
+#design-output table {border-collapse:collapse; width:100%;font-size:13px;line-height:1.6}
+#design-output th,#design-output td {text-align:left; vertical-align:top;padding:8px;min-width:60px;
+  white-space:pre-wrap;overflow-wrap:anywhere;border-bottom:1px solid var(--wb-line)}
+#design-output th {background:var(--wb-field);font-weight:600}
+#design-status {margin:0 0 15px;color:var(--wb-secondary)}
+#design-status[data-error=true] {color:var(--wb-error)}
+#design-files:not(:empty) {margin-top:18px}
+@media(max-width:720px){
+  #design-review .proof-head small {display:none}
+  .review-body {display:block;overflow:auto;overscroll-behavior:contain}
+  #design-input,.review-result {overflow:visible;border:0;padding:14px}
+  #design-input {border-bottom:1px solid var(--wb-line)}
+  #design-output td {min-width:76px}
+}
+
+#design-compose {width:100%;margin:0 0 12px;font-weight:600;min-height:38px}
+#design-apply {background:var(--wb-accent);color:var(--wb-on-accent);border-color:var(--wb-accent)}

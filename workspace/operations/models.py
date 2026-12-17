@@ -226,7 +226,7 @@ def price(rates, incoming, outgoing, images):
             ((incoming or 0)*(rates.get('input') or 0) + (outgoing or 0)*(rates.get('output') or 0))/1e6)
 
 
-def recorded(role, fn, *, operation='', fallback=False):
+def recorded(role, fn, *, operation='', fallback=False, skill=None, has_image=True):
     ctx = CURRENT.get()
     if not ctx:
         return fn({})
@@ -254,8 +254,10 @@ def recorded(role, fn, *, operation='', fallback=False):
     finally:
         ms = round((time.monotonic()-start)*1000)
         incoming, outgoing = token(info.get('prompt_tokens')), token(info.get('completion_tokens'))
-        images = int(role=='vision' or (role=='image' and not error))
+        images = int((role=='vision' and has_image) or (role=='image' and not error))
         cost = price(rates,incoming,outgoing,images) if not error or incoming is not None else None
+        if skill is None:
+            skill = agent.VERSION if cfg['skill'] and not fallback and role!='image' else ''
         with store.write() as db:
             # An account may have been removed while the provider was working.
             # Retain the billable attempt without recreating its owner.
@@ -264,7 +266,7 @@ def recorded(role, fn, *, operation='', fallback=False):
             db.execute("""INSERT INTO model_usage(at,owner,role,model,provider,task,ok,duration,input_tokens,
                        output_tokens,images,cost,prices,error,skill,platform) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                        (time.time(),owner,role,name,provider,'test' if task=='test' else operation or task,int(not error),ms,incoming,
-                        outgoing,images,cost,json.dumps(rates),error,agent.VERSION if cfg['skill'] and not fallback and role!='image' else '',platform))
+                        outgoing,images,cost,json.dumps(rates),error,skill,platform))
 
 
 def decode_completion(response, info, validate):

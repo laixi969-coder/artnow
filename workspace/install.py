@@ -67,9 +67,29 @@ def integrate_layer_actions(root):
     module = 'import {prepareLayerSwap} from "/styles/keep-layers.js";'
     if module not in source:
         source = module + '\n' + source
+    lines = 'import {joinDesignLines} from "/styles/design-lines.js";'
+    if lines not in source:
+        source = lines + '\n' + source
     # Split out the existing copy/paste operations so Duplicate uses the same
     # item ids, copy fields and offsets without touching the system clipboard.
     hooks = [
+        ('studio: e,\n  current: () => t.design',
+         'studio: e,\n  ensureFonts: items => Oe.fonts.ensure(items),\n  current: () => t.design'),
+        # fi() retains the source bytes next to a JPEG for analysis. The
+        # analysis preview flattens transparent style plates onto white.
+        ('{...e,image:o.image,video:o.video?{...o.video,importedAt:e.video?',
+         '{...e,image:e.design?.stats?.stylePaperLayer&&o.mime==="image/webp"&&o.bytes&&o.descriptor?.name===Af'
+         '?await Tg(new Blob([o.bytes],{type:o.mime})):o.image,video:o.video?{...o.video,importedAt:e.video?'),
+        ('current: () => t.design ? e.capturePage() : null,',
+         'current: () => t.design ? e.capturePage() : null,\n  preview: page => Vt(page,720,"thumb"),'),
+        # A wrapped field has one native group per row. Rebuild that field in
+        # manuscript order when the editor changes or clears just one row.
+        ('function g(te,re){const G=o.design?.stats?.contentFit,',
+         'function g(te,re){const flow="artnow:"+re+":";if(f(te).length&&f(te).every(i=>m(i,flow)))return flow;'
+         'const G=o.design?.stats?.contentFit,'),
+        ('function w(te,re){const G=o.groups.flatMap(f).filter(ve=>m(ve,te))',
+         'function w(te,re){if(te.startsWith("artnow:"))return joinDesignLines(o.groups,te);'
+         'const G=o.groups.flatMap(f).filter(ve=>m(ve,te))'),
         ('const N=a().map(fe=>{const be=Ao(fe);if(!be.color)',
          'const N=copyLayerItems(),se=JSON.stringify({artnow:"groups",version:1,groups:N});'
          'return I.clipboardData.setData(Je,se),I.clipboardData.setData("text/plain",pt(N)),'
@@ -207,6 +227,12 @@ const i=t?.photoId;"""),
         ('editor_api.py', '    owner = h.owner()\n    info = re.fullmatch(',
          '    owner = h.owner()\n    from operations import models\n'
          '    if hasattr(h.server, "ops"):\n        models.bind(h.store, owner, path.rsplit("/",1)[-1], h.server.ops.config)\n    info = re.fullmatch('),
+        ('editor_api.py', '    if method == "GET" and path == "/v1/scenes":',
+         '    if path == "/v1/copy/design" and method in ("GET", "POST"):\n'
+         '        from operations import design\n'
+         '        h.json(design.catalog() if method == "GET" else design.review(payload(h)))\n'
+         '        return True\n'
+         '    if method == "GET" and path == "/v1/scenes":'),
         ('editor_model.py', 'def endpoint():',
          'def endpoint():\n    from operations import models\n    if models.CURRENT.get():\n        return models.text_target()'),
         ('editor_model.py', 'def cache_id():\n    config = endpoint()',

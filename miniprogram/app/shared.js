@@ -390,7 +390,8 @@ var cards = {
     paper: "#E9DFC8",
     ink: "#37322A",
     accent: "#99482F",
-    title: slot(0.09, 0.112, 0.81, 0.105, 0.084, "sourceserifi", 500),
+    // End above the translation at .213 even with a two-line, flush-right title.
+    title: slot(0.09, 0.112, 0.81, 0.095, 0.084, "sourceserifi", 500),
     zh: sub(0.46, 0.213, 0.43, 0.055, "kai", 500, "right", "accent"),
     brand: caption(0.085, 0.045, 0.59, 0.05),
     note: slot(0.092, 0.832, 0.66, 0.091, 0.03, "kai", 500),
@@ -808,6 +809,64 @@ function stylePrompt(id, { colors = {}, summary = "", width, height, layoutStyle
   ].filter(Boolean).join("\n");
 }
 
+// ../workspace/styles/line-break.js
+var words = new Words("zh", { granularity: "word" });
+var protectedRun = /(?:(?:[¥￥$€£]|CNY|RMB|USD|HK\$)[ \u00a0]*)?\d+(?:[.,:/-]\d+)*(?:[ \u00a0]*(?:元|万|折|件|人|杯|克|毫升|千克|公斤|km|kg|ml|mm|cm|px|mg|g|m|L|%|％|℃|°C))?|[A-Za-z]+[A-Za-z0-9]*(?:[-._/+&][A-Za-z0-9]+)*/gi;
+var closing = /^[，。！？；：、）》」』】”’),.:!?%…]/u;
+var opening = /[（《「『【(“‘]$/u;
+function singleTail(text) {
+  return [...text.replace(/[，。！？；：、）》」』】”’),.:!?%…\s]/gu, "")].length === 1;
+}
+function breakLines(text, width, measure, keep = []) {
+  var _a;
+  const pieces = [];
+  const fixed = keep.filter(Boolean).sort((a, b) => b.length - a.length);
+  const pattern = fixed.length ? new RegExp(
+    fixed.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + "|" + protectedRun.source,
+    "gi"
+  ) : protectedRun;
+  let offset = 0;
+  function add(segment) {
+    const prev = pieces[pieces.length - 1];
+    if (prev && (!text.slice(prev.start, offset).trim() || !segment.trim() || closing.test(segment) || opening.test(text.slice(prev.start, offset).trimEnd())))
+      prev.end += segment.length;
+    else pieces.push({ start: offset, end: offset + segment.length });
+    offset += segment.length;
+  }
+  function plain(chunk) {
+    for (const { segment } of words.segment(chunk)) add(segment);
+  }
+  for (const match of text.matchAll(pattern)) {
+    plain(text.slice(offset, match.index));
+    add(match[0]);
+  }
+  plain(text.slice(offset));
+  const rows = [];
+  let first = 0;
+  for (let i = 1; i < pieces.length; i++) {
+    const current = text.slice(pieces[first].start, pieces[i].end);
+    if (measure(current) <= width) continue;
+    let cut = i;
+    if (i === pieces.length - 1 && i > first + 1 && singleTail(text.slice(pieces[i].start))) {
+      for (let j = i - 1; j > first; j--) {
+        if (measure(text.slice(pieces[j].start)) > width) break;
+        if (j === i - 1) cut = j;
+        if (/[，。！？；：、,:!?]$/u.test(text.slice(0, pieces[j].start).trimEnd())) {
+          cut = j;
+          break;
+        }
+      }
+    }
+    rows.push(text.slice(pieces[first].start, pieces[cut].start));
+    first = cut;
+  }
+  rows.push(text.slice(((_a = pieces[first]) == null ? void 0 : _a.start) || 0));
+  return rows;
+}
+function columnWidth(width, left, right, columns, gutter) {
+  return (width - left - right - gutter * (columns - 1)) / columns;
+}
+
 // ../workspace/styles/typography.js
 var core = ["title", "zh", "brand", "note", "date"];
 var fieldNames = { title: "主标题", zh: "副标题", brand: "栏题", note: "说明", date: "日期" };
@@ -849,34 +908,10 @@ function contents(raw) {
   if (copy.extras.length > 16) throw Error("单页工程最多容纳 16 项附加文字。");
   return { copy, buckets };
 }
-var words = new Words("zh", { granularity: "word" });
-var closing = /^[，。！？；：、）》」』】,.:!?%]/u;
-var opening = /[（《「『【(]$/u;
 function wrap(ctx, text, width) {
-  const result = [];
-  for (const para of text.replace(/\r\n?/g, "\n").split("\n")) {
-    if (!para.trim()) {
-      result.push("");
-      continue;
-    }
-    let line = "";
-    for (const { segment } of words.segment(para)) {
-      const next = line + segment;
-      if (line.trim() && segment.trim() && ctx.measureText(next.trimEnd()).width > width && !closing.test(segment)) {
-        const mark = opening.exec(line.trimEnd());
-        if (mark) {
-          const left = line.trimEnd().slice(0, -mark[0].length).trimEnd();
-          if (left) result.push(left);
-          line = mark[0] + segment;
-        } else {
-          result.push(line.trimEnd());
-          line = segment.trimStart();
-        }
-      } else line = next;
-    }
-    if (line.trim()) result.push(line.trimEnd());
-  }
-  return result;
+  return text.replace(/\r\n?/g, "\n").split("\n").flatMap(
+    (para) => breakLines(para, width, (s) => ctx.measureText(s.trimEnd()).width).map((s) => s.trimEnd())
+  );
 }
 function fitSlot(ctx, slot2, entries, W, H, id, role) {
   const family = fontStack(slot2), box = { x: slot2.x * W, y: slot2.y * H, w: slot2.w * W, h: slot2.h * H };
@@ -973,7 +1008,7 @@ function bounds(items) {
   };
 }
 function gridFor(W, H) {
-  const margin = Math.min(W, H) * 0.06, gutter = Math.min(W, H) * 0.015, columns = 6, rows = 16, column = (W - margin * 2 - gutter * (columns - 1)) / columns;
+  const margin = Math.min(W, H) * 0.06, gutter = Math.min(W, H) * 0.015, columns = 6, rows = 16, column = columnWidth(W, margin, margin, columns, gutter);
   const starts = Array.from({ length: columns }, (_, i) => margin + i * (column + gutter)), ends = starts.map((x) => x + column);
   return {
     W,
