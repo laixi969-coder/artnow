@@ -8,6 +8,8 @@ ARTNOW 是一个本地海报工作台。你可以编辑中英文案、导入参�
 
 在微信开发者工具中导入 [miniprogram/](miniprogram/) 即可试用独立的海报编辑器。从照片、文字或 3 套专题模板起稿。可收藏 20 种风格，点字直改、左滑抽卡、按住对比原稿。支持独立文字图层、拖动缩放、30 步历史与四种画幅。可取色、预览文案、提取参考图风格，草稿在设备上自动暂存。Mac 本机预览可使用 Qwen 和 Vision，外部生图需配置并确认。使用游客占位 AppID，真机预览需换用有权限的 AppID。
 
+在文案、构图、图层或画幅面板点「优化排版」，也可从智能选稿点「优化本稿」。采用后在画布逐行改字、撤销、存草稿。构图和图层面板提供界面状态审查。[前后对比与重开实测](docs/miniprogram/v5/README.md)
+
 [本机预览](http://127.0.0.1:8789/) · [图层](docs/miniprogram/v4/layers.png) · [试稿](docs/miniprogram/v4/caption.png) · [配色](docs/miniprogram/v4/palette.png) · [导入与操作说明](miniprogram/README.md) · [首页模拟预览](docs/miniprogram/home.png) · [编辑器](docs/miniprogram/editor.png) · [智能选稿](docs/miniprogram/compare.png) · [草稿箱](docs/miniprogram/drafts.png) · [20 种风格试排](docs/miniprogram/styles.png)
 
 ## 启动
@@ -156,6 +158,10 @@ python3 workspace/setup_vision.py
 ##### 文案技能
 
 「Agent Skills」默认启用内置的 [hiccai-wenan](https://github.com/laixi969-coder/hiccai-wenan) v4.4.0。服务读取 `workspace/skills/hiccai-wenan/SKILL.md` 及媒体格式参考，按任务选取海报规则，额外加入英语原生短句要求和双语结构校验。识图模型一次生成三组中英文稿，前端切换语言无需重复推理。同一标签页的最近一张图片以摘要匹配，10 分钟内可复用结果。点「换一组」可重新生成，「上一组」可找回刚改过的文案。可选「识图后调用文字模型润色」，文字模型仅接收描述和初稿。单独改写文案也会使用该技能。快速推荐使用预写文案，不计为技能生成。
+
+#### 超级管理员积分
+
+在同一浏览器打开工作台，再登录运营后台。管理会话有效期间，工作台显示[积分无限](docs/accounts/unlimited.png)，不扣上传、拆文案、导出和分享积分。历史流水和原余额保留。退出后台、切换创作账号、会话到期或重启服务即恢复普通积分规则。记住入口不会授予权限。外部模型计价、用量记录与发送确认保持原规则。
 
 #### 统计口径
 

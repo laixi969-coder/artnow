@@ -6,8 +6,8 @@ const origin = 'http://127.0.0.1:8778'
 const busy = new Set()
 
 function run(action, bytes) {
-  const caption = action === 'caption'
-  const cmd = caption ? ['/opt/homebrew/bin/python3','-B',path.join(__dirname,'caption.py')] :
+  const caption = action === 'caption' || action === 'design'
+  const cmd = caption ? ['/opt/homebrew/bin/python3','-B',path.join(__dirname,'caption.py'),action] :
     ['/usr/bin/swift',path.join(__dirname,'../../studio/ocr.swift')]
   return new Promise((resolve,reject)=>{
     const proc = spawn(cmd[0],cmd.slice(1),{timeout:95000,stdio:['pipe','pipe','ignore']})
@@ -50,7 +50,7 @@ async function workbench(req,action,data) {
 module.exports=async (req,res)=>{
   const action=req.url.slice(6)
   if(req.method!=='POST'||req.headers.origin!=='http://'+req.headers.host||req.headers['x-artnow']!=='mini'||
-    !['caption','ocr','policy','generate'].includes(action)) return res.writeHead(403).end()
+    !['caption','design','ocr','policy','generate'].includes(action)) return res.writeHead(403).end()
   const reply=body=>res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(body))
   if(busy.has(action)) return reply({error:'上一个任务仍在进行，请稍后再试。'})
   busy.add(action)
@@ -62,6 +62,12 @@ module.exports=async (req,res)=>{
       chunks.push(chunk)
     }
     const data=JSON.parse(Buffer.concat(chunks))
+    if(action==='design') {
+      // Text-only, local models only. Never forward this to the generation gateway.
+      const {id,brief,count,主方向,主行,对齐}=data
+      if(typeof brief!=='string'||brief.length>1200||!/^custom_ojo_[a-z_]+$/.test(id))throw Error('brief')
+      return reply(await run(action,Buffer.from(JSON.stringify({id,brief,count,主方向,主行,对齐}))))
+    }
     if(action==='policy'||action==='generate')return reply(await workbench(req,action,data))
     if(!data.image?.startsWith('data:image/jpeg;base64,')) throw Error('image')
     const edge=action==='caption'?832:1440
@@ -69,7 +75,7 @@ module.exports=async (req,res)=>{
       .rotate().resize(edge,edge,{fit:'inside',withoutEnlargement:true}).jpeg({quality:90}).toBuffer()
     reply(await run(action,bytes))
   } catch {
-    const error={ocr:'本机文字识别不可用，请检查 macOS Vision。',caption:'本机文案服务暂不可用。',policy:'无法连接本机工作台。',generate:'未收到生图结果，请先在工作台核对状态和费用。'}
+    const error={design:'本机模型未返回建议，仍可用本地排版。',ocr:'本机文字识别不可用，请检查 macOS Vision。',caption:'本机文案服务暂不可用。',policy:'无法连接本机工作台。',generate:'未收到生图结果，请先在工作台核对状态和费用。'}
     reply({error:error[action]})
   } finally { busy.delete(action) }
 }

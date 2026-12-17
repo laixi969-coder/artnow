@@ -14,3 +14,7 @@ class SimpleWords {
 
 const Words = typeof Intl !== 'undefined' && Intl.Segmenter || SimpleWords
 export { canvasFactory as document, Words as 'Intl.Segmenter' }
+
+// Only plain layer data crosses the WeChat page boundary.
+const clone = value => JSON.parse(JSON.stringify(value))
+export { clone as structuredClone }

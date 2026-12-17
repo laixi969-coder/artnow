@@ -60,7 +60,7 @@ function arrange(ctx,doc,design,card) {
     }
     for(const item of g.items) {
       if (doc.ink) item.color=doc.ink
-      else if(doc.palette) item.color=item.color===card.accent ? doc.palette.accent : doc.palette.ink
+      else if(doc.palette && !g.placed) item.color=item.color===card.accent ? doc.palette.accent : doc.palette.ink
     }
     if (g.manual || doc.layers?.[id]) position(g,layer,W,H)
   }

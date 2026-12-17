@@ -14,6 +14,11 @@ from operations import agent
 from quick_copy import suggest
 
 raw = sys.stdin.buffer.read()
+if sys.argv[1:2] == ["design"]:
+    from operations.design import review
+    print(json.dumps(review(json.loads(raw)), ensure_ascii=False))
+    sys.exit(0)
+
 models = Path(os.environ.get("ARTNOW_MODEL_DIR") or Path.home() / "Library/Application Support/ArtNow Workbench/models")
 cli = shutil.which("llama-server") or "/opt/homebrew/bin/llama-server"
 try:

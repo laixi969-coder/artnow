@@ -104,7 +104,8 @@
 .version .truncate { width:100%; font-weight:650; font-size:14px; }
 .layer-bar button { padding:0 8px; height:42px; }
 .layer-bar { font-size:14px; }
-.layer-bar button:first-child { font-size:20px; }
+.layer-bar button:first-child:not(.muted) { font-size:20px; }
+.layer-bar button.muted { font-size:13px; padding-left:2px; }
 .free-note { padding:8px 17px; }
 .ai-tools .choice { font-size:15px; height:50px; margin:0 4px; }
 .small .layer-bar button { height:32px; padding:0 4px; }
@@ -160,3 +161,14 @@
 .palette-row .color-band { height:40px; }
 .compact .palette-row .option-title { font-size:14px; }
 .compact .palette-row .color-band { height:32px; }
+
+.planning { padding:0 14px; display:flex; flex-direction:column; justify-content:space-evenly; }
+.planning .options button { height:40px; padding:0 9px; }
+.planning .options button:first-child { margin-left:0; }
+.planning .align { width:100px; }
+.planning .muted { overflow-wrap:anywhere; }
+.source-note button,.proofs .bar .link { height:36px; font-size:13px; }
+.small .planning .options button { height:34px; }
+.small .source-note button { height:30px; }
+.audit-block { margin:4px 0 16px; }
+.audit-block .option-detail { line-height:1.5; }

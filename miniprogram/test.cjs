@@ -100,11 +100,27 @@ async function run() {
       const check = (value, msg) => { if (!value) throw Error(msg) }
       const event = dataset => ({currentTarget:{dataset}})
       const ctx = canvas.getContext('2d')
-      const rejected = []
+      const rejected = [], planRejections=[]
       let rendered = 0, sizesChecked=0
       for (const style of Object.keys(core.cards)) {
         const doc = {...poster.initial(), style}
         check(await editor.commit(doc), style + ': ' + window.modal?.content)
+        for (const [composition] of core.compositionOptions) {
+          const source={...doc,composition}
+          check(await editor.commit(source,'reset'),'seed '+style+composition)
+          await editor.openPlan(event({method:'editable_type'}))
+          if(editor.data.plan.ready) {
+            await editor.applyPlan()
+            check(editor.data.doc.edition?.rows.length>=5,'missing rows '+style+composition)
+            check(JSON.stringify(editor.data.doc.fields)===JSON.stringify(source.fields),'edited input '+style)
+            check(!poster.layout(ctx,editor.data.doc).quality.error,'bad suggestion '+style)
+            editor.undo()
+          } else {
+            planRejections.push([style,composition,editor.data.plan.error])
+            editor.closeCompare()
+          }
+          check(JSON.stringify(editor.data.doc)===JSON.stringify(source),'plan undo '+style+composition)
+        }
         const picks = poster.proofs(canvas, doc, editor.image)
         check(picks.length > 0 && picks.length <= 3, 'proofs ' + style)
         for (const [composition] of core.compositionOptions) {
@@ -257,8 +273,81 @@ async function run() {
       check(!editor.data.ai.policy && editor.data.ai.prompt.includes('无字底图'),'offline prompt')
       editor.closeAI()
       check(JSON.stringify(editor.data.doc)===before,'assistant cancel changed draft')
-      return {rendered, rejected, sizesChecked}
+      // Split rows retain offsets into a single manuscript even when their
+      // stacking order is reversed. Free and locked layers stay outside reflow.
+      const menu={...poster.initial(),style:'editorial',fields:{title:'北岸咖啡',zh:'冰拿铁',
+        brand:'NORTH BANK',note:'限定风味 500ml，售价 ¥ 28.50元。\n第二行保留',date:'06.08'},
+        free:[{id:'manual',text:'LOGO'}],layers:{manual:{x:.85,y:.52}}}
+      check(await editor.commit(menu,'reset'),'start menu')
+      const find=id=>editor.groups.find(g=>g.roles[0]===id)
+      const lock=JSON.stringify(find('date').bounds), fixed=JSON.stringify(find('manual').bounds)
+      editor.selectLayer(event({id:'date'}))
+      await editor.layerAction(event({action:'lock'}))
+      const locked=JSON.stringify(editor.data.doc)
+      editor.setData({tab:'layers'})
+      await editor.openPlan()
+      check(editor.data.plan.ready,editor.data.plan.error||'no proposal')
+      check(JSON.stringify(editor.data.doc)===locked,'premature write')
+      await editor.applyPlan()
+      check(JSON.stringify(find('date').bounds)===lock && find('date').locked,'locked date')
+      check(JSON.stringify(find('manual').bounds)===fixed,'manual position')
+      check(editor.groups.some(g=>g.items[0].value.includes('¥ 28.50元')),'money split')
+      const rows=editor.groups.filter(g=>g.items[0].field==='note')
+      check(rows.length>=2,'explicit lines')
+      const last=rows[rows.length-1].roles[0]
+      editor.selectLayer(event({id:last}))
+      await editor.layerAction(event({action:'back'}))
+      check(editor.groups[0].roles[0]===last,'z order')
+      const previous=JSON.stringify(editor.data.doc)
+      editor.editCopy(event({id:last}))
+      editor.type({...event({id:last}),detail:{value:'手作燕麦奶'}})
+      await editor.applyCopy()
+      check(editor.data.doc.fields.note===menu.fields.note.replace('第二行保留','手作燕麦奶'),'other rows changed')
+      check(find(last).items[0].value==='手作燕麦奶','edited row')
+      editor.undo()
+      check(JSON.stringify(editor.data.doc)===previous,'row undo')
+      editor.redo()
+      await editor.save(true)
+      const savedMenu=drafts.list()[0]
+      check(savedMenu.auto,'missing auto draft')
+      editor.options={draft:savedMenu.id}
+      await editor.start()
+      check(find(last).items[0].value==='手作燕麦奶' && find('date').locked,'restored')
+      const count=editor.groups.length
+      await editor.openPlan()
+      await editor.applyPlan()
+      check(editor.groups.length===count && editor.data.doc.free.length===1,'duplicate rows after reflow')
+      const stable=JSON.stringify(editor.data.doc)
+      await editor.openPlan()
+      let finish, calls=0
+      wx.artnow=()=>new Promise(resolve=>{calls++;finish=resolve})
+      const pending=editor.advisePlan()
+      editor.advisePlan()
+      check(calls===1,'duplicate model call')
+      editor.closeCompare()
+      finish({id:'custom_ojo_editable_type',model:'test',result:{主行:'1',对齐:'居中'}})
+      await pending
+      check(!editor.data.plan && JSON.stringify(editor.data.doc)===stable,'stale response')
+      await editor.openPlan()
+      wx.artnow=async()=>({error:'测试失败'})
+      await editor.advisePlan()
+      check(!editor.data.plan.ready && editor.data.plan.error==='测试失败','failed model')
+      await editor.retryPlan()
+      check(editor.data.plan.ready,'offline retry')
+      editor.closeCompare()
+      delete wx.artnow
+      // Smart selection can enter the same workflow without committing the pick.
+      await editor.compare()
+      check(editor.data.comparing,'smart pick')
+      await editor.openPlan(event({method:'grid_reflow'}))
+      check(editor.data.plan.ready,editor.data.plan.error||'no optimized pick')
+      editor.closeCompare()
+      check(JSON.stringify(editor.data.doc)===stable,'pick cancel')
+      clearTimeout(editor.timer)
+      return {rendered, rejected, sizesChecked, planRejections}
     })
+    console.log('Editable type across 20 styles × 4 compositions. Rejected:',result.planRejections.length,result.planRejections.slice(0,3))
+    assert.deepEqual(result.planRejections,[])
     assert.deepEqual(errors, [])
     assert.equal(result.sizesChecked,320)
     console.log("Verified 320 style, composition and size combinations.")
@@ -266,6 +355,7 @@ async function run() {
     if (!limited) assert.equal(result.rejected.length, 0)
     else assert(result.rendered > 1000)
     console.log('Rendered', result.rendered, 'layouts. Safely rejected:', result.rejected.length, result.rejected.slice(0,3))
+    console.log('Passed row edits, price, ordering, locked/manual layers, saved draft, late model, retry and pick.')
     console.log('Passed edits, undo/redo, proof cancellation, overflow, drafts, images and 1080 × 1440 export.')
   } finally { await browser.close() }
 }

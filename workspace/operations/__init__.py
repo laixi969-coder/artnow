@@ -68,6 +68,11 @@ class Admin:
         self.password = folder / 'artnow-operator.json'
         self.gates = {}
 
+    def active(self, h):
+        # The grant is bound to this exact operator + workspace session pair.
+        with self.lock:
+            return self.sessions.get(session(h, COOKIE), 0) > time.time()
+
     def issue(self, pool, name, h, ttl):
         now = time.time()
         for expired in [key for key,until in pool.items() if until<=now]:
@@ -203,8 +208,7 @@ def route(h, method, path, query):
                        'refine':cfg['refine'],'skill':cfg['skill'],'revision':cfg['revision']})
     if h.command=='GET' and path.startswith('/ops/enter/'):
         return admin.enter(h,path.removeprefix('/ops/enter/'))
-    key = session(h,COOKIE)
-    active = admin.sessions.get(key,0)>time.time()
+    active = admin.active(h)
     gate = admin.gates.get(session(h,GATE),0)>time.time()
     if not active and not gate and path=='/admin/' and h.command=='GET' and admin.remembered(h):
         with admin.lock:

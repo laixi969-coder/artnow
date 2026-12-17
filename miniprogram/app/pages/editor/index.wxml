@@ -18,13 +18,13 @@
   </view>
 
   <view class="caption row" wx:if="{{!editing}}">
-    <view class="flex truncate" wx:if="{{!comparing && !reviewing}}">{{styleName}}<text class="edition">{{doc.draw ? '第 ' + doc.draw + ' 稿' : '初稿'}}</text></view>
+    <view class="flex truncate" wx:if="{{!comparing && !reviewing}}">{{styleName}}<text class="edition">{{doc.edition ? '已分层' : doc.draw ? '第 ' + doc.draw + ' 稿' : '初稿'}}</text></view>
     <button wx:if="{{!comparing && !reviewing}}" class="format" bindtap="showSizes" aria-label="选择画幅">{{format.ratio}}</button>
     <button wx:if="{{!comparing && !reviewing}}" class="square" bindtap="showHistory" aria-label="编辑历史"><image src="/icons/history.svg"/></button>
-    <button wx:if="{{!comparing && !reviewing}}" class="square" disabled="{{!canUndo}}" aria-label="撤销" bindtap="undo"><image src="/icons/undo.svg"/></button>
+    <button wx:if="{{!comparing && !reviewing}}" class="square audit-target" id="act-undo" disabled="{{!canUndo}}" aria-label="撤销" bindtap="undo"><image src="/icons/undo.svg"/></button>
     <button wx:if="{{!comparing && !reviewing}}" class="square" disabled="{{!canRedo}}" aria-label="重做" bindtap="redo"><image src="/icons/redo.svg"/></button>
-    <view class="flex" wx:if="{{comparing || reviewing}}">{{original ? '原稿' : reviewing ? '编辑历史' : '智能选稿'}}</view>
-    <button wx:if="{{comparing || reviewing}}" class="compare-btn" bindtouchstart="holdOriginal" bindtouchend="releaseOriginal" bindtouchcancel="releaseOriginal">按住看原稿</button>
+    <view class="flex" wx:if="{{comparing || reviewing}}">{{original ? '原稿' : reviewing ? '编辑历史' : plan ? '优化排版' : '智能选稿'}}</view>
+    <button wx:if="{{comparing || reviewing}}" class="compare-btn" disabled="{{plan.working}}" bindtouchstart="holdOriginal" bindtouchend="releaseOriginal" bindtouchcancel="releaseOriginal">按住看原稿</button>
     <button class="square" bindtap="preview" aria-label="全屏预览"><image src="/icons/expand.svg"/></button>
   </view>
   <view wx:if="{{editing}}" class="dock editor entrance" style="margin-bottom:{{keyboard || inset}}px">
@@ -34,7 +34,7 @@
     <view class="bar field-tabs" wx:if="{{!freeEdit}}">
       <button wx:for="{{fields}}" wx:key="id" class="flex {{field.id === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="pickField">{{item.name}}</button>
     </view>
-    <view wx:else class="muted free-note">独立文字 · 抽卡时保留位置</view>
+    <view wx:else class="muted free-note">{{placedEdit ? '只改这一行 · 整段请到文案面板' : '独立文字 · 抽卡时保留位置'}}</view>
     <textarea class="input" value="{{copy[field.id]}}" data-id="{{field.id}}" bindinput="type" maxlength="{{field.max}}"
       adjust-position="{{false}}" bindkeyboardheightchange="keyboardChange" placeholder="输入{{field.name}}" hold-keyboard="{{true}}" focus="{{true}}" />
     <view class="bar feedback">
@@ -76,7 +76,7 @@
             {{item[1]}}
           </button>
         </view>
-        <view class="bar"><text class="muted">从 13 稿中推荐最多 3 稿</text><button class="link" bindtap="compare"><image src="/icons/sparkle.svg"/>智能选稿</button></view>
+        <view class="bar"><button class="link" bindtap="openAudit">界面状态审查</button><button class="link" bindtap="compare"><image src="/icons/sparkle.svg"/>智能选稿</button></view>
       </view>
       <view wx:elif="{{tab==='size'}}" class="tools">
         <view class="row layouts">
@@ -97,12 +97,12 @@
         </view>
         <view class="bar layer-bar">
           <button disabled="{{activeLayer.locked}}" data-action="smaller" bindtap="layerAction" aria-label="缩小">−</button><text>{{zoom}}%</text><button disabled="{{activeLayer.locked}}" data-action="larger" bindtap="layerAction" aria-label="放大">＋</button>
-          <button disabled="{{activeLayer.locked}}" data-action="edit" bindtap="layerAction">编辑</button>
+          <button disabled="{{activeLayer.locked}}" class="audit-target" id="act-edit" data-action="edit" bindtap="layerAction">编辑</button>
           <button data-action="visible" bindtap="layerAction">{{activeLayer.hidden ? '显示' : '隐藏'}}</button>
           <button data-action="lock" bindtap="layerAction">{{activeLayer.locked ? '解锁' : '锁定'}}</button>
         </view>
         <view class="bar layer-bar">
-          <text class="muted">{{activeLayer.locked ? '已锁定位置和内容' : activeLayer.hidden ? '图层已隐藏' : '拖动 · 双指缩放'}}</text>
+          <button bindtap="openAudit" aria-label="界面状态审查" class="muted">状态审查</button>
           <button disabled="{{activeLayer.locked}}" data-action="front" bindtap="layerAction">置顶</button><button disabled="{{activeLayer.locked}}" data-action="back" bindtap="layerAction">置底</button>
           <button disabled="{{activeLayer.locked}}" data-action="reset" bindtap="layerAction">复位</button>
           <button wx:if="{{manual}}" disabled="{{activeLayer.locked}}" data-action="delete" bindtap="layerAction" class="warning">删除</button>
@@ -130,6 +130,26 @@
         <view wx:else class="muted">换图保留文案。在活动封面和单品特写中可调整取景。</view>
       </view>
     </view>
+    <view wx:elif="{{plan}}" class="panel planning">
+      <scroll-view scroll-x="{{true}}" class="layer-scroll" scroll-into-view="method-{{plan.method}}">
+        <view class="layer-row">
+          <button wx:for="{{plan.choices}}" wx:key="id" id="method-{{item.id}}" aria-label="{{item.name}}" class="{{item.id===plan.method ? 'focus-layer' : ''}}" data-value="{{item.id}}" bindtap="adjustPlan" disabled="{{plan.working}}">{{item.label}}</button>
+        </view>
+      </scroll-view>
+      <view class="row options" wx:if="{{plan.method==='aesthetic_direction'}}">
+        <button wx:for="{{plan.directions}}" wx:key="*this" class="flex choice {{item===plan.lens ? 'selected' : ''}}" data-key="lens" data-value="{{item}}" bindtap="adjustPlan" disabled="{{plan.working}}">{{item}}</button>
+      </view>
+      <view class="row options" wx:elif="{{plan.method!=='material_guide' && plan.method!=='visual_hierarchy'}}">
+        <button class="flex choice" data-key="lead" bindtap="adjustPlan" disabled="{{plan.working}}"><text class="truncate">主行 · {{plan.main}}</text></button>
+        <button class="choice align" data-key="align" bindtap="adjustPlan" disabled="{{plan.working}}">{{plan.align}}</button>
+      </view>
+      <view class="muted {{plan.error ? 'warning' : ''}}" aria-live="polite">{{plan.working ? plan.progress : plan.error || plan.detail}}</view>
+      <view class="bar source-note">
+        <text class="muted">{{plan.model ? '本机 Qwen 建议' : '本地排版 · 不上传'}}</text>
+        <button wx:if="{{plan.error}}" class="link" bindtap="retryPlan">重新试排</button>
+        <button wx:elif="{{plan.local}}" class="link" disabled="{{plan.working}}" bindtap="advisePlan">本机模型建议</button>
+      </view>
+    </view>
     <view wx:elif="{{reviewing}}" class="panel proofs entrance">
       <view class="bar"><text class="name">此前 {{versions.length}} 步</text><text class="muted">本次编辑 · 恢复后可撤销</text></view>
       <scroll-view scroll-x="{{true}}" class="layer-scroll">
@@ -149,13 +169,18 @@
           <view class="rank">{{item.score}} 分</view>
         </button>
       </view>
-      <view class="muted">{{pick.warning || '综合文字层级、平衡、字号、图文关系、对比和差异评分'}}</view>
+      <view class="bar"><text class="muted">{{pick.warning || '已综合比较文字层级与对比'}}</text><button class="link" bindtap="openPlan">优化本稿</button></view>
     </view>
     <view class="footer row">
       <block wx:if="{{!comparing && !reviewing}}">
-        <button bindtap="save" class="save"><image src="/icons/save.svg"/>存草稿</button>
-        <button bindtap="draw" class="flex secondary"><image src="/icons/draw.svg"/>抽一张</button>
-        <button bindtap="exportImage" class="flex primary"><image src="/icons/export.svg"/>导出</button>
+        <button bindtap="save" class="save audit-target" id="act-save"><image src="/icons/save.svg"/>存草稿</button>
+        <button wx:if="{{tab==='copy' || tab==='layout' || tab==='layers' || tab==='size'}}" id="act-plan" class="flex secondary audit-target" bindtap="openPlan"><image src="/icons/sparkle.svg"/>优化排版</button>
+        <button wx:else bindtap="draw" class="flex secondary"><image src="/icons/draw.svg"/>抽一张</button>
+        <button bindtap="exportImage" class="flex primary audit-target" id="act-export"><image src="/icons/export.svg"/>导出</button>
+      </block>
+      <block wx:elif="{{plan}}">
+        <button bindtap="closeCompare" class="flex secondary">取消</button>
+        <button bindtap="applyPlan" disabled="{{!plan.ready || original}}" class="flex primary">应用到画布</button>
       </block>
       <block wx:else>
         <button bindtap="{{reviewing ? 'closeReview' : 'closeCompare'}}" class="flex secondary">取消</button>
@@ -227,4 +252,22 @@
       <button class="primary flex" disabled="{{ai.busy || ai.original || ai.sampleError || (!ai.options && !ai.result)}}" bindtap="applyAI">{{ai.result?'应用底图':ai.lines?'导入文字与风格':ai.ref?'应用风格':ai.mode==='palette'?'应用配色':'采用文案'}}</button>
     </block>
   </view>
+</view>
+<view wx:if="{{audit}}" class="delivery entrance" style="padding-top:{{top}}px;padding-bottom:{{inset+14}}px">
+  <view class="row" style="height:{{nav}}px"><button class="square" bindtap="closeAudit" aria-label="关闭状态审查"><image src="/icons/back.svg"/></button><text class="name">界面状态审查</text></view>
+  <scroll-view scroll-x="{{true}}" class="layer-scroll">
+    <view class="layer-row">
+      <button wx:for="{{audit.entries}}" wx:key="key" class="{{audit.index===index ? 'focus-layer' : ''}}" data-index="{{index}}" bindtap="pickAudit">{{item.action}}</button>
+    </view>
+  </scroll-view>
+  <view class="info">打开时的控件 · {{audit.entries[audit.index].status}}</view>
+  <scroll-view scroll-y="{{true}}" class="ai-scroll" scroll-top="{{0}}">
+    <view class="audit-block" wx:for="{{audit.blocks}}" wx:key="title">
+      <view class="option-title">{{item.title}}</view>
+      <view class="info" wx:if="{{item.text}}">{{item.text}}</view>
+      <view class="scan-line" wx:for="{{item.rows}}" wx:for-item="row" wx:key="0">
+        <view wx:for="{{row}}" wx:key="index" wx:for-item="cell" class="{{index===0 ? 'link' : 'option-detail'}}">{{item.headers[index]}} · {{cell}}</view>
+      </view>
+    </view>
+  </scroll-view>
 </view>

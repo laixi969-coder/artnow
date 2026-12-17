@@ -2,6 +2,7 @@ const {cards,analyzePixels,compositionOptions,stylePrompt}=require('../../shared
 const {sizeOf,settings}=require('../../layers')
 const {paint}=require('../../poster')
 const {choosePhoto,geometry}=require('../../library')
+const {revise,rowsOf,protectedField}=require('../../edition')
 const service=require('../../ai-service')
 const titles={caption:'看图写文案',palette:'智能配色',reference:'参考图转稿',generate:'风格生图'}
 const say=title=>wx.showToast({title,icon:'none'})
@@ -202,14 +203,14 @@ module.exports={
       tab='photo'
     }else if(ai.mode==='caption'){
       const option=ai.options[ai.index]
-      doc.fields={...doc.fields}
+      const fields={...doc.fields}
       const values={title:option.en,zh:option.zh,note:option.lineZh}
       for(const key of Object.keys(values)){
-        if(values[key]&&!settings(doc,key).locked){
-          doc.fields[key]=values[key].trim()
-          if(doc.layers?.[key]?.hidden)doc.layers={...doc.layers,[key]:{...doc.layers[key],hidden:false}}
+        if(values[key]&&!protectedField(doc,key)){
+          fields[key]=values[key].trim()
         }
       }
+      Object.assign(doc,revise(doc,fields))
       tab='copy'
     }else{
       const {paper,ink,accent}=ai.options[ai.index]
@@ -220,7 +221,7 @@ module.exports={
         if(ai.lines){
           doc.free=[...(doc.free||[])]
           doc.layers={...doc.layers}
-          for(const key of Object.keys(doc.fields)) {
+          for(const key of [...Object.keys(doc.fields),...rowsOf(doc).map(r=>r.id)]) {
             if(!settings(doc,key).locked)doc.layers[key]={...settings(doc,key),hidden:true}
           }
           const stamp=Date.now()

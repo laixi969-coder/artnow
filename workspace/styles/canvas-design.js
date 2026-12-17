@@ -44,14 +44,20 @@ function obstacles(page, keep, reservePhoto = true) {
 }
 
 export async function prepareCanvas(editor, page) {
-  const { width, height, design } = page;
-  const source = sourceFor(page);
-  const avoid = obstacles(page, source.keep);
+  const { design } = page;
   const background = {
     ...page,
     design: { ...design, groups: design.groups.filter((g) => g.ground || g.underlay) },
   };
   const image = await editor.studio.imageLoaded(await editor.preview(background));
+  return { ...canvasContext(page, image), ensureFonts: editor.ensureFonts };
+}
+
+// Both editors sample the cropped plate without the current lettering.
+export function canvasContext(page, image) {
+  const { width, height } = page;
+  const source = sourceFor(page);
+  const avoid = obstacles(page, source.keep);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 96;
   const ctx = canvas.getContext('2d');
@@ -91,7 +97,7 @@ export async function prepareCanvas(editor, page) {
     return color;
   }
   colors.ink = bestInk({ x: 0, y: 0, w: width, h: height }, colors.ink);
-  return { page, source, avoid, colors, score, bestInk, ensureFonts: editor.ensureFonts };
+  return { page, source, avoid, colors, score, bestInk };
 }
 
 function refine(context, method, ai, target) {
@@ -202,8 +208,8 @@ export async function compose(context, method, options = {}, ai = {}) {
     const first = lens === serif ? 'hanserif' : 'inter';
     return { family: '"bk-' + first + '@' + weight + '","bk-hans@' + weight + '"', weight };
   };
-  await context.ensureFonts([true, false].map((main) => ({ ...font(main), value: originals.join('\n') })));
-  const ctx = document.createElement('canvas').getContext('2d');
+  if (context.ensureFonts) await context.ensureFonts([true, false].map((main) => ({ ...font(main), value: originals.join('\n') })));
+  const ctx = context.metrics || document.createElement('canvas').getContext('2d');
   const metrics = (s, size, main) => {
     const f = font(main);
     ctx.font = f.weight + ' ' + size + 'px ' + f.family;
@@ -216,11 +222,13 @@ export async function compose(context, method, options = {}, ai = {}) {
         return Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
       }),
     );
+  // Scale the display step with the available column. The square root keeps
+  // the headline larger than the body without forcing the body below its floor.
+  const displayScale = lens === serif ? 3.6 : 3.95;
+  const columnScale = context.titleColumn ? Math.sqrt(context.titleColumn / width) : 1;
   const scales = lines.map((l, i) =>
     i === lead
-      ? lens === serif
-        ? 3.6
-        : 3.95
+      ? Math.max(1.8, displayScale * columnScale)
       : price.test(l.value)
         ? 1.65
         : l.field === 'zh'

@@ -1,4 +1,5 @@
 const { sizeOf, settings, role, patchLayer, center, hitTest, clamp } = require('../../layers')
+const { revise, rowOf, replaceRow } = require('../../edition')
 const { cards } = require('../../shared')
 const { source } = require('../../poster')
 const say = title => wx.showToast({ title, icon:'none' })
@@ -10,6 +11,7 @@ function changeName(prev,d) {
   if(!prev)return '开始编辑'
   if(sizeOf(prev)!==sizeOf(d))return sizeOf(d).label
   if((prev.free||[]).length!==(d.free||[]).length)return (prev.free||[]).length>(d.free||[]).length?'删除文字':d.free.length-(prev.free||[]).length>1?'参考图转稿':'添加文字'
+  if(prev.edition!==d.edition && d.edition && JSON.stringify(prev.fields)===JSON.stringify(d.fields) && JSON.stringify(prev.edition)!==JSON.stringify(d.edition))return '优化排版'
   if(prev.photo!==d.photo)return d.fullBleed?'应用底图':'更换照片'
   if(prev.style!==d.style)return '切换风格'
   if(prev.draw!==d.draw)return d.draw?'第 '+d.draw+' 稿':'初稿'
@@ -84,13 +86,17 @@ module.exports = {
   editFree(id,value) {
     this.freeId=id
     this.pending={ [id]:value }
-    const field={id,name:'独立文字',max:160}
-    this.setData({ editing:true,field,copy:{...this.pending},freeEdit:true,count:value.length,
+    const row=rowOf(this.data.doc,id)
+    const field={id,name:row?'排样文字':'独立文字',max:160}
+    if(row)field.max=this.data.fields.find(f=>f.id===row.field).max-this.data.doc.fields[row.field].length+value.length
+    this.setData({ editing:true,placedEdit:!!row,field,copy:{...this.pending},freeEdit:true,count:value.length,
       copyError:'',...this.geometryFor(this.data.doc,0,true) })
   },
   pendingDoc() {
     const doc=this.data.doc
-    if (!this.freeId) return {...doc,fields:{...this.pending}}
+    if (!this.freeId) return revise(doc,this.pending)
+    const row=rowOf(doc,this.freeId)
+    if(row)return replaceRow(doc,row.id,this.pending[row.id],this.data.fields.find(f=>f.id===row.field).max)
     const id=this.freeId, text=this.pending[id].trim()
     if (!text) throw Error('请输入文字，或取消编辑。')
     const free=[...(doc.free||[])]

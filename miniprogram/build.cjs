@@ -6,11 +6,19 @@ const out = path.join(__dirname, 'app')
 const studio = path.resolve(__dirname, '../studio/styles')
 
 async function build() {
+  // Only ship the method names and the controls that the native editor uses.
+  const methods = require('../workspace/skills/design/methods.json')
+  const names = Object.fromEntries(methods.map(m => [m.id.replace(/^custom_ojo_/, ''), m.name]))
+  const choices = methods.find(m => m.id.endsWith('aesthetic_direction')).fields.主方向
   // Resolve the modules normally placed next to cards.js by workspace/install.py.
   await esbuild.build({
     stdin: {
       resolveDir: __dirname,
       contents: `
+        export const methodNames = ${JSON.stringify(names)}
+        export const directions = ${JSON.stringify(choices)}
+        export { canvasContext, compose, suggest } from '../workspace/styles/canvas-design.js'
+        export { interfaceReview } from '../workspace/styles/design-reports.js'
         export { cards, defaultBrief } from '../workspace/styles/cards.js'
         export { analyzePixels } from '../workspace/styles/reference-style.js'
         export { stylePrompt } from '../workspace/styles/style-prompt.js'
@@ -34,6 +42,15 @@ async function build() {
     outfile: path.join(out, 'shared.js')
   })
 
+  if (process.env.ARTNOW_WXML) {
+    const compiler = name => require(path.resolve(process.env.ARTNOW_WXML, name))
+    const { pages } = require('./app/app.json')
+    const files = ext => pages.map(name => './' + name + '.' + ext)
+    const config = { cwd: out, pageCount: pages.length }
+    await compiler('wcsc')({ ...config, files: [...files('wxss'), './app.wxss'] })
+    const templates = await compiler('wcc')({ ...config, files: files('wxml') })
+    fs.writeFileSync(path.join(__dirname, 'preview/templates.js'), templates.trimEnd().replace(/[ \t]+$/gm,'')+'\n')
+  }
   const { cards, samplePlates } = require('./app/shared')
   const assets = path.join(out, 'assets')
   fs.mkdirSync(assets, {recursive: true})

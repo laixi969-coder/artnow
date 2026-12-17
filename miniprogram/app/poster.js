@@ -1,4 +1,5 @@
-const { sizeOf, arrange } = require('./layers')
+const { rowsOf, rowGroup, release } = require('./edition')
+const { sizeOf, arrange, role, settings } = require('./layers')
 const {
   cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
   editorialLayout, editorialFrame, contents, typeset, inspect, luminance, shortlist,
@@ -110,7 +111,7 @@ function backgroundLight(ctx,doc,image) {
     const i=4*(Math.floor((y+.5)*height/96)*width+Math.floor((x+.5)*width/72))
     grid[y*72+x]=luminance(data[i],data[i+1],data[i+2])
   }
-  const sample=(x,y)=>grid[Math.min(95,Math.floor(y*96))*72+Math.min(71,Math.floor(x*72))]
+  const sample=(x,y)=>grid[Math.max(0,Math.min(95,Math.floor(y*96)))*72+Math.max(0,Math.min(71,Math.floor(x*72)))]
   lightMaps.set(ctx,{image,key,sample})
   return sample
 }
@@ -118,7 +119,7 @@ function readable(design,doc,sample) {
   if(!sample||!doc.palette||doc.ink)return
   const {width,height}=sizeOf(doc)
   for(const group of design.groups){
-    if(group.hidden||group.locked)continue
+    if(group.hidden||group.locked||settings(doc,role(group)).ink)continue
     const box=group.bounds, lights=[]
     for(let y=0;y<5;y++)for(let x=0;x<10;x++)
       lights.push(sample((box.x+box.w*(x+.5)/10)/width,(box.y+box.h*(y+.5)/5)/height))
@@ -144,13 +145,20 @@ function layout(ctx, doc, sample) {
   const {width,height} = sizeOf(doc)
   const { style, draw, fields, composition, ink } = doc
   const prepared = contents(fields)
-  const design = typeset(metrics(ctx), style, prepared, width, height, 1, undefined, draw, composition)
+  const rows = rowsOf(doc), type = metrics(ctx)
+  for (const row of rows) prepared.buckets[row.field]=[]
+  const design = typeset(type, style, prepared, width, height, 1, undefined, draw, composition)
+  for (const row of rows) design.groups.push(rowGroup(type,doc,row))
   arrange(ctx, doc, design, cards[style])
+  // Inspect copy in manuscript order even after an individual row was brought to front.
+  const sequence = new Map(rows.map((r,i)=>[r.id,i]))
+  const groups = rows.length ? [...design.groups].sort((a,b)=>
+    (sequence.get(role(a))??-1)-(sequence.get(role(b))??-1)) : design.groups
   const page = { width, height, copy: prepared.copy, design, color: { hex: ink || doc.palette?.ink || cards[style].ink } }
   readable(design,doc,sample)
-  const quality = inspect(page, sample || (()=>.5))
+  const quality = inspect({ ...page, design:{...design,groups} }, sample || (()=>.5))
   // Explicit overlaps are allowed in the manual editor only. Never rank them.
-  const manualOverlap = quality.error === '文字组重叠' && (doc.free?.length || Object.values(doc.layers||{}).some(l=>l.locked || l.scale || l.x!=null))
+  const manualOverlap = quality.error === '文字组重叠' && (rows.length || doc.free?.length || Object.values(doc.layers||{}).some(l=>l.locked || l.scale || l.x!=null))
   if (quality.error && !manualOverlap) throw new RangeError(quality.error + '，请换构图或精简文案。')
   return { project: { page }, quality, draw }
 }
@@ -178,6 +186,7 @@ function paint(canvas, doc, image, candidate) {
 }
 
 function nextDraw(ctx, doc) {
+  doc=release(doc)
   for (let i = 1; i <= drawCycleLength; i++) {
     const draw = cycleDraw(doc.draw + i)
     if (doc.draw === draw) break
@@ -193,6 +202,7 @@ function nextDraw(ctx, doc) {
 
 // Rank only the current crop. All 13 layouts share a single background read.
 function proofs(canvas, doc, image) {
+  doc=release(doc)
   const {width,height} = sizeOf(doc)
   const ctx = context(canvas)
   background(canvas, doc, image)
@@ -213,4 +223,4 @@ function proofs(canvas, doc, image) {
   return shortlist(pool, 3).map(({ draw, score, quality }) => ({ draw, score, warning: quality.warning }))
 }
 
-module.exports = { width, height, initial, source, paint, layout, nextDraw, proofs }
+module.exports = { width, height, initial, source, paint, layout, nextDraw, proofs, metrics, background, backgroundLight }

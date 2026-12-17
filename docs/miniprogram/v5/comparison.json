@@ -1,0 +1,114 @@
+{
+  "fields": {
+    "title": "潮间带",
+    "zh": "海岸自然观察展",
+    "brand": "COASTAL STUDIES   /   06",
+    "note": "循着潮水退去的痕迹，寻找贝壳生长的年轮。",
+    "date": "06.08 — 08.24"
+  },
+  "advice": {
+    "id": "custom_ojo_aesthetic_direction",
+    "model": "Qwen3-VL-2B-Instruct",
+    "result": {
+      "主方向": "东方留白",
+      "选择理由": "以简约排版突出品牌气质与主题意境，符合视觉节奏。",
+      "留白位置": "上方"
+    }
+  },
+  "beforeMatchesBaseline": true,
+  "applied": {
+    "method": "aesthetic_direction",
+    "lead": 0,
+    "align": "左对齐",
+    "lens": "东方留白",
+    "target": "title",
+    "rows": [
+      {
+        "id": "title",
+        "field": "title",
+        "start": 0,
+        "end": 3,
+        "slot": "artnow:f:title:0",
+        "x": 92,
+        "w": 375,
+        "align": "左对齐",
+        "cy": 0.1197222222222222,
+        "size": 119,
+        "weight": 650,
+        "family": "\"bk-hanserif@650\",\"bk-hans@650\"",
+        "color": "#1C2522"
+      },
+      {
+        "id": "zh",
+        "field": "zh",
+        "start": 0,
+        "end": 7,
+        "slot": "artnow:f:zh:1",
+        "x": 92,
+        "w": 353,
+        "align": "左对齐",
+        "cy": 0.20125,
+        "size": 48,
+        "weight": 500,
+        "family": "\"bk-hanserif@500\",\"bk-hans@500\"",
+        "color": "#1C2522"
+      },
+      {
+        "id": "brand",
+        "field": "brand",
+        "start": 0,
+        "end": 24,
+        "slot": "artnow:f:brand:2",
+        "x": 92,
+        "w": 565,
+        "align": "左对齐",
+        "cy": 0.845,
+        "size": 28,
+        "weight": 500,
+        "family": "\"bk-hanserif@500\",\"bk-hans@500\"",
+        "color": "#1C2522"
+      },
+      {
+        "id": "note",
+        "field": "note",
+        "start": 0,
+        "end": 20,
+        "slot": "artnow:f:note:3",
+        "x": 92,
+        "w": 693,
+        "align": "左对齐",
+        "cy": 0.8825,
+        "size": 33,
+        "weight": 500,
+        "family": "\"bk-hanserif@500\",\"bk-hans@500\"",
+        "color": "#1C2522"
+      },
+      {
+        "id": "date",
+        "field": "date",
+        "start": 0,
+        "end": 13,
+        "slot": "artnow:f:date:4",
+        "x": 92,
+        "w": 326,
+        "align": "左对齐",
+        "cy": 0.9220833333333333,
+        "size": 33,
+        "weight": 500,
+        "family": "\"bk-hanserif@500\",\"bk-hans@500\"",
+        "color": "#783935"
+      }
+    ]
+  },
+  "edited": "06.08 — 09.07",
+  "reopenedEqual": true,
+  "model": {
+    "id": "custom_ojo_editable_type",
+    "model": "Qwen3-VL-2B-Instruct",
+    "result": {
+      "主行": "1",
+      "对齐": "左对齐"
+    }
+  },
+  "modelReopenedEqual": true
+}

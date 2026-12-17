@@ -177,8 +177,9 @@ function update(parent,children,page) {
     }
     if(el.classList.contains('strip')||el.classList.contains('layer-scroll'))el.onwheel=e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){el.scrollLeft+=e.deltaY;e.preventDefault()}}
     update(el,v.children||[],page)
-    if(el.classList.contains('layer-scroll')&&el.layer!==page.data.selected){
-      el.layer=page.data.selected
+    const target=a.scrollIntoView||page.data.selected
+    if(el.classList.contains('layer-scroll')&&el.layer!==target){
+      el.layer=target
       el.querySelector('.focus-layer')?.scrollIntoView({block:'nearest',inline:'nearest'})
     }
     if(el.classList.contains('strip')&&el.target!==page.data.target){
@@ -205,8 +206,13 @@ function openPage(name, options={}) {
   page.createSelectorQuery=()=>({
     select(selector){this.nodes=[view.querySelector(selector)];return this},
     selectAll(selector){this.nodes=[...view.querySelectorAll(selector)];this.all=true;return this},
-    fields(){return this},
-    exec(fn){const items=this.nodes.map(node=>({node}));fn(this.all?[items]:items)}
+    fields(fields){this.fieldsSpec=fields;return this},
+    exec(fn){
+      const items=this.nodes.map(node=>this.fieldsSpec?.node?{node}:{
+        id:node.id,disabled:node.disabled,width:node.offsetWidth,height:node.offsetHeight
+      })
+      fn(this.all?[items]:items)
+    }
   })
   if(page!==app.home)page.onLoad(options)
   if(name==='home')app.home=page
@@ -216,7 +222,7 @@ function openPage(name, options={}) {
 }
 window.onpopstate=()=>{
   const d=active?.data
-  if(active!==app.home && !active.leaving && (d.ai||d.editing||d.comparing||d.reviewing||d.output)){
+  if(active!==app.home && !active.leaving && (d.audit||d.ai||d.editing||d.comparing||d.reviewing||d.output)){
     history.pushState({},'','#editor')
     if(d.output)active.closeExport()
     else active.back()
@@ -230,10 +236,10 @@ window.onkeydown=e=>{
   if(e.key==='Escape'){
     if(active===app.home){if(d.shelf)active.closeShelf()}
     else if(d.output)active.closeExport()
-    else if(d.ai||d.editing||d.comparing||d.reviewing)active.back()
+    else if(d.audit||d.ai||d.editing||d.comparing||d.reviewing)active.back()
     return
   }
-  if(active===app.home||d.output||d.ai||d.comparing||d.reviewing||!(e.metaKey||e.ctrlKey))return
+  if(active===app.home||d.output||d.audit||d.ai||d.comparing||d.reviewing||!(e.metaKey||e.ctrlKey))return
   if(d.editing){
     if(e.key==='Enter'){e.preventDefault();active.applyCopy()}
   }else if(e.key.toLowerCase()==='z'){

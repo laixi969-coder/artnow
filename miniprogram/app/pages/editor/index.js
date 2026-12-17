@@ -2,6 +2,7 @@ const { sizeOf, sizes, settings, hitTest, role } = require('../../layers')
 const { cards, compositionOptions } = require('../../shared')
 const { initial, width, height, source, paint, layout, nextDraw, proofs } = require('../../poster')
 const { styles, template, geometry, choosePhoto } = require('../../library')
+const {rowOf,textOf,release} = require('../../edition')
 const drafts = require('../../drafts')
 const fields = [
   { id: 'title', name: '主标题', max: 80 }, { id: 'zh', name: '副标题', max: 60 },
@@ -30,6 +31,7 @@ function fit(doc, keyboard = 0, editing = false) {
 
 Page({
   ...require('./studio'),
+  ...require('./design'),
   ...require('./assistant'),
   geometryFor: fit,
   imageFor(path) { return loadImage(this.canvas,path) },
@@ -106,6 +108,7 @@ Page({
   },
   retry() { this.initCanvas() },
   async back() {
+    if(this.data.audit)return this.closeAudit()
     if(this.data.ai) return this.closeAI()
     if (this.data.reviewing) return this.closeReview()
     if (this.data.editing) return this.closeCopy()
@@ -191,16 +194,18 @@ Page({
     const patch = key === 'style' || key === 'composition' ? { draw: 0 } : {}
     if (key === 'photo') patch.artwork = ''
     if (['style','photo','composition'].includes(key)) patch.fullBleed=false
-    this.commit({ ...doc, ...patch, [key]: value })
+    const next={ ...(key==='style'?release(doc):doc), ...patch, [key]: value }
+    if(next.edition && (key==='size'||key==='composition'))return this.reflow(next)
+    this.commit(next)
   },
   draw() {
     try {
       const doc = this.data.doc
-      this.commit({ ...doc, draw: nextDraw(this.canvas.getContext('2d'), doc) })
+      this.commit({ ...release(doc), draw: nextDraw(this.canvas.getContext('2d'), doc) })
     } catch (error) { toast(error.message) }
   },
   touchStart(e) {
-    if(this.data.busy || this.data.editing || this.data.reviewing) return
+    if(this.data.busy || this.data.editing || this.data.reviewing || this.data.plan) return
     if(this.data.tab==='layers' && !this.data.comparing) return this.beginMove(e)
     this.touch = e.touches.length === 1 ? this.localPoint(e.touches[0]) : null
   },
@@ -242,6 +247,8 @@ Page({
     const id = e?.currentTarget?.dataset?.id || fields.find(f=>!settings(this.data.doc,f.id).locked)?.id || 'title'
     const extra=this.data.doc.free?.find(item=>item.id===id)
     if(settings(this.data.doc,id).locked) return toast('请在图层中解锁后修改')
+    const row=e?.currentTarget?.dataset?.id && rowOf(this.data.doc,id)
+    if(row)return this.editFree(id,textOf(this.data.doc,row))
     if(extra) return this.editFree(id,extra.text)
     this.freeId=null
     this.setData({ editing: true, freeEdit:false, copy: { ...this.pending }, copyError: '', field: fields.find(f => f.id === id),
@@ -313,19 +320,20 @@ Page({
         node.width = 162
         node.height = Math.round(height*.15)
         node.getContext('2d').scale(.15, .15)
-        paint({ width, height, getContext: () => node.getContext('2d') }, { ...this.data.doc, draw: picks[i].draw }, this.image)
+        paint({ width, height, getContext: () => node.getContext('2d') }, { ...release(this.data.doc), draw: picks[i].draw }, this.image)
       })
     })
   },
   previewPick(index) {
     const pick = this.data.picks[index]
-    this.render({ ...this.data.doc, draw: pick.draw })
+    this.render({ ...release(this.data.doc), draw: pick.draw })
     this.setData({ pick, pickIndex: index })
   },
   selectPick(e) { this.previewPick(e.currentTarget.dataset.index) },
   holdOriginal() { this.render(this.data.doc); this.setData({ original: true,...fit(this.data.doc) }) },
   releaseOriginal() {
-    if (this.data.comparing) this.previewPick(this.data.pickIndex)
+    if (this.data.plan) this.render(this.proposed||this.data.doc)
+    else if (this.data.comparing) this.previewPick(this.data.pickIndex)
     if (this.reviewDoc) {
       this.render(this.reviewDoc,this.reviewImage)
       this.setData(fit(this.reviewDoc))
@@ -334,11 +342,12 @@ Page({
   },
   closeCompare() {
     this.render(this.data.doc)
-    this.setData({ comparing: false, original: false })
+    this.planRun=this.session=this.proposed=null
+    this.setData({ comparing: false, original: false,plan:null })
     this.scheduleSave()
   },
   async applyPick() {
-    if (await this.commit({ ...this.data.doc, draw: this.data.pick.draw })) this.closeCompare()
+    if (await this.commit({ ...release(this.data.doc), draw: this.data.pick.draw })) this.closeCompare()
   },
 
   scheduleSave() {
@@ -403,7 +412,7 @@ Page({
     })
   },
   async exportImage(e) {
-    if (this.data.busy || !this.image) return
+    if (this.data.busy || !this.image || this.data.plan?.working) return
     const preview = e?.currentTarget?.dataset?.preview
     this.setData({ busy: true, status: '正在生成高清图片' })
     try {

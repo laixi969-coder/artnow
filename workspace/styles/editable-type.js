@@ -4,7 +4,7 @@ import { breakLines, columnWidth, splitsRun } from './line-break.js';
 const color = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const line = (v) =>
   typeof v === 'string' && v.trim() && !/[\x00-\x1f\u2028\u2029\uFFFE\uFFFF\uD800-\uDFFF]/u.test(v);
-const escapeXml = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const escapeXml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const overlaps = ([a, b, c, d], [x, y, w, h]) => x < a + c && a < x + w && y < b + d && b < y + h;
 const eps = 1e-6;
 export const font = 'PingFang SC, Noto Sans CJK SC, sans-serif';
@@ -215,7 +215,7 @@ export function typesetLines({
     if (fits) {
       // Centre short copy optically as a group only if every protected rectangle remains clear.
       if (layout || compact) {
-        const last = layers.at(-1);
+        const last = layers[layers.length - 1];
         const dy = Math.floor((height - last.y - last.size * 1.2 - inset) * (layout?.anchor ?? 0.42));
         if (
           dy > 0 &&

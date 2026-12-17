@@ -180,7 +180,50 @@ def integrate_operations(root):
         ('f.refused?f.refused+" 已按段落和标点拆分。":"模型暂不可用，已按段落和标点拆分。"',
          '"已按段落和标点拆分，请核对分组。"'),
     ])
+    # The host serves site/ before the immutable archived frontend.
+    credits = root / 'site/assets/app-D9uqEJtT.js'
+    if not credits.is_file():
+        shutil.copy2(root.parent / 'engineering/raw/assets' / credits.name, credits)
     hooks = [
+        ('site/assets/app-D9uqEJtT.js', 'e?String(e.balance):"—",o("credits-big").textContent=e?String(e.balance):"—"',
+         'e?.unlimited?"无限":e?String(e.balance):"—",o("credits-big").textContent=e?.unlimited?"无限":e?String(e.balance):"—"'),
+        ('site/assets/app-D9uqEJtT.js', 'o("credits-today").textContent=e.claimedToday?',
+         'o("credits-today").textContent=e.unlimited?"超级管理员 · 外部模型费用另计":e.claimedToday?'),
+        ('site/assets/app-D9uqEJtT.js', 'o("credits-earn").replaceChildren(',
+         'o("credits-earn").closest("section").hidden=!!e.unlimited,o("credits-earn").replaceChildren('),
+        ('site/assets/app-D9uqEJtT.js', 'window.addEventListener("focus",I)',
+         'window.addEventListener("focus",S)'),
+        ('server.py', '    def charge(self, action, ref=None):\n        oid = self.owner()',
+         """    def unlimited(self):
+        return hasattr(self.server, "ops") and self.server.ops.active(self)
+
+    def charge(self, action, ref=None):
+        oid = self.owner()
+        if self.unlimited():
+            return None"""),
+        ('server.py', '            return self.json(self.store.credits(self.owner()))',
+         """            credits = self.store.credits(self.owner())
+            if self.unlimited():
+                credits["unlimited"] = True
+                credits["policy"]["costs"] = dict.fromkeys(credits["policy"]["costs"], 0)
+            return self.json(credits)"""),
+        ('server.py', '            return self.json(self.store.claim(self.owner()))',
+         """            owner = self.owner()
+            if self.unlimited():
+                return self.json({"granted": False, "amount": 0})
+            return self.json(self.store.claim(owner))"""),
+        ('server.py', 'self.key("export")))', 'self.key("export"), unlimited=self.unlimited()))'),
+        ('server.py', 'self.key("share")))', 'self.key("share"), unlimited=self.unlimited()))'),
+        # Exports and shares debit inside their own transactions. Preserve validation,
+        # idempotency, invitations and ownership checks even when the price is zero.
+        ('storage.py', 'def export(self, owner, fmt, photo_id, ref=None):',
+         'def export(self, owner, fmt, photo_id, ref=None, *, unlimited=False):'),
+        ('storage.py', '            if action:\n                self.debit(db, owner, action, ref)',
+         '            if action and not unlimited:\n                self.debit(db, owner, action, ref)'),
+        ('storage.py', 'def shares(self, owner, work_id, method, body, origin, ref=None):',
+         'def shares(self, owner, work_id, method, body, origin, ref=None, *, unlimited=False):'),
+        ('storage.py', '            self.debit(db, owner, "share", ref)',
+         '            if not unlimited:\n                self.debit(db, owner, "share", ref)'),
         ('editor_api.py', '            analysis = photo_analysis(raw, w, height)',
          '            analysis = photo_analysis(raw, w, height)\n'
          '            if kind == "upload" and data.get("purpose") != "import":\n'

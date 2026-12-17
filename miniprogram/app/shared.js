@@ -21,12 +21,15 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 var stdin_exports = {};
 __export(stdin_exports, {
   analyzePixels: () => analyzePixels,
+  canvasContext: () => canvasContext,
   cards: () => cards,
+  compose: () => compose,
   compositionFrames: () => compositionFrames,
   compositionOptions: () => compositionOptions,
   contents: () => contents,
   cycleDraw: () => cycleDraw,
   defaultBrief: () => defaultBrief,
+  directions: () => directions,
   drawCycleLength: () => drawCycleLength,
   drawDirection: () => drawDirection,
   drawSample: () => drawSample,
@@ -34,11 +37,14 @@ __export(stdin_exports, {
   editorialLayout: () => editorialLayout,
   frameDirection: () => frameDirection,
   inspect: () => inspect,
+  interfaceReview: () => interfaceReview,
   luminance: () => luminance,
+  methodNames: () => methodNames,
   photoWindow: () => photoWindow,
   samplePlates: () => samplePlates,
   shortlist: () => shortlist,
   stylePrompt: () => stylePrompt,
+  suggest: () => suggest,
   typeset: () => typeset
 });
 module.exports = __toCommonJS(stdin_exports);
@@ -55,6 +61,7 @@ var SimpleWords = class {
   }
 };
 var Words = typeof Intl !== "undefined" && Intl.Segmenter || SimpleWords;
+var clone = (value) => JSON.parse(JSON.stringify(value));
 
 // ../studio/styles/draw-layouts.js
 var layouts = [
@@ -262,13 +269,13 @@ function compositionCard(card, kind, slot2, caption2) {
     cover: [[0.045, 0.09, 0.91, 0.205], [0.05, 0.792, 0.88, 0.07], [0.05, 0.91, 0.59, 0.06]],
     detail: [[0.05, 0.674, 0.65, 0.177], [0.053, 0.852, 0.63, 0.072], [0.745, 0.697, 0.21, 0.135]]
   }[kind];
-  const [title, zh, note] = positions;
+  const [title, zh, note2] = positions;
   return {
     ...card,
     title: { ...card.title, x: title[0], y: title[1], w: title[2], h: title[3], align: "left" },
     zh: { ...card.zh, x: zh[0], y: zh[1], w: zh[2], h: zh[3], align: "left", color: "ink" },
     brand: caption2(0.05, kind === "detail" ? 0.62 : 0.035, 0.85, 0.04),
-    note: caption2(...note),
+    note: caption2(...note2),
     date: caption2(0.67, 0.926, 0.28, 0.04, "right")
   };
 }
@@ -346,7 +353,7 @@ function editorialFrame(layout, width, height, sourceWidth, sourceHeight, focus 
 }
 
 // ../workspace/styles/cards.js
-var slot = (x, y, w, h, em, face, weight, align = "left", color = "ink") => ({
+var slot = (x, y, w, h, em, face, weight, align = "left", color2 = "ink") => ({
   x,
   y,
   w,
@@ -355,10 +362,10 @@ var slot = (x, y, w, h, em, face, weight, align = "left", color = "ink") => ({
   face,
   weight,
   align,
-  color
+  color: color2
 });
-var caption = (x, y, w, h, align = "left", color = "ink") => slot(x, y, w, h, 0.022, "dmmono", 500, align, color);
-var sub = (x, y, w, h, face = "hans", weight = 600, align = "left", color = "ink") => slot(x, y, w, h, 0.052, face, weight, align, color);
+var caption = (x, y, w, h, align = "left", color2 = "ink") => slot(x, y, w, h, 0.022, "dmmono", 500, align, color2);
+var sub = (x, y, w, h, face = "hans", weight = 600, align = "left", color2 = "ink") => slot(x, y, w, h, 0.052, face, weight, align, color2);
 var cards = {
   surreal: {
     name: "数字超现实主义",
@@ -563,6 +570,22 @@ function luminance(r, g, b) {
   const linear = (v) => v <= 10 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4;
   return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
 }
+function sampleBackground(canvas, paper) {
+  const sample = canvasFactory.createElement("canvas");
+  const scale = 128 / Math.max(canvas.width, canvas.height);
+  const w = sample.width = Math.max(1, Math.round(canvas.width * scale));
+  const h = sample.height = Math.max(1, Math.round(canvas.height * scale));
+  const ctx = sample.getContext("2d");
+  ctx.fillStyle = paper;
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(canvas, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+  const light = Float32Array.from(
+    { length: w * h },
+    (_, i) => luminance(data[4 * i], data[4 * i + 1], data[4 * i + 2])
+  );
+  return (x, y) => light[Math.min(h - 1, Math.floor(clamp(y) * h)) * w + Math.min(w - 1, Math.floor(clamp(x) * w))];
+}
 function legibility(box, ink, alpha, sample) {
   const hex2 = typeof ink === "string" ? ink : ink == null ? void 0 : ink.hex;
   if (!/^#[a-f0-9]{6}$/i.test(hex2)) return [0, 0];
@@ -580,7 +603,7 @@ function legibility(box, ink, alpha, sample) {
 }
 function inspect(page, sample) {
   var _a;
-  const { width: W, height: H, design, copy, color } = page;
+  const { width: W, height: H, design, copy, color: color2 } = page;
   const rows = [], lines = /* @__PURE__ */ new Map(), owners = /* @__PURE__ */ new Map();
   for (const group of design.groups) {
     for (const item of group.items) {
@@ -602,8 +625,8 @@ function inspect(page, sample) {
         (r) => r.group !== group && overlap(box, r.box) > 0.015 * Math.min(area(box), area(r.box))
       ))
         return { error: "文字组重叠" };
-      const ink = item.color || group.color || color.hex;
-      const [contrast, quiet2] = legibility(box, ink, (_a = color.alpha) != null ? _a : 1, sample);
+      const ink = item.color || group.color || color2.hex;
+      const [contrast, quiet2] = legibility(box, ink, (_a = color2.alpha) != null ? _a : 1, sample);
       rows.push({
         box,
         group,
@@ -730,6 +753,685 @@ function analyzePixels(data, n) {
   return { colors: result, composition, style };
 }
 
+// ../workspace/styles/people.js
+function bounds(zone) {
+  const xs = zone.points.map((p) => p.x), ys = zone.points.map((p) => p.y);
+  const x = Math.min(...xs), y = Math.min(...ys);
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+}
+function move(group, box) {
+  const b = group.bounds;
+  if (box === b) return;
+  const s = box.w / b.w, X = (x) => box.x + (x - b.x) * s, Y = (y) => box.y + (y - b.y) * s;
+  for (const i of group.items) {
+    i.x = X(i.x);
+    i.y = Y(i.y);
+    i.box = { x: X(i.box.x), y: Y(i.box.y), w: i.box.w * s, h: i.box.h * s };
+    for (const k of ["fontSize", "strokeWidth", "advance", "tracking"])
+      if (Number.isFinite(i[k])) i[k] *= s;
+  }
+  group.bounds = box;
+}
+function extent(group) {
+  const b = group.bounds, angle = (group.rot || 0) * Math.PI / 180;
+  const c = Math.abs(Math.cos(angle)), s = Math.abs(Math.sin(angle));
+  const w = b.w * c + b.h * s, h = b.h * c + b.w * s;
+  return { x: b.x + (group.dx || 0) + (b.w - w) / 2, y: b.y + (group.dy || 0) + (b.h - h) / 2, w, h };
+}
+
+// ../workspace/styles/line-break.js
+var words = new Words("zh", { granularity: "word" });
+var protectedRun = /(?:(?:[¥￥$€£]|CNY|RMB|USD|HK\$)[ \u00a0]*)?\d+(?:[.,:/-]\d+)*(?:[ \u00a0]*(?:元|万|折|件|人|杯|克|毫升|千克|公斤|km|kg|ml|mm|cm|px|mg|g|m|L|%|％|℃|°C))?|[A-Za-z]+[A-Za-z0-9]*(?:[-._/+&][A-Za-z0-9]+)*/gi;
+var closing = /^[，。！？；：、）》」』】”’),.:!?%…]/u;
+var opening = /[（《「『【(“‘]$/u;
+function singleTail(text) {
+  return [...text.replace(/[，。！？；：、）》」』】”’),.:!?%…\s]/gu, "")].length === 1;
+}
+function splitsRun(text, index) {
+  return [...text.matchAll(protectedRun)].some((m) => m.index < index && m.index + m[0].length > index) || closing.test(text.slice(index).trimStart()) || opening.test(text.slice(0, index).trimEnd());
+}
+function breakLines(text, width, measure, keep = []) {
+  var _a;
+  const pieces = [];
+  const fixed = keep.filter(Boolean).sort((a, b) => b.length - a.length);
+  const pattern = fixed.length ? new RegExp(
+    fixed.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + "|" + protectedRun.source,
+    "gi"
+  ) : protectedRun;
+  let offset = 0;
+  function add(segment) {
+    const prev = pieces[pieces.length - 1];
+    if (prev && (!text.slice(prev.start, offset).trim() || !segment.trim() || closing.test(segment) || opening.test(text.slice(prev.start, offset).trimEnd())))
+      prev.end += segment.length;
+    else pieces.push({ start: offset, end: offset + segment.length });
+    offset += segment.length;
+  }
+  function plain(chunk) {
+    for (const { segment } of words.segment(chunk)) add(segment);
+  }
+  for (const match of text.matchAll(pattern)) {
+    plain(text.slice(offset, match.index));
+    add(match[0]);
+  }
+  plain(text.slice(offset));
+  const rows = [];
+  let first = 0;
+  for (let i = 1; i < pieces.length; i++) {
+    const current = text.slice(pieces[first].start, pieces[i].end);
+    if (measure(current) <= width) continue;
+    let cut = i;
+    if (i === pieces.length - 1 && i > first + 1 && singleTail(text.slice(pieces[i].start))) {
+      for (let j = i - 1; j > first; j--) {
+        if (measure(text.slice(pieces[j].start)) > width) break;
+        if (j === i - 1) cut = j;
+        if (/[，。！？；：、,:!?]$/u.test(text.slice(0, pieces[j].start).trimEnd())) {
+          cut = j;
+          break;
+        }
+      }
+    }
+    rows.push(text.slice(pieces[first].start, pieces[cut].start));
+    first = cut;
+  }
+  rows.push(text.slice(((_a = pieces[first]) == null ? void 0 : _a.start) || 0));
+  return rows;
+}
+function columnWidth(width, left, right, columns, gutter) {
+  return (width - left - right - gutter * (columns - 1)) / columns;
+}
+
+// ../workspace/styles/editable-type.js
+var color = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+var line = (v) => typeof v === "string" && v.trim() && !/[\x00-\x1f\u2028\u2029\uFFFE\uFFFF\uD800-\uDFFF]/u.test(v);
+var escapeXml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+var overlaps = ([a, b, c, d], [x, y, w, h]) => x < a + c && a < x + w && y < b + d && b < y + h;
+var eps = 1e-6;
+var font = "PingFang SC, Noto Sans CJK SC, sans-serif";
+function estimated(text, size) {
+  const em = [...text].reduce((sum, c) => sum + (/[0-9]/.test(c) ? 0.7 : c === " " ? 0.4 : 1), 0);
+  return 1.05 * em * size;
+}
+function bounds2(box, width, height) {
+  if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite))
+    throw Error("禁入框与文字框都需要 x、y、宽、高。");
+  const [x, y, w, h] = box;
+  if (x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > width + eps || y + h > height + eps)
+    throw Error("越界或空框 " + box);
+}
+function checkPage({ width, height, background, avoid }, originals) {
+  if (![width, height].every((n) => Number.isInteger(n) && n > 0 && n <= 32768) || !color(background) || !Array.isArray(avoid) || avoid.length > 128)
+    throw Error("请补充有效的画幅宽高、六位背景色和禁入框数组。");
+  avoid.forEach((box) => bounds2(box, width, height));
+  if (!Array.isArray(originals) || !originals.length || originals.length > 24 || !originals.every(line))
+    throw Error("请补充 1 至 24 条单行原文，每条都要有文字。");
+}
+function proof(doc, originals, measure) {
+  if (doc == null ? void 0 : doc.error) throw Error(String(doc.error));
+  if (!doc || typeof doc !== "object") throw Error("请提供排样 JSON。");
+  checkPage(doc, originals);
+  const { width, height, background, avoid, layers } = doc;
+  if (!Array.isArray(layers) || !layers.length || layers.length > 24) throw Error("需要 1 至 24 层。");
+  const used = [...avoid];
+  let row = 0, content = "";
+  const svg = layers.map(({ text, x, y, w, size, color: ink }, i) => {
+    var _a;
+    const id = "line-" + (i + 1);
+    if (!line(text) || !color(ink) || !Number.isFinite(size) || size <= 0)
+      throw Error("检查单行文案、字号与颜色 " + id);
+    const box = [x, y, w, 1.2 * size];
+    bounds2(box, width, height);
+    if (used.some((area2) => overlaps(area2, box))) throw Error("文字框相交或覆盖禁入框 " + id);
+    used.push(box);
+    if (Math.max(estimated(text, size), (measure == null ? void 0 : measure(text, size)) || 0) > w + eps)
+      throw Error("字宽超限 " + id);
+    content += text;
+    if (!((_a = originals[row]) == null ? void 0 : _a.startsWith(content))) throw Error("文案与逐条原文不符 " + id);
+    if (content === originals[row]) {
+      row++;
+      content = "";
+    } else if (splitsRun(originals[row], content.length)) throw Error("断行分开了金额、型号或标点 " + id);
+    return '<text id="' + id + '" xml:space="preserve" x="' + x + '" y="' + (y + size) + '" fill="' + ink + '" font-size="' + size + '" font-family="' + font + '" font-weight="600">' + escapeXml(text) + "</text>";
+  });
+  if (row !== originals.length || content) throw Error("文案与原文不符。");
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + " " + height + '">',
+    '<rect width="100%" height="100%" fill="' + background + '"/>',
+    ...svg,
+    "</svg>"
+  ].join("\n");
+}
+function grid(width, { left, right, columns, gutter, span }) {
+  if (![width, left, right, gutter].every((n) => Number.isFinite(n) && n >= 0) || !Number.isInteger(columns) || !Number.isInteger(span) || columns > 64 || span < 1 || span > columns)
+    throw Error("检查左右边距、列数、跨列数和沟宽。");
+  const column = columnWidth(width, left, right, columns, gutter);
+  if (column <= 0) throw Error("边距和沟宽占满了画幅。");
+  return {
+    column,
+    spanWidth: span * column + (span - 1) * gutter,
+    total: left + columns * column + (columns - 1) * gutter + right
+  };
+}
+function openings(start, end, y, h, avoid) {
+  let slots = [[start, end]];
+  for (const [x, top, w, height] of avoid) {
+    if (top >= y + h || top + height <= y) continue;
+    slots = slots.flatMap(([l, r]) => [
+      [l, Math.min(x, r)],
+      [Math.max(l, x + w), r]
+    ]).filter(([l, r]) => r > l);
+  }
+  return slots.sort(([l, r], [a, b]) => b - a - (r - l));
+}
+function typesetLines({
+  width,
+  height,
+  originals,
+  avoid = [],
+  background = "#F6F1E6",
+  ink = "#192725",
+  accent = ink,
+  lead = 0,
+  align = "左对齐",
+  keep = [],
+  measure,
+  frame,
+  layout
+}) {
+  var _a, _b, _c, _d, _e;
+  const page = { width, height, background, avoid };
+  checkPage(page, originals);
+  if (!color(ink) || !color(accent) || !Number.isInteger(lead) || !originals[lead] || !["左对齐", "居中", "右对齐"].includes(align))
+    throw Error("请检查主行、对齐与文字颜色。");
+  const side = Math.min(width, height), inset = Math.round(side * ((_a = layout == null ? void 0 : layout.inset) != null ? _a : 0.06));
+  const left = (_b = frame == null ? void 0 : frame.left) != null ? _b : inset, end = width - ((_c = frame == null ? void 0 : frame.right) != null ? _c : inset);
+  const guides = frame && grid(width, frame);
+  const span = guides == null ? void 0 : guides.spanWidth;
+  const min = Math.max(8, Math.round(side * 0.018));
+  const compact2 = !frame && originals.length <= 5;
+  for (let base = Math.max(min, Math.round(side * ((_d = layout == null ? void 0 : layout.base) != null ? _d : 0.05))); ; base = Math.max(min, Math.floor(base * 0.9))) {
+    let y = inset;
+    const layers = [];
+    const fits = originals.every((source, index) => {
+      var _a2, _b2;
+      const factor = (_b2 = (_a2 = layout == null ? void 0 : layout.scales) == null ? void 0 : _a2[index]) != null ? _b2 : index === lead ? compact2 ? 2.15 : 1.75 : 1;
+      const size = Math.max(min, Math.round(base * factor));
+      const h = Math.ceil(1.2 * size);
+      const advance = (s) => Math.max(estimated(s, size), (measure == null ? void 0 : measure(s, size)) || 0);
+      let rest = source;
+      while (rest) {
+        if (layers.length === 24 || y + h > height - inset) return false;
+        const areas = openings(left, end, y, h, avoid);
+        let placed = false;
+        for (const [start, r] of areas) {
+          const pitch = frame && guides.column + frame.gutter;
+          const l = frame ? left + Math.ceil((start - left) / pitch) * pitch : start;
+          if (l >= r) continue;
+          const room = Math.min(r - l, index === lead && span ? span : Infinity);
+          const text = breakLines(rest, room, advance, keep)[0];
+          const w = Math.ceil(advance(text));
+          if (!text.trim() || w > room) continue;
+          const x = align === "居中" ? (l + r - w) / 2 : align === "右对齐" ? r - w : l;
+          layers.push({ text, x, y, w, size, color: index === lead ? ink : accent });
+          rest = rest.slice(text.length);
+          y += h + Math.ceil(base * (rest ? 0.12 : 0.5));
+          placed = true;
+          break;
+        }
+        if (!placed) {
+          const bottom = Math.min(
+            ...avoid.filter(([, t, , d]) => t < y + h && t + d > y).map(([, t, , d]) => t + d)
+          );
+          if (!Number.isFinite(bottom)) return false;
+          y = Math.ceil(bottom);
+        }
+      }
+      return true;
+    });
+    if (fits) {
+      if (layout || compact2) {
+        const last = layers[layers.length - 1];
+        const dy = Math.floor((height - last.y - last.size * 1.2 - inset) * ((_e = layout == null ? void 0 : layout.anchor) != null ? _e : 0.42));
+        if (dy > 0 && layers.every((l) => avoid.every((b) => !overlaps(b, [l.x, l.y + dy, l.w, l.size * 1.2]))))
+          for (const layer of layers) layer.y += dy;
+      }
+      const doc = { ...page, layers };
+      return { doc, svg: proof(doc, originals, measure) };
+    }
+    if (base === min) throw Error("可读字号下排不下全部原文。请扩展画幅或调整禁入框，最多 24 层。");
+  }
+}
+
+// ../workspace/styles/design-lines.js
+var keys = ["title", "zh", "brand", "note", "date"];
+var lineOf = (i, copy) => {
+  var _a, _b;
+  return i.line || ((_b = (_a = copy.extras) == null ? void 0 : _a[i.extra]) == null ? void 0 : _b.id) || keys.includes(i.field) && "f:" + i.field;
+};
+function sourceFor(page) {
+  var _a, _b, _c;
+  const { copy, design } = page;
+  const rows = new Map(keys.map((k) => ["f:" + k, { field: k, value: copy[k] }]));
+  for (const [index, e] of (copy.extras || []).entries())
+    if (!e.off && e.id) rows.set(e.id, { field: "extras." + index, value: e.value, extra: index });
+  const fixed = /* @__PURE__ */ new Set(), keep = /* @__PURE__ */ new Set();
+  for (const g of design.groups) {
+    if (g.hidden || g.locked || g.manual || g.ground || g.underlay || g.referenceMark || g.flow || g.edge || g.parent || g.items.some((i) => i.kind !== "text" || i.hidden || !rows.has(lineOf(i, copy)))) {
+      keep.add(g);
+      for (const i of g.items) fixed.add(lineOf(i, copy));
+    }
+  }
+  for (const g of design.groups) if (g.items.some((i) => fixed.has(lineOf(i, copy)))) keep.add(g);
+  const lines = [];
+  for (const [line2, row] of rows) {
+    if (fixed.has(line2) || !((_a = row.value) == null ? void 0 : _a.trim())) continue;
+    for (const [index, value] of row.value.split(/\r?\n/).entries())
+      if (value.trim()) lines.push({ ...row, line: line2, value, br: index > 0 });
+  }
+  const positions = /* @__PURE__ */ new Map();
+  for (const g of design.groups)
+    for (const i of g.items) {
+      const prefix = "artnow:" + i.line + ":";
+      if (typeof i.slot !== "string" || !i.slot.startsWith(prefix)) continue;
+      const n = parseInt(i.slot.slice(prefix.length), 10);
+      const values = positions.get(i.line) || [];
+      values.push({ n, br: i.slot.endsWith(":br") });
+      positions.set(i.line, values);
+    }
+  const order = /* @__PURE__ */ new Map();
+  for (const [line2, items] of positions) {
+    const sorted = items.sort((a, b) => a.n - b.n);
+    order.set(
+      line2,
+      sorted.filter((item, i) => !i || item.br).map((item) => item.n)
+    );
+  }
+  for (const row of lines) row.order = (_c = (_b = order.get(row.line)) == null ? void 0 : _b.shift()) != null ? _c : Infinity;
+  lines.sort((a, b) => a.order - b.order);
+  return { lines, keep, fixed };
+}
+function replaceManuscript(page, source, originals, lead) {
+  const copy = clone(page.copy);
+  if (source.lines.length === originals.length && source.lines.every((l, i) => l.value === originals[i]))
+    return { copy, lines: source.lines };
+  if (source.lines.length === originals.length && source.lines.every((l) => !l.br)) {
+    const lines2 = source.lines.map((l, i) => {
+      if (l.extra != null) copy.extras[l.extra].value = originals[i];
+      else copy[l.field] = originals[i];
+      return { ...l, value: originals[i] };
+    });
+    return { copy, lines: lines2 };
+  }
+  const available = keys.filter((k) => !source.fixed.has("f:" + k));
+  if (!available.length) throw Error("正文受保护，请先解锁要替换的文字层。");
+  const main = available.shift();
+  for (const key of keys) if (!source.fixed.has("f:" + key)) copy[key] = "";
+  for (const extra of copy.extras || []) if (!source.fixed.has(extra.id)) extra.off = true;
+  const lines = originals.map((value, i) => {
+    const field = i === lead ? main : i < lead && available.includes("brand") && !copy.brand ? "brand" : !copy.zh && available.includes("zh") ? "zh" : available.includes("note") ? "note" : available[0];
+    if (!field) throw Error("其余文字层已受保护，请先解锁或减少原文。");
+    const br = !!copy[field];
+    copy[field] += (br ? "\n" : "") + value;
+    return { field, line: "f:" + field, value, br };
+  });
+  return { copy, lines };
+}
+function nativeLayers(doc, lines, font2, metrics, lead) {
+  let index = 0, offset = 0;
+  const groups = doc.layers.map(({ text, x, y, size, color: color2, w }, n) => {
+    const { line: line2, field, extra, value, br } = lines[index];
+    const role = extra == null ? field : "note";
+    const main = lead === index, m = metrics(text, size, main);
+    const width = Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
+    const height = Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
+    if (width > w + 0.01 || height > size * 1.2 + 0.01)
+      throw Error("当前字体越出文字框，请改用较短的一行。");
+    const box = { x, y: y + (size * 1.2 - height) / 2, w: width, h: height };
+    const group = {
+      name: text,
+      dx: 0,
+      dy: 0,
+      roles: [role],
+      bounds: { ...box },
+      items: [
+        {
+          kind: "text",
+          role,
+          line: line2,
+          field,
+          ...extra != null ? { extra } : {},
+          slot: "artnow:" + line2 + ":" + n + (br && !offset ? ":br" : ""),
+          value: text,
+          x: x + m.actualBoundingBoxLeft,
+          y: box.y + m.actualBoundingBoxAscent,
+          fontSize: size,
+          ...font2(main),
+          tracking: 0,
+          advance: m.width,
+          sx: 1,
+          align: "left",
+          color: color2,
+          box
+        }
+      ]
+    };
+    offset += text.length;
+    if (offset === value.length) {
+      index++;
+      offset = 0;
+    }
+    return group;
+  });
+  if (index !== lines.length || offset) throw Error("逐行原文校验失败，请重新排版。");
+  return groups;
+}
+
+// ../workspace/styles/canvas-design.js
+var serif = "东方留白";
+var price = /^(?:[¥￥$€£]|CNY|RMB|USD|HK\$)\s*\d|^\d+(?:\.\d+)?\s*元/i;
+var textSize = (g) => Math.max(0, ...g.items.map((i) => i.fontSize || 0));
+function suggest(page, quality) {
+  var _a, _b;
+  if (quality == null ? void 0 : quality.warning) return "material_guide";
+  if ((_b = (_a = page.settings) == null ? void 0 : _a.drawGrid) == null ? void 0 : _b.locked) return "grid_reflow";
+  const { lines } = sourceFor(page);
+  if (lines.some((l) => price.test(l.value) || /[\u3400-\u9fff]/.test(l.value) && l.value.length >= 10))
+    return "cjk_typesetting";
+  return "aesthetic_direction";
+}
+function obstacles(page, keep, reservePhoto = true) {
+  var _a, _b;
+  const { width: w, height: h, design } = page;
+  const areas = (page.zones || []).filter((z) => {
+    var _a2;
+    return ((_a2 = z.points) == null ? void 0 : _a2.length) >= 3;
+  }).map(bounds);
+  for (const g of keep) if (!g.ground && !g.underlay && !g.hidden && g.bounds) areas.push(extent(g));
+  if (reservePhoto && ((_a = design.signature) == null ? void 0 : _a.styleId) === "editorial" && design.signature.styleComposition === "native" && ((_b = design.stats) == null ? void 0 : _b.styleSource) && !design.stats.generatedPlate) {
+    const [x, y, a, b] = editorialLayout().image;
+    areas.push({ x: x * w, y: y * h, w: a * w, h: b * h + Math.min(w, h) * 0.052 });
+  }
+  return areas.map((b) => {
+    const x = Math.max(b.x, 0), y = Math.max(b.y, 0);
+    return [x, y, Math.min(w, b.x + b.w) - x, Math.min(h, b.y + b.h) - y];
+  }).filter(([, , a, b]) => a > 0 && b > 0);
+}
+function canvasContext(page, image) {
+  const { width, height } = page;
+  const source = sourceFor(page);
+  const avoid = obstacles(page, source.keep);
+  const canvas = canvasFactory.createElement("canvas");
+  canvas.width = canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(image, 0, 0, 96, 96);
+  const sample = sampleBackground(canvas, page.paper);
+  const { colors } = analyzePixels(ctx.getImageData(0, 0, 96, 96).data, 96);
+  const pigment = colors.accent;
+  colors.accent = "#" + [1, 3, 5].map(
+    (i) => Math.round(0.68 * parseInt(pigment.slice(i, i + 2), 16)).toString(16).padStart(2, "0")
+  ).join("").toUpperCase();
+  const score = (b, ink) => {
+    var _a;
+    return legibility(
+      { x: b.x / width, y: b.y / height, w: b.w / width, h: b.h / height },
+      ink,
+      (_a = page.color.alpha) != null ? _a : 1,
+      sample
+    );
+  };
+  function bestInk(b, first) {
+    let color2 = first, best = -1;
+    for (const hex2 of [first, colors.ink, "#171816", "#FFFEF5"]) {
+      const [value] = score(b, hex2);
+      if (value > best + 0.01) {
+        color2 = hex2;
+        best = value;
+      }
+    }
+    return color2;
+  }
+  colors.ink = bestInk({ x: 0, y: 0, w: width, h: height }, colors.ink);
+  return { page, source, avoid, colors, score, bestInk };
+}
+function refine(context, method, ai, target) {
+  const { page, source, bestInk, colors, score } = context;
+  const movable = page.design.groups.filter((g) => !source.keep.has(g) && g.bounds);
+  const lead = movable.find((g) => g.id === target) || movable.find((g) => g.items.some((i) => i.line === "f:title")) || movable[0];
+  if (!lead) throw Error("没有可调整的文字，请先解锁一组正文。");
+  const minor = movable.filter((g) => g !== lead).sort((a, b) => textSize(b) - textSize(a))[0];
+  const material = method === "material_guide";
+  const shrink = !material && minor && textSize(minor) > textSize(lead) * 0.72 && ((ai == null ? void 0 : ai.单点改单) === "降低次级字号" || textSize(minor) >= textSize(lead));
+  const groups = clone(page.design.groups);
+  let changed = 0;
+  if (shrink) {
+    const factor = Math.max(0.65, 0.66 * textSize(lead) / textSize(minor)), b = minor.bounds;
+    move(groups[minor.id], { ...b, w: b.w * factor, h: b.h * factor });
+    changed = 1;
+  } else {
+    for (const g of material ? movable : [lead]) {
+      const b = extent(g);
+      const rule = ai == null ? void 0 : ai.适用边界;
+      const accent = material && g !== lead && g.items.some((i) => ["date", "brand"].includes(i.field)) && rule !== "维持实色" && (rule !== "仅边缘细节" || b.y < page.height * 0.18 || b.y + b.h > page.height * 0.82) && (rule !== "仅背景暗部纹理" || score(b, "#FFFFFF")[0] > 0.8);
+      for (const item of groups[g.id].items) {
+        const old = item.color || g.color || page.color.hex;
+        const next = bestInk(b, material ? accent ? colors.accent : colors.ink : "#101210");
+        const before = score(b, old)[0], after = score(b, next)[0];
+        if (after < before || old === next || !material && after <= before + 0.01) continue;
+        item.color = next;
+        changed++;
+      }
+    }
+  }
+  const detail = !changed ? "当前文字已清晰，保留原稿。" : shrink ? "缩小次级文字，保留主标题与底图。" : material ? "从底图提取墨色 " + colors.ink + " 和强调色 " + colors.accent + "，调整 " + changed + " 行，保留原图纹理。" : "只增强目标文字反差，保留字号和位置。";
+  return { groups, copy: page.copy, detail, changed };
+}
+async function compose(context, method, options = {}, ai = {}) {
+  var _a, _b, _c, _d;
+  if (method === "visual_hierarchy" || method === "material_guide")
+    return refine(context, method, ai, options.target);
+  const { page, source, avoid, colors, score, bestInk } = context;
+  const { width, height } = page;
+  const { preset } = options;
+  const primary = source.lines.findIndex((l) => l.field === "title");
+  const lead = (_a = options.lead) != null ? _a : ai.主行 ? Number(ai.主行) - 1 : options.words && options.words.length !== source.lines.length ? 0 : Math.max(0, primary);
+  const words2 = (preset == null ? void 0 : preset.originals) || options.words;
+  if (words2 && (!words2.every((s) => s.trim()) || words2.length > 24))
+    throw Error("请填写 1 至 24 行文案，移除空行后重试。");
+  const { copy, lines } = words2 ? replaceManuscript(page, source, words2, lead) : { copy: page.copy, lines: source.lines };
+  if (!lines.length) throw Error("没有可重排的文字。请先添加正文或解锁文字层。");
+  const originals = lines.map((l) => l.value);
+  const lens = method === "aesthetic_direction" ? options.lens || ai.主方向 || (originals.join("").length > 42 ? "结构秩序" : serif) : "";
+  const grid2 = method === "grid_reflow" || lens === "结构秩序";
+  const display = method === "cjk_typesetting";
+  const side = Math.min(width, height);
+  const nativeGrid = ((_b = page.settings) == null ? void 0 : _b.drawGrid) || page.design.grid || {};
+  const margin = (_c = nativeGrid.margin) != null ? _c : Math.round(side * 0.06);
+  const columns = nativeGrid.columns || 6;
+  const frame = grid2 ? {
+    left: margin,
+    right: margin,
+    columns,
+    gutter: (_d = nativeGrid.gutter) != null ? _d : Math.round(side * 0.015),
+    span: ai.重排建议 === "标题按语义换行" ? Math.max(1, columns - 1) : columns
+  } : void 0;
+  const align = options.align || ai.对齐 || (lens === serif && ai.留白位置 === "左侧" ? "右对齐" : "左对齐");
+  const font2 = (main) => {
+    const weight = main ? lens === serif ? 650 : 800 : 500;
+    const first = lens === serif ? "hanserif" : "inter";
+    return { family: '"bk-' + first + "@" + weight + '","bk-hans@' + weight + '"', weight };
+  };
+  if (context.ensureFonts) await context.ensureFonts([true, false].map((main) => ({ ...font2(main), value: originals.join("\n") })));
+  const ctx = context.metrics || canvasFactory.createElement("canvas").getContext("2d");
+  const metrics = (s, size, main) => {
+    const f = font2(main);
+    ctx.font = f.weight + " " + size + "px " + f.family;
+    return ctx.measureText(s);
+  };
+  const measure = (s, size) => Math.max(
+    ...[true, false].map((main) => {
+      const m = metrics(s, size, main);
+      return Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
+    })
+  );
+  const displayScale = lens === serif ? 3.6 : 3.95;
+  const columnScale = context.titleColumn ? Math.sqrt(context.titleColumn / width) : 1;
+  const scales = lines.map(
+    (l, i) => i === lead ? Math.max(1.8, displayScale * columnScale) : price.test(l.value) ? 1.65 : l.field === "zh" ? 1.46 : l.field === "brand" ? 0.85 : 1
+  );
+  const keep = lines.filter((l) => l.field === "brand" || price.test(l.value)).map((l) => l.value);
+  if (ai.断行建议 === "保留单行" && originals[lead].length <= 12) keep.push(originals[lead]);
+  let doc;
+  if (preset) {
+    if (preset.doc.width !== width || preset.doc.height !== height)
+      throw Error("请先把样稿画幅调到与排样相同的尺寸。");
+    const extra = obstacles(page, source.keep, false).filter(
+      (b) => !preset.doc.avoid.some((a) => a.every((n, i) => n === b[i]))
+    );
+    doc = { ...preset.doc, avoid: [...preset.doc.avoid, ...extra] };
+    proof(doc, originals, measure);
+  } else {
+    const input = {
+      width,
+      height,
+      originals,
+      lead,
+      align,
+      frame,
+      avoid,
+      keep,
+      measure,
+      background: page.paper || "#FFFFFF",
+      ink: page.color.hex
+    };
+    let best = -Infinity;
+    const anchors = lens === serif ? [ai.留白位置 === "下方" ? 0 : 1, 0.42, 0] : [0, 1, 0.42];
+    for (const anchor of anchors) {
+      const layout = {
+        scales,
+        anchor,
+        base: display ? 0.034 : 0.031,
+        inset: lens === serif ? 0.085 : 0.06
+      };
+      const candidate = typesetLines({ ...input, layout }).doc;
+      let rank = 0;
+      for (const row of candidate.layers) {
+        const box = { ...row, h: row.size * 1.2 };
+        const accent = lens === "情绪色彩" && row.size > side * 0.065 || lens === serif && lines.some((l) => l.field === "date" && l.value === row.text);
+        const ink = accent ? colors.accent : page.color.hex;
+        row.color = bestInk(box, ink);
+        const [contrast, quiet] = score(box, row.color);
+        rank += 2 * contrast + quiet;
+      }
+      if (rank > best + 0.025) {
+        best = rank;
+        doc = candidate;
+      }
+    }
+  }
+  const layers = nativeLayers(doc, lines, font2, metrics, lead);
+  const groups = page.design.groups.filter((g) => source.keep.has(g));
+  const index = page.design.groups.findIndex((g) => !source.keep.has(g));
+  groups.splice(index < 0 ? groups.length : index, 0, ...layers);
+  const detail = [
+    lens,
+    grid2 && columns + " 栏",
+    display && "按中文语义断行",
+    !preset && align,
+    layers.length + " 个独立文字层",
+    "主行「" + originals[lead] + "」",
+    doc.avoid.length ? "保留 " + doc.avoid.length + " 处区域" : ""
+  ].filter(Boolean).join(" · ");
+  return { groups: groups.map((g, id) => ({ ...g, id })), copy, detail, changed: true, doc };
+}
+
+// ../workspace/styles/design-reports.js
+var table = (title, headers, rows) => ({ title, headers, rows });
+var note = (title, text) => ({ title, text });
+function interfaceReview({ entry, action, goal, retain, screenCount }, ai) {
+  if (![entry, action, goal, retain].every((v) => v == null ? void 0 : v.trim()))
+    throw Error("请填写入口、操作、成功信号与失败时需保留的内容。");
+  const issues = ["阻断任务", "易误解", "视觉细节"];
+  const checks = {
+    失败丢失输入: "模拟失败，确认" + retain + "仍可用。",
+    重复提交: "连续触发「" + action + "」时是否只发起一次任务？",
+    主操作不可达: "在最窄屏幕能否找到并触发「" + action + "」？",
+    等待反馈: "等待期间能否区分「正在" + action + "」与操作未生效？",
+    重试条件: "结果未知时，是否先核实状态再允许重试？",
+    成功信号: "操作完成时能否确认「" + goal + "」？",
+    主次对比: "「" + action + "」是否比返回和取消更易识别？",
+    焦点可见性: "键盘移到「" + action + "」时，焦点框是否清楚？",
+    窄屏换行: "缩到 320 CSS px 后，是否仍能读全「" + action + "」？"
+  };
+  const defaults = ["失败丢失输入", "等待反馈", "焦点可见性"];
+  const inspect2 = {
+    缩略图列表: "选中项能否从缩略图中清楚辨认？",
+    输入表单: "校验失败后能否保留已填内容？",
+    筛选控件: "清除条件后能否回到全部结果？",
+    滑块与选项: "用方向键调整后，数值与预览是否同步？",
+    主操作按钮: checks.主操作不可达,
+    进度提示: checks.等待反馈,
+    错误提示: checks.重试条件,
+    空白占位: "是否给出第一步可执行的操作？"
+  };
+  return [
+    note("目标路径", entry + " → " + action + " → 显示处理状态 → " + goal),
+    note(
+      "证据边界",
+      screenCount ? "已选 " + screenCount + " 张静态截图。" + (ai ? "画面线索来自模型，需对照原图。" : "规则校样未读图。") : "仅有任务描述，以下是建议与待测行为。"
+    ),
+    ...ai && screenCount ? [
+      table(
+        "逐图可见线索",
+        ["截图", "模型识别 · 待核对", "待测行为"],
+        Array.from({ length: screenCount }, (_, i) => {
+          const type = ai["图" + (i + 1)];
+          return [i + 1, type, inspect2[type] || "请提供局部清晰截图。"];
+        })
+      )
+    ] : [],
+    table(
+      "按影响排序 · 待验证",
+      ["优先级", "检查项"],
+      issues.map((k, i) => [k, checks[(ai == null ? void 0 : ai[k]) || defaults[i]]])
+    ),
+    table(
+      "建议状态表",
+      ["状态", "触发条件", "按钮或提示", "重复操作", "焦点与内容去向"],
+      [
+        ["空白", "进入时缺少必要内容", "请先补充" + retain, "禁用提交", "首个必填项"],
+        ["就绪", "输入有效", action, "允许一次", "主按钮，保留" + retain],
+        [
+          "处理中",
+          "已提交，等待结果",
+          "正在" + action + "…",
+          "不可重复提交",
+          "保持焦点，播报进度。仅在支持时提供取消"
+        ],
+        ["成功", "已确认结果", goal, "避免重复执行", "结果位置，说明下一步"],
+        [
+          "失败",
+          "确认未完成",
+          action + "失败，请检查后重试",
+          "确认失败后允许",
+          "保留" + retain + "，聚焦错误说明或重试按钮"
+        ],
+        ["重试", "核对状态后主动重试", "重试", "每次只发起一次", "沿用" + retain + "，回到处理中"]
+      ]
+    ),
+    note(
+      "恢复与动效",
+      "结果未知时先查询状态。高代价操作先确认范围。撤销、自动保存和退款能力待核实。仅在就绪转处理中时显示进度动效，减少动态时用静态文字提示。"
+    ),
+    note(
+      "键盘验收",
+      "从" + entry + "按 Tab 到「" + action + "」，按 Enter 两次。预期仅提交一次。模拟失败，焦点应能到达重试，" + retain + "仍在。重试成功后应见「" + goal + "」。"
+    ),
+    note(
+      "窄屏验收",
+      "在 320 CSS px 宽、键盘展开时触发失败，确认提示和重试按钮无需横向滚动即可触达，关闭键盘后" + retain + "仍在。"
+    )
+  ];
+}
+
 // ../workspace/styles/style-prompt.js
 var treatments = {
   surreal: "让主体与一片深色镜面以一道细亮的接触线相接。主体受光清晰，倒影暗一档，仅一处被涟漪横向错开，向远处渐隐。薄雾里只留一线冷光。",
@@ -807,64 +1509,6 @@ function stylePrompt(id, { colors = {}, summary = "", width, height, layoutStyle
     card && (same ? "" : "环境底色参考 " + card.paper + "，用 " + card.accent + " 少量点睛，避免全图统一染色。") + "排版区保持" + backdrop(card.ink) + "，方便后期叠加 " + card.ink + " 色文字。",
     "画面铺满四边，不生成任何文字、数字、标志、水印或展示样机。"
   ].filter(Boolean).join("\n");
-}
-
-// ../workspace/styles/line-break.js
-var words = new Words("zh", { granularity: "word" });
-var protectedRun = /(?:(?:[¥￥$€£]|CNY|RMB|USD|HK\$)[ \u00a0]*)?\d+(?:[.,:/-]\d+)*(?:[ \u00a0]*(?:元|万|折|件|人|杯|克|毫升|千克|公斤|km|kg|ml|mm|cm|px|mg|g|m|L|%|％|℃|°C))?|[A-Za-z]+[A-Za-z0-9]*(?:[-._/+&][A-Za-z0-9]+)*/gi;
-var closing = /^[，。！？；：、）》」』】”’),.:!?%…]/u;
-var opening = /[（《「『【(“‘]$/u;
-function singleTail(text) {
-  return [...text.replace(/[，。！？；：、）》」』】”’),.:!?%…\s]/gu, "")].length === 1;
-}
-function breakLines(text, width, measure, keep = []) {
-  var _a;
-  const pieces = [];
-  const fixed = keep.filter(Boolean).sort((a, b) => b.length - a.length);
-  const pattern = fixed.length ? new RegExp(
-    fixed.map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + "|" + protectedRun.source,
-    "gi"
-  ) : protectedRun;
-  let offset = 0;
-  function add(segment) {
-    const prev = pieces[pieces.length - 1];
-    if (prev && (!text.slice(prev.start, offset).trim() || !segment.trim() || closing.test(segment) || opening.test(text.slice(prev.start, offset).trimEnd())))
-      prev.end += segment.length;
-    else pieces.push({ start: offset, end: offset + segment.length });
-    offset += segment.length;
-  }
-  function plain(chunk) {
-    for (const { segment } of words.segment(chunk)) add(segment);
-  }
-  for (const match of text.matchAll(pattern)) {
-    plain(text.slice(offset, match.index));
-    add(match[0]);
-  }
-  plain(text.slice(offset));
-  const rows = [];
-  let first = 0;
-  for (let i = 1; i < pieces.length; i++) {
-    const current = text.slice(pieces[first].start, pieces[i].end);
-    if (measure(current) <= width) continue;
-    let cut = i;
-    if (i === pieces.length - 1 && i > first + 1 && singleTail(text.slice(pieces[i].start))) {
-      for (let j = i - 1; j > first; j--) {
-        if (measure(text.slice(pieces[j].start)) > width) break;
-        if (j === i - 1) cut = j;
-        if (/[，。！？；：、,:!?]$/u.test(text.slice(0, pieces[j].start).trimEnd())) {
-          cut = j;
-          break;
-        }
-      }
-    }
-    rows.push(text.slice(pieces[first].start, pieces[cut].start));
-    first = cut;
-  }
-  rows.push(text.slice(((_a = pieces[first]) == null ? void 0 : _a.start) || 0));
-  return rows;
-}
-function columnWidth(width, left, right, columns, gutter) {
-  return (width - left - right - gutter * (columns - 1)) / columns;
 }
 
 // ../workspace/styles/typography.js
@@ -998,7 +1642,7 @@ function fitSlot(ctx, slot2, entries, W, H, id, role) {
   }
   throw new RangeError("「" + fieldNames[role] + "」超出这张风格卡的可读区域，请增加画幅空间或精简该字段。");
 }
-function bounds(items) {
+function bounds3(items) {
   const left = Math.min(...items.map((i) => i.box.x)), top = Math.min(...items.map((i) => i.box.y));
   return {
     x: left,
@@ -1048,7 +1692,7 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
     const cached = (previous == null ? void 0 : previous.styleId) === style && (previous.styleDraw || 0) === draw && (previous == null ? void 0 : previous.width) === W && (previous == null ? void 0 : previous.height) === H && ((_a = previous == null ? void 0 : previous.styleRoles) == null ? void 0 : _a[role]);
     let group;
     if ((cached == null ? void 0 : cached.key) === key && (cached.slotKey === slotKey || !draw && !cached.slotKey)) {
-      group = structuredClone(cached.group);
+      group = clone(cached.group);
     } else {
       const s = card[role], items = fitSlot(ctx, s, entries, W, H, style, role);
       const ink = s.color === "light" ? "#FBF7EB" : card[s.color];
@@ -1058,7 +1702,7 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
         name: fieldNames[role],
         dx: 0,
         dy: 0,
-        bounds: bounds(items),
+        bounds: bounds3(items),
         roles: [role],
         items
       };
@@ -1087,27 +1731,27 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
 }
 
 // ../studio/styles/direction-art.js
-function rect(g, x, y, w, h, color) {
-  g.fillStyle = color;
+function rect(g, x, y, w, h, color2) {
+  g.fillStyle = color2;
   g.fillRect(x, y, w, h);
 }
-function path(g, points, color, fill = false, weight = 2) {
+function path(g, points, color2, fill = false, weight = 2) {
   g.beginPath();
   points.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
   if (fill) {
     g.closePath();
-    g.fillStyle = color;
+    g.fillStyle = color2;
     g.fill();
   } else {
-    g.strokeStyle = color;
+    g.strokeStyle = color2;
     g.lineWidth = weight;
     g.stroke();
   }
 }
-function ring(g, x, y, r, color, weight = 2) {
+function ring(g, x, y, r, color2, weight = 2) {
   g.beginPath();
   g.arc(x, y, r, 0, Math.PI * 2);
-  g.strokeStyle = color;
+  g.strokeStyle = color2;
   g.lineWidth = weight;
   g.stroke();
 }
@@ -1125,13 +1769,13 @@ function photoWindow(g, image, x, y, w, h, { contain = false, zoom = 1, fx = 0.5
 }
 function gradient(g, top, bottom, stops) {
   const grad = g.createLinearGradient(0, top, 0, bottom);
-  stops.forEach(([offset, color]) => grad.addColorStop(offset, color));
+  stops.forEach(([offset, color2]) => grad.addColorStop(offset, color2));
   return grad;
 }
-function oval(g, x, y, rx, ry, color) {
+function oval(g, x, y, rx, ry, color2) {
   g.beginPath();
   g.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
-  g.fillStyle = color;
+  g.fillStyle = color2;
   g.fill();
 }
 function contourField(g, ink, accent) {
@@ -1362,3 +2006,7 @@ function frameDirection(canvas, source, frame, kind, card, draw, focus, paintPap
   }
   g.restore();
 }
+
+// <stdin>
+var methodNames = { "visual_hierarchy": "视觉层级与单点精修", "cjk_typesetting": "中文排版与字阶校样", "grid_reflow": "网格间距与跨幅重排", "aesthetic_direction": "审美定向三视角", "material_guide": "视觉规范与材质转译", "interface_states": "界面质感与状态审查", "editable_type": "可编辑文字层排样" };
+var directions = ["结构秩序", "情绪色彩", "东方留白"];

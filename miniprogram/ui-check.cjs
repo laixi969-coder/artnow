@@ -46,11 +46,27 @@ module.exports = async (page, compiler) => {
   if (output) fs.mkdirSync(output, {recursive:true})
   for(const [width,height] of [[390,844],[320,630],[430,932]]){
     await page.setViewportSize({width,height})
-    for(const state of ['home','style','layout','photo','layers','ai','palette','caption','size','copy','editing','keyboard','compare','export','fold','shelf']){
+    for(const state of ['home','style','layout','photo','layers','planning','audit','ai','palette','caption','size','copy','editing','keyboard','compare','export','fold','shelf']){
       const bounds = await page.evaluate(async state => {
         home.onResize()
         editor.onResize()
-        if(state==='palette'||state==='caption'){
+        if(state==='planning'){
+          await editor.openPlan({currentTarget:{dataset:{method:'aesthetic_direction'}}})
+          if(!editor.data.plan.ready)throw Error(editor.data.plan.error)
+        }else if(state==='audit'){
+          editor.closeCompare()
+          await window.view('editor')
+          const nodes=[...document.querySelectorAll('.audit-target')].map(n=>({
+            id:n.id,width:n.offsetWidth,height:n.offsetHeight,disabled:n.disabled
+          }))
+          editor.createSelectorQuery=()=>({
+            selectAll(){return this},fields(){return this},exec(fn){fn([nodes])}
+          })
+          editor.openAudit()
+        }else if(state==='ai'){
+          editor.closeAudit()
+          editor.setData({tab:'ai'})
+        }else if(state==='palette'||state==='caption'){
           await editor.startAI(state,editor.path)
         }else if(state==='size'){
           editor.closeAI()
@@ -91,6 +107,8 @@ module.exports = async (page, compiler) => {
           })
           editor.drawPicks()
         }
+        if(state==='audit' && !document.querySelector('.audit-block'))throw Error('missing state table')
+        if(state==='planning' && document.querySelector('.planning').scrollHeight>document.querySelector('.planning').clientHeight+1)throw Error('options clipped')
         if(state==='shelf')return [0,0,document.querySelector('.entry').clientWidth]
         if(state==='home')return [0,0,document.querySelector('.preview').clientWidth]
         const footer = document.querySelector(state==='export'?'.delivery .primary':['editing','keyboard'].includes(state)?'.feedback':'.footer .primary')
@@ -107,5 +125,5 @@ module.exports = async (page, compiler) => {
       editor.setData({saveState:''})
     })
   }
-  console.log('WXML/WXSS compiled. Checked 48 mobile layouts.')
+  console.log('WXML/WXSS compiled. Checked 54 mobile layouts.')
 }
