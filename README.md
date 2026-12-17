@@ -10,6 +10,8 @@ ARTNOW 是一个本地海报工作台。你可以编辑中英文案、导入参�
 
 [七组排版前后对照和组合示范](docs/visual-layout-series.jpg) · [小程序示范](docs/visual-layout.jpg) · [变体与校样联动实测](PRD.md#v114-排版变体与校样联动--2026-12-17)
 
+在新电脑上用 Codex 打开并信任本仓库后，制作或评审海报时可自动使用[视觉排版技能](.agents/skills/hiccai-layout/SKILL.md)，也可以输入 `$hiccai-layout` 指定使用。七张参考图和[变体与组合规则](.agents/skills/hiccai-layout/references/variations.md)随仓库提供，无需安装个人技能。ArtNow 客户端仍使用内置排版引擎，桌面工作台的宿主要求见 [接手指南](AGENTS.md#工程在哪里)。
+
 ## 微信小程序
 
 在微信开发者工具中导入 [miniprogram/](miniprogram/) 即可试用独立的海报编辑器。从照片、文字或 3 套专题模板起稿。可收藏 20 种风格，点字直改、左滑抽卡、按住对比原稿。支持独立文字图层、拖动缩放、30 步历史与四种画幅。可取色、预览文案、提取参考图风格，草稿在设备上自动暂存。Mac 本机预览可使用 Qwen 和 Vision，外部生图需配置并确认。使用游客占位 AppID，真机预览需换用有权限的 AppID。

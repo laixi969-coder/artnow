@@ -2,6 +2,10 @@
 
 涉及产品需求或开发时，从 [PRD.md](PRD.md) 找到对应编号。先看[写回规则](PRD.md#flow)和[本次检查结果](PRD.md#evidence)，再按下表定位源码。用户指定的任务决定范围。[升级清单](PRD.md#next)是备选方向，不代表本次要全部实施。
 
+## 在 ArtNow 中做海报
+
+制作、改排或评审 ArtNow 海报时，使用仓库内的[视觉排版技能](.agents/skills/hiccai-layout/SKILL.md)。按实际稿件的问题选择或组合手法。若本机另装了同名技能，以仓库版本为准。只改程序、文档或执行 Git 操作时无需启用。
+
 ## 工程在哪里
 
 - 当前 Git 仓库是 `artnow/`。新版工作台主要在 `workspace/`，独立实验室在 `studio/`。改工作台时先分清同名文件，例如风格卡使用 [workspace/styles/cards.js](workspace/styles/cards.js)，构图选项来自 [studio/styles/directions.js](studio/styles/directions.js)。

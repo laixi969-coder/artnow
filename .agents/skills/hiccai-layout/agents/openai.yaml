@@ -1,0 +1,6 @@
+interface:
+  display_name: "视觉排版"
+  short_description: "看图诊断海报、封面和主视觉的排版问题，按画面组合七类手法与变体"
+
+policy:
+  allow_implicit_invocation: true
