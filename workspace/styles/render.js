@@ -1,3 +1,4 @@
+import { finishLayout, paintTreatment } from './visual-layout.js';
 import { cards } from './cards.js';
 import { core, contents, fontRequests, typeset } from './typography.js';
 import { applyStyleInk } from './palette.js';
@@ -191,9 +192,9 @@ export async function prepareStyle({
   const zones = [...(detected || []), ...(fixed?.zones || [])];
   const sample = sampleBackground(plate, card.paper);
   const ctx = makeCanvas(1, 1).getContext('2d');
-  const paint = (page, limit) => paintPage(page, plate, fixed, limit);
+
   function candidate(draw, placements) {
-    const design = typeset(ctx, style, prepared, W, H, seed, undefined, draw, composition, typeStyle);
+    const design = typeset(ctx, style, prepared, W, H, seed, undefined, draw, composition, typeStyle, !fixed && !placements?.zh && !placements?.title);
     const grid = design.grid;
     for (const group of design.groups) {
       const pos = placements?.[group.roles[0]];
@@ -253,6 +254,22 @@ export async function prepareStyle({
         },
       },
     };
+    const art = fixed || zones.length || placements && Object.keys(placements).length ||
+      composition !== 'native' ? null : !asset ? 'type' : asset === 'sample' ? null :
+      generatedPlate ? 'bleed' : ['fashion','cinema','surreal'].includes(style) ? 'photo' : null;
+    const {plan} = finishLayout(page, sample, {
+      art, fixedInk: g => textColor || colors.ink || colors.accent && g.items[0].color === colors.accent,
+    });
+    let surface = plate, read = sample;
+    if (plan) {
+      surface = makeCanvas(pw, ph);
+      const ctx = surface.getContext('2d');
+      ctx.drawImage(plate, 0, 0);
+      paintTreatment(ctx, plate, plan, pw, ph);
+      page.image = surface.toDataURL('image/webp', 0.96);
+      read = sampleBackground(surface, card.paper);
+    }
+    const paint = (page, limit) => paintPage(page, surface, fixed, limit);
     const name = (brief.name || copy.zh || copy.title).replace(/\s+/g, ' ').trim();
     const project = {
       format: 'pianke-studio',
@@ -263,7 +280,7 @@ export async function prepareStyle({
       seriesIndex: -1,
       favorites: [],
     };
-    return { project, style, name, paint, sample, quality: inspect(page, sample) };
+    return { project, style, name, paint, sample: read, quality: inspect(page, read) };
   }
   return candidate;
 }

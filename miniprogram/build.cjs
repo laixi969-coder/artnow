@@ -22,6 +22,7 @@ async function build() {
         export { cards, defaultBrief } from '../workspace/styles/cards.js'
         export { analyzePixels } from '../workspace/styles/reference-style.js'
         export { stylePrompt } from '../workspace/styles/style-prompt.js'
+        export { finishLayout, paintTreatment } from '../workspace/styles/visual-layout.js'
         export { typeset, contents } from '../workspace/styles/typography.js'
         export { inspect, shortlist, luminance } from '../workspace/styles/ranking.js'
         export { compositionOptions, compositionFrames, samplePlates } from '../studio/styles/directions.js'

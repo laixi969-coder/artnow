@@ -67,7 +67,7 @@
             <view class="pigment" style="background:{{item || '#faf9f5'}}">{{item ? '' : '原'}}</view>
           </button>
         </view>
-        <view class="muted help">也可轻点海报上的文字直接修改</view>
+        <view class="muted help">{{layoutNote ? '自动排版 · ' + layoutNote : '也可轻点海报上的文字直接修改'}}</view>
       </view>
       <view wx:elif="{{tab === 'layout'}}" class="tools">
         <view class="row layouts">

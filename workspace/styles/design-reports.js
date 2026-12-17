@@ -72,6 +72,8 @@ function hierarchy({ page, quality, target }, ai) {
           ? '主读组受保护，保留原稿。'
           : suggested[ai?.单点改单] || suggested.保留现状;
   return [
+    ...(page.design.stats?.layoutMethods?.length
+      ? [note('本稿自动排版', page.design.stats.layoutMethods.join('、'))] : []),
     note('目标路径', path([lead, ...ordered.filter((g) => g !== lead)])),
     note('推测路径 · 仅按可见字号', path(ordered)),
     table('位置与依据 · 源像素', ['文字组', '左', '上', '最大字号'], facts),

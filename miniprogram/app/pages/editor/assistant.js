@@ -85,7 +85,7 @@ module.exports={
     try {
       const doc=this.data.doc
       if(mode==='generate'){
-        this.aiUpdate({prompt:stylePrompt(doc.style,{...doc,...sizeOf(doc),layoutStyle:doc.style,colors:doc.palette||{}})})
+        this.aiUpdate({prompt:stylePrompt(doc.style,{...doc,...sizeOf(doc),layoutStyle:doc.style,layoutMethods:this.data.layoutMethods,colors:doc.palette||{}})})
         return await this.checkPolicy()
       }
       const image=path===this.path?this.image:await this.imageFor(path)

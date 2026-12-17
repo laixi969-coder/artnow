@@ -100,6 +100,28 @@ async function run() {
       const check = (value, msg) => { if (!value) throw Error(msg) }
       const event = dataset => ({currentTarget:{dataset}})
       const ctx = canvas.getContext('2d')
+      // Render the same busy crop as a flexible picture and a fixed full-bleed plate.
+      const photo = wx.createOffscreenCanvas({type:'2d',width:1080,height:1440})
+      const tiles=photo.getContext('2d')
+      for(let x=0;x<1080;x+=22)for(let y=0;y<1440;y+=22){
+        tiles.fillStyle=((x+y)/22)%2?'white':'black'
+        tiles.fillRect(x,y,22,22)
+      }
+      const cover={...poster.initial(),style:'fashion',photo:'test',fields:{title:'ART'}}
+      const plans=[false,true].map(fullBleed=>{
+        for(let draw=0;draw<=core.drawCycleLength;draw++){
+          const doc={...cover,fullBleed,draw}
+          const trial=poster.preparePlate(canvas,doc,photo)
+          if(!trial.plan || trial.plan.method!==(fullBleed?'局部遮挡':'缩小图片'))continue
+          const pixel=()=>Array.from(ctx.getImageData(80,120,1,1).data)
+          const first=pixel()
+          poster.preparePlate(canvas,doc,photo)
+          check(String(first)===String(pixel()),'plate changed on repeat')
+          check(!poster.preparePlate(canvas,{...doc,autoLayout:false},photo).plan,'legacy draft changed')
+          return trial.plan.rect
+        }
+      })
+      check(plans[0]?.w===plans[0]?.h && plans[0]?.w<1 && plans[1]?.w<.5,'same treatment for different crops')
       const rejected = [], planRejections=[]
       let rendered = 0, sizesChecked=0
       for (const style of Object.keys(core.cards)) {

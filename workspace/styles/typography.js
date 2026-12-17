@@ -1,3 +1,4 @@
+import { fitHeadings } from './visual-layout.js';
 import { breakLines, columnWidth } from './line-break.js';
 import { cards, layoutCard } from './cards.js';
 
@@ -227,7 +228,7 @@ export function fontRequests(card, style, copy, buckets, composition = 'native',
   const requests = Array.from(families.values(), item => ({...item,text:[...item.text].join('\n')}));
   return requests;
 }
-export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle) {
+export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle, autoLayout = !previous || previous.styleDraw !== draw) {
   const card = paired(layoutCard(style, draw, prepared.copy, composition), typeStyle),
     groups = [],
     roles = {};
@@ -264,6 +265,7 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
     groups.push(group);
     roles[role] = { key, slotKey, group };
   }
+  const method = autoLayout && fitHeadings(groups, W, H, composition, card.title.align);
   return {
     seed,
     label: card.name,
@@ -279,7 +281,7 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
       height: H,
       styleRoles: roles,
     },
-    stats: { archetype: 'visual-' + style },
+    stats: { archetype: 'visual-' + style, layoutMethods: method ? [method] : [] },
   };
 }
 export { core, contents };

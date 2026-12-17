@@ -104,9 +104,11 @@ export function mountComposer(root, hooks) {
     actions(true);
     message(brief.width + ' × ' + brief.height);
     const q=result.quality;
+    const methods=result.project.page.design.stats.layoutMethods;
     el('quality').hidden=false;
     el('quality').textContent=q.error?'排版提醒 · '+q.error:
       (result.score ? '选稿评分 '+result.score+' / 100' : '基础评分 '+q.base+' / 90')+
+      (methods?.length?' · 自动排版 · '+methods.join('、'):'')+
       ' · '+(q.warning || (result.score?'含方案差异分':'智能选稿会再比较方案差异'));
   }
   const review = el('design-review');
@@ -258,7 +260,8 @@ export function mountComposer(root, hooks) {
     const source = upload;
     const choice = await chooseStyleImage({
       source, style:initialStyle, colors,
-      layout:{...readBrief(), layoutStyle:style, draw:styleDraw(), composition:composition.value},
+      layout:{...readBrief(), layoutStyle:style, draw:styleDraw(), composition:composition.value,
+        layoutMethods:current?.project.page.design.stats.layoutMethods},
     });
     if (!choice || source!==upload) return;
     stopCopy();

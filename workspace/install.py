@@ -391,6 +391,9 @@ def integrate_workspace_entry(root):
 
 def integrate_people(root):
     update(root / 'site/styles/palette.js', [
+        ("if (item.color && !same(item.color, original)", "if (item.autoInk && !global && !group.color) continue;\n      if (!item.autoInk && item.color && !same(item.color, original)"),
+        ("if (global || slot.color === 'ink' || group.color) delete item.color;",
+         "if (global || slot.color === 'ink' || group.color) { delete item.color; delete item.autoInk; }"),
         ("'styleGlobalInk', 'stylePaperLayer']", "'styleGlobalInk', 'stylePaperLayer', 'avoidPeople', 'generatedPlate']"),
         ("'avoidPeople', 'generatedPlate']", "'avoidPeople', 'generatedPlate', 'plateDraw']"),
     ])
@@ -429,6 +432,18 @@ def install(root):
         shutil.copy2(STUDIO / 'engine' / name, root.parent / 'studio/engine' / name)
     # The host supplies the original portfolio frames alongside the shared layout engine.
     integrate_people(root)
+    renderer = root / 'render-design.mjs'
+    if "import {tunePlainDraft}" not in renderer.read_text():
+        marker = "      const design={seed:serial,pageSeed:serial,"
+        if renderer.read_text().count(marker) != 1:
+            raise SystemExit('未找到工作台普通稿入口，请检查排版引擎版本。')
+        update(renderer, [
+            ("import {composeVisualStyle}", "import {tunePlainDraft} from './site/styles/visual-layout.js';\nimport {composeVisualStyle}"),
+            (marker, """      const layoutMethods=hasPhoto||ref||grid?.locked||zones.length||locked.length||sample
+        ? [] : tunePlainDraft(groups,width,height,paper);
+""" + marker),
+            ("stats:{lockedGridTemplate:template,", "stats:{layoutMethods,lockedGridTemplate:template,"),
+        ])
     install_title_fonts(root)
     update(root / 'render-design.mjs', [
         ("  const lockBatch=request.count===4&&!settings.first;",

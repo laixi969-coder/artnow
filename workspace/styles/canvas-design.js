@@ -16,6 +16,10 @@ export function suggest(page, quality) {
   const { lines } = sourceFor(page);
   if (lines.some((l) => price.test(l.value) || (/[\u3400-\u9fff]/.test(l.value) && l.value.length >= 10)))
     return 'cjk_typesetting';
+  // Review the result of the automatic pass before proposing a new composition.
+  const methods=page.design.stats?.layoutMethods || [];
+  if (methods.some(m=>m==='文字虚实'||m==='产品文字整合'||m==='文字整合')) return 'visual_hierarchy';
+  if (methods.some(m=>m==='色彩'||m==='局部遮挡')) return 'material_guide';
   return 'aesthetic_direction';
 }
 

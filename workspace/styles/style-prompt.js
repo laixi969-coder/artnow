@@ -70,7 +70,7 @@ function backdrop(ink) {
   return .21*r+.72*g+.07*b > 140 ? '偏暗' : '偏亮';
 }
 
-export function stylePrompt(id, {colors={}, summary='', width, height, layoutStyle, draw=0, composition='native', fields={}}) {
+export function stylePrompt(id, {colors={}, summary='', width, height, layoutStyle, draw=0, composition='native', fields={}, layoutMethods=[]}) {
   const same = id === 'original';
   const style = same ? layoutStyle : id;
   const copy = {title:fields.title?.trim(), zh:fields.zh?.trim()};
@@ -83,6 +83,12 @@ export function stylePrompt(id, {colors={}, summary='', width, height, layoutSty
     same ? '沿用原图风格，匹配媒介、笔触、色调和主光方向。只微调取景与光影层次，让亮部有过渡、暗部有细节。' :
       card.name+'。'+treatments[id],
     card ? placement(card,copy) : '顺着原图的视线或形态走向，在主体外侧留出一片连续、低细节的背景供后期排版。',
+    style===layoutStyle && layoutMethods.some(m=>m==='局部遮挡'||m==='缩小图片') &&
+      '将边缘的高频纹理移出标题区，保留完整主体，后期再决定是否加底色。',
+    style===layoutStyle && layoutMethods.includes('产品文字整合') &&
+      '沿产品外缘留出连续的同色空间，保持包装正面和产品边界清晰。',
+    style===layoutStyle && layoutMethods.includes('色彩') &&
+      '收敛排字区域的明暗变化，保留主体本色，让标题区只有一种明度倾向。',
     card && (same ? '' : '环境底色参考 '+card.paper+'，用 '+card.accent+' 少量点睛，避免全图统一染色。')+
       '排版区保持'+backdrop(card.ink)+'，方便后期叠加 '+card.ink+' 色文字。',
     '画面铺满四边，不生成任何文字、数字、标志、水印或展示样机。',

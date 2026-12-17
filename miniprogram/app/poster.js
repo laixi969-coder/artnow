@@ -1,7 +1,7 @@
 const { rowsOf, rowGroup, release } = require('./edition')
 const { sizeOf, arrange, role, settings } = require('./layers')
 const {
-  cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
+  finishLayout, paintTreatment, cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
   editorialLayout, editorialFrame, contents, typeset, inspect, luminance, shortlist,
   drawCycleLength, cycleDraw, defaultBrief
 } = require('./shared')
@@ -10,7 +10,7 @@ const { width, height } = defaultBrief
 const originals = new Set(['surreal', 'brutal', 'handmade', 'collage', 'type', 'tactile', 'retro'])
 
 function initial() {
-  return { style: 'surreal', fields: { ...defaultBrief.fields }, composition: 'native',
+  return { autoLayout: true, style: 'surreal', fields: { ...defaultBrief.fields }, composition: 'native',
     draw: 0, photo: '', ink: '', focus: 'center' }
 }
 
@@ -119,7 +119,7 @@ function readable(design,doc,sample) {
   if(!sample||!doc.palette||doc.ink)return
   const {width,height}=sizeOf(doc)
   for(const group of design.groups){
-    if(group.hidden||group.locked||settings(doc,role(group)).ink)continue
+    if(group.hidden||group.locked||(doc.autoLayout && (group.manual||group.placed))||settings(doc,role(group)).ink)continue
     const box=group.bounds, lights=[]
     for(let y=0;y<5;y++)for(let x=0;x<10;x++)
       lights.push(sample((box.x+box.w*(x+.5)/10)/width,(box.y+box.h*(y+.5)/5)/height))
@@ -147,7 +147,8 @@ function layout(ctx, doc, sample) {
   const prepared = contents(fields)
   const rows = rowsOf(doc), type = metrics(ctx)
   for (const row of rows) prepared.buckets[row.field]=[]
-  const design = typeset(type, style, prepared, width, height, 1, undefined, draw, composition)
+  const design = typeset(type, style, prepared, width, height, 1, undefined, draw, composition, undefined,
+    !!doc.autoLayout && !rows.length)
   for (const row of rows) design.groups.push(rowGroup(type,doc,row))
   arrange(ctx, doc, design, cards[style])
   // Inspect copy in manuscript order even after an individual row was brought to front.
@@ -155,20 +156,55 @@ function layout(ctx, doc, sample) {
   const groups = rows.length ? [...design.groups].sort((a,b)=>
     (sequence.get(role(a))??-1)-(sequence.get(role(b))??-1)) : design.groups
   const page = { width, height, copy: prepared.copy, design, color: { hex: ink || doc.palette?.ink || cards[style].ink } }
-  readable(design,doc,sample)
   const quality = inspect({ ...page, design:{...design,groups} }, sample || (()=>.5))
   // Explicit overlaps are allowed in the manual editor only. Never rank them.
   const manualOverlap = quality.error === '文字组重叠' && (rows.length || doc.free?.length || Object.values(doc.layers||{}).some(l=>l.locked || l.scale || l.x!=null))
   if (quality.error && !manualOverlap) throw new RangeError(quality.error + '，请换构图或精简文案。')
-  return { project: { page }, quality, draw }
+  const result = { project: { page }, quality, draw }
+  if (sample) finish(result,doc,sample)
+  return result
+}
+
+// Preview, ranking and export use the same crop, ink and layout decisions.
+function finish(result,doc,sample) {
+  const page=result.project.page
+  const {design}=page
+  page.paper=doc.palette?.paper || cards[doc.style].paper
+  if(doc.autoLayout && !rowsOf(doc).length) {
+    const canTreat=doc.composition==='native' && !doc.free?.length && !Object.keys(doc.layers||{}).length
+    const art=!canTreat ? null : doc.fullBleed && doc.photo ? 'bleed' :
+      doc.photo && ['fashion','cinema','surreal'].includes(doc.style) ? 'photo' : null
+    const adjusted=finishLayout(page,sample,{
+      art, fixedInk:g=>doc.ink || doc.palette || settings(doc,role(g)).ink
+    })
+    sample=adjusted.sample
+    result.plan=adjusted.plan
+  }
+  readable(design,doc,sample)
+  if(!rowsOf(doc).length)result.quality=inspect(page,sample)
+}
+
+function preparePlate(canvas,doc,image,candidate) {
+  const ctx=context(canvas)
+  const result=candidate || layout(ctx,doc)
+  background(canvas,doc,image)
+  finish(result,doc,backgroundLight(ctx,doc,image))
+  if(result.plan) {
+    const {width,height}=sizeOf(doc)
+    let source
+    if(result.plan.method==='缩小图片') {
+      source=wx.createOffscreenCanvas({type:'2d',width:ctx.canvas.width,height:ctx.canvas.height})
+      source.getContext('2d').drawImage(ctx.canvas,0,0)
+    }
+    paintTreatment(ctx,source,result.plan,width,height)
+  }
+  return result
 }
 
 function paint(canvas, doc, image, candidate) {
   const ctx = context(canvas)
-  const result = candidate || layout(ctx, doc)
-  background(canvas, doc, image)
+  const result = preparePlate(canvas,doc,image,candidate)
   const { design, color } = result.project.page
-  if(doc.palette&&!doc.ink)readable(design,doc,backgroundLight(ctx,doc,image))
   for (const group of design.groups) if (!group.hidden) for (const item of group.items) {
     ctx.save()
     ctx.translate(item.x, item.y)
@@ -203,14 +239,9 @@ function nextDraw(ctx, doc) {
 // Rank only the current crop. All 13 layouts share a single background read.
 function proofs(canvas, doc, image) {
   doc=release(doc)
-  const {width,height} = sizeOf(doc)
   const ctx = context(canvas)
   background(canvas, doc, image)
-  const pixels = ctx.getImageData(0, 0, width, height).data
-  function sample(x, y) {
-    const i = 4 * (Math.min(height - 1, Math.floor(y * height)) * width + Math.min(width - 1, Math.floor(x * width)))
-    return luminance(pixels[i], pixels[i + 1], pixels[i + 2])
-  }
+  const sample = backgroundLight(ctx,doc,image)
   const pool = []
   for (let draw = 0; draw <= drawCycleLength; draw++) {
     try {
@@ -223,4 +254,4 @@ function proofs(canvas, doc, image) {
   return shortlist(pool, 3).map(({ draw, score, quality }) => ({ draw, score, warning: quality.warning }))
 }
 
-module.exports = { width, height, initial, source, paint, layout, nextDraw, proofs, metrics, background, backgroundLight }
+module.exports = { width, height, initial, source, paint, layout, nextDraw, proofs, metrics, background, backgroundLight, preparePlate }

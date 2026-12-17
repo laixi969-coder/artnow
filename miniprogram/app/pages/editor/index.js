@@ -132,6 +132,7 @@ Page({
     if (this.canvas.height !== sizeOf(doc).height) this.canvas.height=sizeOf(doc).height
     paint(this.canvas, doc, image, candidate)
     this.groups = candidate.project.page.design.groups
+    return candidate.project.page.design.stats.layoutMethods
   },
   async commit(doc, mode = 'edit') {
     if (!this.canvas || this.loading || this.closed) return false
@@ -144,7 +145,7 @@ Page({
     try {
       const image = this.path === path ? this.image : await loadImage(this.canvas, path)
       if (this.closed) return false
-      this.render(doc, image)
+      const layoutMethods=this.render(doc, image)
       this.path = path
       this.image = image
       if (mode === 'reset') {
@@ -161,7 +162,7 @@ Page({
         if (this.history.length > 30) this.history.shift()
       }
       const dirty = this.saved !== signature
-      this.setData({ doc, ...this.layerState(doc,this.freeId||this.data.selected), ...fit(doc), plate: path, styleName: cards[doc.style].name, problem: '',
+      this.setData({ doc, layoutMethods, layoutNote:layoutMethods.join('、'), ...this.layerState(doc,this.freeId||this.data.selected), ...fit(doc), plate: path, styleName: cards[doc.style].name, problem: '',
         canUndo: !!this.history.length, canRedo: !!this.future.length, dirty,
         saveState: dirty ? '未保存' : (mode === 'reset' ? '' : this.manual ? '已保存' : ''),
         target: 'style-' + doc.style })
@@ -191,7 +192,7 @@ Page({
     const { key, value } = e.currentTarget.dataset
     const doc = this.data.doc
     if (doc[key] === value && !(key === 'photo' && doc.artwork)) return
-    const patch = key === 'style' || key === 'composition' ? { draw: 0 } : {}
+    const patch = key === 'style' || key === 'composition' ? { draw: 0, autoLayout: true } : {}
     if (key === 'photo') patch.artwork = ''
     if (['style','photo','composition'].includes(key)) patch.fullBleed=false
     const next={ ...(key==='style'?release(doc):doc), ...patch, [key]: value }
@@ -201,7 +202,8 @@ Page({
   draw() {
     try {
       const doc = this.data.doc
-      this.commit({ ...release(doc), draw: nextDraw(this.canvas.getContext('2d'), doc) })
+      const next={ ...release(doc), autoLayout:true }
+      this.commit({ ...next, draw: nextDraw(this.canvas.getContext('2d'), next) })
     } catch (error) { toast(error.message) }
   },
   touchStart(e) {

@@ -1,5 +1,5 @@
-const {cards, compositionFrames, editorialLayout, canvasContext, suggest, compose} = require('./shared')
-const {background, layout, metrics, backgroundLight} = require('./poster')
+const {compositionFrames, editorialLayout, canvasContext, suggest, compose} = require('./shared')
+const {preparePlate, layout, metrics} = require('./poster')
 const {sizeOf, role, patchLayer} = require('./layers')
 const {placeRows} = require('./edition')
 
@@ -8,10 +8,8 @@ const {placeRows} = require('./edition')
 function prepare(doc,image) {
   const {width,height}=sizeOf(doc)
   const canvas=wx.createOffscreenCanvas({type:'2d',width,height})
-  background(canvas,doc,image)
   const ctx=canvas.getContext('2d')
-  const {project:{page},quality}=layout(ctx,doc,backgroundLight(ctx,doc,image))
-  page.paper=doc.palette?.paper || cards[doc.style].paper
+  const {project:{page},quality}=preparePlate(canvas,doc,image)
   page.design.groups=page.design.groups.map((g,id)=>({...g,id}))
   const context=canvasContext(page,canvas)
   const frame=!doc.fullBleed && (compositionFrames[doc.composition] ||
