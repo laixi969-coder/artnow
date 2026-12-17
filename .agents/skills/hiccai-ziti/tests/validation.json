@@ -1,0 +1,12 @@
+{
+  "version": "0.8",
+  "status": "passed",
+  "case_count": 40,
+  "image_count": 40,
+  "pending_image_count": 0,
+  "style_count": 35,
+  "lettering_reference_count": 24,
+  "checks_passed": 1981,
+  "source_verbatim_checked": false,
+  "image_generation_tested": false
+}

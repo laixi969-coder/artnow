@@ -1,0 +1,16 @@
+{
+  "origin": "v0.8-reference-authored",
+  "source": "Lettering specification authored from the reference recorded in provenance.json.",
+  "source_sha256": "cd4e95a26c69414788ad8c7665785c3164bd1a4f2f065f53b485cb5edb8b3ad1",
+  "unit": "Unicode code points; zero-based half-open offsets; LF newlines",
+  "extraction": "complete authored lettering specification",
+  "segments": [
+    {
+      "start": 0,
+      "end": 370,
+      "sha256": "cd4e95a26c69414788ad8c7665785c3164bd1a4f2f065f53b485cb5edb8b3ad1",
+      "separator_before": ""
+    }
+  ],
+  "excerpt_sha256": "cd4e95a26c69414788ad8c7665785c3164bd1a4f2f065f53b485cb5edb8b3ad1"
+}

@@ -1,0 +1,7 @@
+interface:
+  display_name: "视觉审美"
+  short_description: "拆解参考图的构图、网格、色彩与材质，转为可在海报中使用的设计决定"
+  default_prompt: "请用 $hiccai-visual-taste 从这张参考图提取适合 ArtNow 海报的构图和配色。"
+
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,7 @@
+interface:
+  display_name: "中文字形"
+  short_description: "从本地字样与案例选择中文艺术字，核对笔画、字框、原字复用与补字需求"
+  default_prompt: "请用 $hiccai-ziti 按这张 ArtNow 海报的主题选择中文字形，核对标题笔画与占位。"
+
+policy:
+  allow_implicit_invocation: true

@@ -10,7 +10,9 @@ ARTNOW 是一个本地海报工作台。你可以编辑中英文案、导入参�
 
 [七组排版前后对照和组合示范](docs/visual-layout-series.jpg) · [小程序示范](docs/visual-layout.jpg) · [变体与校样联动实测](PRD.md#v114-排版变体与校样联动--2026-12-17)
 
-在新电脑上用 Codex 打开并信任本仓库后，制作或评审海报时可自动使用[视觉排版技能](.agents/skills/hiccai-layout/SKILL.md)，也可以输入 `$hiccai-layout` 指定使用。七张参考图和[变体与组合规则](.agents/skills/hiccai-layout/references/variations.md)随仓库提供，无需安装个人技能。ArtNow 客户端仍使用内置排版引擎，桌面工作台的宿主要求见 [接手指南](AGENTS.md#工程在哪里)。
+在新电脑上用 Codex 打开并信任本仓库，直接提出海报需求即可。仓库内的[视觉排版](.agents/skills/hiccai-layout/SKILL.md)按任务联动[海报创意](.agents/skills/hiccai-poster/SKILL.md)、[视觉审美](.agents/skills/hiccai-visual-taste/SKILL.md)、[中文字形](.agents/skills/hiccai-ziti/SKILL.md)和[海报评审](.agents/skills/hiccai-poster-taste/SKILL.md)。例如「按这份简报做一张手写片名的海报，参考这张图的配色，检查手机上能否读清日期」。只改日期时直接检查位置和反差，保留原稿风格。
+
+五个技能、[七类排版变体](.agents/skills/hiccai-layout/references/variations.md)和[字形图鉴](.agents/skills/hiccai-ziti/docs/style-picker.html)随 Git 提供，无需安装个人技能。只有使用脚本重排原字部件、合成图片或重建图鉴图片时才需要 Python 和 Pillow。ArtNow 独立运行时使用内置排版引擎，桌面工作台的宿主要求见[接手指南](AGENTS.md#工程在哪里)。
 
 ## 微信小程序
 

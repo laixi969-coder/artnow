@@ -1,0 +1,7 @@
+interface:
+  display_name: "海报创意"
+  short_description: "根据简报确定海报主视觉、主体位置、材质与文字留白，按需写生图提示词"
+  default_prompt: "请用 $hiccai-poster 为这份 ArtNow 海报简报确定主视觉、主体位置和留字区。"
+
+policy:
+  allow_implicit_invocation: true

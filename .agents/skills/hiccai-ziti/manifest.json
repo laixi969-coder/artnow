@@ -1,0 +1,780 @@
+{
+  "name": "hiccai-ziti",
+  "version": "0.8",
+  "case_count": 40,
+  "cases": [
+    {
+      "id": "C001",
+      "title": "她晾晒的t恤随风飘荡",
+      "style": "S001-A",
+      "prompt": "cases/C001/original-prompt.md",
+      "profile": "cases/C001/visual-profile.md",
+      "audit": "cases/C001/extraction.json",
+      "image": "assets/C001.jpg",
+      "excerpt_characters": 451,
+      "excerpt_sha256": "4496fb96abdd45e486d7a4186bc5ab9efed7466052cb929fd70242e0eb9a87a6"
+    },
+    {
+      "id": "C002",
+      "title": "当时以为只是再见，后来才明白那是永别",
+      "style": "S002",
+      "prompt": "cases/C002/original-prompt.md",
+      "profile": "cases/C002/visual-profile.md",
+      "audit": "cases/C002/extraction.json",
+      "image": "assets/C002.jpg",
+      "excerpt_characters": 1913,
+      "excerpt_sha256": "2faeefd8293bcb92b6942676795edbd7b190aab08f71105a5ec2f5479afe55c7"
+    },
+    {
+      "id": "C003",
+      "title": "去海边追一场蓝色的梦",
+      "style": "S003-A",
+      "prompt": "cases/C003/original-prompt.md",
+      "profile": "cases/C003/visual-profile.md",
+      "audit": "cases/C003/extraction.json",
+      "image": "assets/C003.jpg",
+      "excerpt_characters": 993,
+      "excerpt_sha256": "8a4b067a99b26ca269d927d9fb43f75e315195dea3fd0161c8667c720e941eaa"
+    },
+    {
+      "id": "C004",
+      "title": "天聋地哑，孤独怎么会是惩罚。",
+      "style": "S001-B",
+      "prompt": "cases/C004/original-prompt.md",
+      "profile": "cases/C004/visual-profile.md",
+      "audit": "cases/C004/extraction.json",
+      "image": "assets/C004.jpg",
+      "excerpt_characters": 274,
+      "excerpt_sha256": "35590fb6f82e72ba41a072124a632bcbb2ae773d95a21a92d46ac177bb545f1c"
+    },
+    {
+      "id": "C005",
+      "title": "我听人说，思念像风一样。",
+      "style": "S001-C",
+      "prompt": "cases/C005/original-prompt.md",
+      "profile": "cases/C005/visual-profile.md",
+      "audit": "cases/C005/extraction.json",
+      "image": "assets/C005.jpg",
+      "excerpt_characters": 263,
+      "excerpt_sha256": "a118fd5f9c7024e1d871ccb89ec176b073383253f24f4013373d8f3f21f2ee72"
+    },
+    {
+      "id": "C006",
+      "title": "逢人不说人间事，便是人间无事人。",
+      "style": "S004",
+      "prompt": "cases/C006/original-prompt.md",
+      "profile": "cases/C006/visual-profile.md",
+      "audit": "cases/C006/extraction.json",
+      "image": "assets/C006.jpg",
+      "excerpt_characters": 246,
+      "excerpt_sha256": "74c911683b471eb9eefd26db97f1e5edd787d79e1d4bb918dd5e99d53e6bec8c"
+    },
+    {
+      "id": "C007",
+      "title": "我想在荒野之上写一封书信",
+      "style": "S003-B",
+      "prompt": "cases/C007/original-prompt.md",
+      "profile": "cases/C007/visual-profile.md",
+      "audit": "cases/C007/extraction.json",
+      "image": "assets/C007.jpg",
+      "excerpt_characters": 978,
+      "excerpt_sha256": "ef4349cfc71e9638f0532e49e680f83185cb10d684ea8001e1e8fecf22b2733a"
+    },
+    {
+      "id": "C008",
+      "title": "热爱，盛于四季。",
+      "style": "S005",
+      "prompt": "cases/C008/original-prompt.md",
+      "profile": "cases/C008/visual-profile.md",
+      "audit": "cases/C008/extraction.json",
+      "image": "assets/C008.jpg",
+      "excerpt_characters": 1223,
+      "excerpt_sha256": "a11940233530560ed178ff9024b25d44affd9e206e4cacc0546deeb4c66bd5e8"
+    },
+    {
+      "id": "C009",
+      "title": "春茶",
+      "style": "S006",
+      "prompt": "cases/C009/original-prompt.md",
+      "profile": "cases/C009/visual-profile.md",
+      "audit": "cases/C009/extraction.json",
+      "image": "assets/C009.jpg",
+      "excerpt_characters": 947,
+      "excerpt_sha256": "ac853689cdce0843385d48f91ba2adc6cfa37f7584741baa955736a932a58963"
+    },
+    {
+      "id": "C010",
+      "title": "风从东方来",
+      "style": "S007",
+      "prompt": "cases/C010/original-prompt.md",
+      "profile": "cases/C010/visual-profile.md",
+      "audit": "cases/C010/extraction.json",
+      "image": "assets/C010.jpg",
+      "excerpt_characters": 1155,
+      "excerpt_sha256": "5b28cbc81c6b340e5613f2f570e8d253648e50fbb9f1e057565c99e208b5d2d4"
+    },
+    {
+      "id": "C011",
+      "title": "春松边弄水，月下敲门。",
+      "style": "S001-A",
+      "prompt": "cases/C011/original-prompt.md",
+      "profile": "cases/C011/visual-profile.md",
+      "audit": "cases/C011/extraction.json",
+      "image": "assets/C011.jpg",
+      "excerpt_characters": 305,
+      "excerpt_sha256": "21d12006bea6cc8c9d5f038f9fcf931e90c76438196104395bdf7027ef8f9110"
+    },
+    {
+      "id": "C013",
+      "title": "从来如此，便对吗？",
+      "style": "S008",
+      "prompt": "cases/C013/original-prompt.md",
+      "profile": "cases/C013/visual-profile.md",
+      "audit": "cases/C013/extraction.json",
+      "image": "assets/C013.jpg",
+      "excerpt_characters": 1534,
+      "excerpt_sha256": "0b814824b032cef7ff7f8be13c464f1c0b68e65ddc65f2c25aa5cd8b0cf5875e"
+    },
+    {
+      "id": "C014",
+      "title": "爱你就像奔赴一场永恒的日落",
+      "style": "S001-C",
+      "prompt": "cases/C014/original-prompt.md",
+      "profile": "cases/C014/visual-profile.md",
+      "audit": "cases/C014/extraction.json",
+      "image": "assets/C014.jpg",
+      "excerpt_characters": 1708,
+      "excerpt_sha256": "9a8487419cb62bcc79db84d049326fa0c40959630dd0dd7caec9df50f8bc3110"
+    },
+    {
+      "id": "C015",
+      "title": "山是地质年代，极其缓慢的浪。",
+      "style": "S008",
+      "prompt": "cases/C015/original-prompt.md",
+      "profile": "cases/C015/visual-profile.md",
+      "audit": "cases/C015/extraction.json",
+      "image": "assets/C015.jpg",
+      "excerpt_characters": 322,
+      "excerpt_sha256": "a1b341c828afc52db572a71922ab0f4ffd65d121d2c0386fae5ef74ead723f2b"
+    },
+    {
+      "id": "C016",
+      "title": "我观春山意难穷。",
+      "style": "S001-A",
+      "prompt": "cases/C016/original-prompt.md",
+      "profile": "cases/C016/visual-profile.md",
+      "audit": "cases/C016/extraction.json",
+      "image": "assets/C016.jpg",
+      "excerpt_characters": 261,
+      "excerpt_sha256": "773360039e33c9e23e1e351c1f3d7e12ec940da36139ae638b593278a61401ca"
+    },
+    {
+      "id": "C017",
+      "title": "想独处就是有病吗？",
+      "style": "S001-A",
+      "prompt": "cases/C017/original-prompt.md",
+      "profile": "cases/C017/visual-profile.md",
+      "audit": "cases/C017/extraction.json",
+      "image": "assets/C017.jpg",
+      "excerpt_characters": 241,
+      "excerpt_sha256": "fbb010183b7bb74c6e3d475f10893cef68868b7448b53dcfacdd7baa34a9e2a1"
+    },
+    {
+      "id": "C018",
+      "title": "把日子过成喜欢的样子",
+      "style": "S009-A",
+      "origin": "v0.6-authored",
+      "prompt": "cases/C018/original-prompt.md",
+      "profile": "cases/C018/visual-profile.md",
+      "audit": "cases/C018/extraction.json",
+      "image": "assets/C018.jpg",
+      "excerpt_characters": 1498,
+      "excerpt_sha256": "c078e2158c10e9092887fa8ce4557d7836c033695bc4353f62ffe1d544b10001",
+      "lettering_reference": "assets/lettering/C018.png",
+      "lettering_text": "把日子过成\n喜欢的样子",
+      "lettering_parts": {
+        "tracking": 4,
+        "line_gap": 21,
+        "boxes": {
+          "把日子过成": [
+            0,
+            0,
+            705,
+            175
+          ],
+          "喜欢的样子": [
+            0,
+            176,
+            705,
+            369
+          ],
+          "把": [
+            0,
+            0,
+            178,
+            175
+          ],
+          "日": [
+            178,
+            0,
+            286,
+            175
+          ],
+          "子": [
+            580,
+            176,
+            705,
+            369
+          ],
+          "过": [
+            410,
+            0,
+            552,
+            175
+          ],
+          "成": [
+            552,
+            0,
+            705,
+            175
+          ],
+          "喜": [
+            0,
+            176,
+            139,
+            369
+          ],
+          "欢": [
+            139,
+            176,
+            287,
+            369
+          ],
+          "的": [
+            287,
+            176,
+            429,
+            369
+          ],
+          "样": [
+            429,
+            176,
+            580,
+            369
+          ]
+        }
+      },
+      "showcase_text": "把清晨收进\n一杯热咖啡"
+    },
+    {
+      "id": "C019",
+      "title": "慢一点，好花不怕晚",
+      "style": "S009-B",
+      "origin": "v0.6-authored",
+      "prompt": "cases/C019/original-prompt.md",
+      "profile": "cases/C019/visual-profile.md",
+      "audit": "cases/C019/extraction.json",
+      "image": "assets/C019.jpg",
+      "excerpt_characters": 1386,
+      "excerpt_sha256": "272ef89e9c72405dee32a7406b103ed90c6007fe8b618ffa96f8fa93563be16d",
+      "lettering_reference": "assets/lettering/C019.png",
+      "lettering_text": "慢一点，\n好花不怕晚",
+      "lettering_parts": {
+        "tracking": 12,
+        "line_gap": 46,
+        "boxes": {
+          "慢一点，": [
+            0,
+            0,
+            327,
+            132
+          ],
+          "好花不怕晚": [
+            168,
+            170,
+            665,
+            285
+          ]
+        }
+      },
+      "showcase_text": "春未深，\n一枝先醒来"
+    },
+    {
+      "id": "C020",
+      "title": "别内耗！去吹晚风",
+      "style": "S009-C",
+      "origin": "v0.6-authored",
+      "prompt": "cases/C020/original-prompt.md",
+      "profile": "cases/C020/visual-profile.md",
+      "audit": "cases/C020/extraction.json",
+      "image": "assets/C020.jpg",
+      "excerpt_characters": 1412,
+      "excerpt_sha256": "9fa62204ebac843f8eeb65c2614c3086276b9eb014b98c95f4957659a3057be0",
+      "lettering_reference": "assets/lettering/C020.png",
+      "lettering_text": "别内耗！\n去吹晚风",
+      "lettering_parts": {
+        "tracking": 5,
+        "line_gap": 12,
+        "boxes": {
+          "别内耗！": [
+            0,
+            0,
+            809,
+            351
+          ],
+          "去吹晚风": [
+            0,
+            351,
+            809,
+            648
+          ]
+        }
+      },
+      "showcase_text": "够累了！\n出门撒野"
+    },
+    {
+      "id": "C021",
+      "title": "山河无恙，人间皆安",
+      "style": "S010-A",
+      "origin": "v0.6-authored",
+      "prompt": "cases/C021/original-prompt.md",
+      "profile": "cases/C021/visual-profile.md",
+      "audit": "cases/C021/extraction.json",
+      "image": "assets/C021.jpg",
+      "excerpt_characters": 1426,
+      "excerpt_sha256": "99c50a7afc7249c78b9d07aeebb6bab49871de2a805bc2a6933d733c80505b56",
+      "lettering_reference": "assets/lettering/C021.png",
+      "lettering_text": "山河无恙\n人间皆安",
+      "lettering_parts": {
+        "tracking": 10,
+        "line_gap": 77,
+        "boxes": {
+          "山河无恙": [
+            0,
+            0,
+            816,
+            286
+          ],
+          "人间皆安": [
+            0,
+            322,
+            816,
+            612
+          ]
+        }
+      },
+      "showcase_text": "青山常在\n故里如初"
+    },
+    {
+      "id": "C022",
+      "title": "破浪乘风",
+      "style": "S010-B",
+      "origin": "v0.6-authored",
+      "prompt": "cases/C022/original-prompt.md",
+      "profile": "cases/C022/visual-profile.md",
+      "audit": "cases/C022/extraction.json",
+      "image": "assets/C022.jpg",
+      "excerpt_characters": 1243,
+      "excerpt_sha256": "2b5fdf3f7b658a93499f843bd03991eb234999e28d71c43e35cc74cc48ae527d",
+      "lettering_reference": "assets/lettering/C022.png",
+      "lettering_text": "破浪\n乘风",
+      "showcase_text": "扬帆\n渡海"
+    },
+    {
+      "id": "C023",
+      "title": "剑指青云，孤月照雪",
+      "style": "S011-A",
+      "origin": "v0.6-authored",
+      "prompt": "cases/C023/original-prompt.md",
+      "profile": "cases/C023/visual-profile.md",
+      "audit": "cases/C023/extraction.json",
+      "image": "assets/C023.jpg",
+      "excerpt_characters": 1427,
+      "excerpt_sha256": "f8fd07a372e51aab540eed65313c8fc5144b4d0c158caf67c26027b20c8b87af",
+      "lettering_reference": "assets/lettering/C023.png",
+      "lettering_text": "剑指青云\n孤月照雪",
+      "showcase_text": "寒山有月\n独客听雪"
+    },
+    {
+      "id": "C024",
+      "title": "乘风入梦，自在如云",
+      "style": "S011-B",
+      "origin": "v0.6-authored",
+      "prompt": "cases/C024/original-prompt.md",
+      "profile": "cases/C024/visual-profile.md",
+      "audit": "cases/C024/extraction.json",
+      "image": "assets/C024.jpg",
+      "excerpt_characters": 1566,
+      "excerpt_sha256": "c94ca83820ff99bc534265be32b3464e657896d13da131ac069df295a890f743",
+      "lettering_reference": "assets/lettering/C024.png",
+      "lettering_text": "乘风入梦\n自在如云",
+      "lettering_parts": {
+        "tracking": 17,
+        "line_gap": 34,
+        "boxes": {
+          "乘风入梦": [
+            0,
+            0,
+            775,
+            370
+          ],
+          "自在如云": [
+            123,
+            395,
+            775,
+            714
+          ]
+        }
+      },
+      "showcase_text": "浮云作舟\n归心似水"
+    },
+    {
+      "id": "C025",
+      "title": "海与浪 风与光 我与你",
+      "style": "S012-A",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C025/original-prompt.md",
+      "profile": "cases/C025/visual-profile.md",
+      "audit": "cases/C025/extraction.json",
+      "image": "assets/C025.jpg",
+      "excerpt_characters": 1645,
+      "excerpt_sha256": "ef6077e8c8b2218948b21b1b50253ddcd2038b348c9d89c063a79655b4392bb0",
+      "lettering_reference": "assets/lettering/C025.png",
+      "lettering_text": "海与浪\n风与光\n我与你",
+      "lettering_parts": {
+        "tracking": 14,
+        "line_gap": 15,
+        "boxes": {
+          "海与浪": [
+            0,
+            0,
+            628,
+            142
+          ],
+          "风与光": [
+            0,
+            142,
+            604,
+            283
+          ],
+          "我与你": [
+            303,
+            283,
+            735,
+            521
+          ]
+        }
+      },
+      "showcase_text": "潮生处\n月初明\n人未远"
+    },
+    {
+      "id": "C026",
+      "title": "观海",
+      "style": "S012-B",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C026/original-prompt.md",
+      "profile": "cases/C026/visual-profile.md",
+      "audit": "cases/C026/extraction.json",
+      "image": "assets/C026.jpg",
+      "excerpt_characters": 1436,
+      "excerpt_sha256": "699e83b0717eb1bc62f6eb69135c3bfd1f94a115c527a257e55272a97412f847",
+      "lettering_reference": "assets/lettering/C026.png",
+      "lettering_text": "观海",
+      "lettering_parts": {
+        "tracking": 0,
+        "line_gap": 22,
+        "boxes": {
+          "观": [
+            0,
+            0,
+            407,
+            157
+          ],
+          "海": [
+            407,
+            0,
+            817,
+            157
+          ]
+        }
+      },
+      "showcase_text": "听涛"
+    },
+    {
+      "id": "C027",
+      "title": "自然甜暖心",
+      "style": "S013-A",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C027/original-prompt.md",
+      "profile": "cases/C027/visual-profile.md",
+      "audit": "cases/C027/extraction.json",
+      "image": "assets/C027.jpg",
+      "excerpt_characters": 1208,
+      "excerpt_sha256": "7ad8597ab67ec170a9417a91f31ea4142b9db2426a9da8a191cdda44d599d1bf",
+      "lettering_reference": "assets/lettering/C027.png",
+      "lettering_text": "自然甜暖心",
+      "lettering_parts": {
+        "tracking": 0,
+        "line_gap": 10,
+        "boxes": {
+          "自": [
+            0,
+            0,
+            47,
+            69
+          ],
+          "然": [
+            47,
+            0,
+            110,
+            69
+          ],
+          "甜": [
+            110,
+            0,
+            174,
+            69
+          ],
+          "暖": [
+            174,
+            0,
+            238,
+            69
+          ],
+          "心": [
+            238,
+            0,
+            314,
+            69
+          ]
+        }
+      },
+      "showcase_text": "一瓣橘子甜"
+    },
+    {
+      "id": "C028",
+      "title": "看到喜欢的字形 到底应该怎么学",
+      "style": "S013-B",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C028/original-prompt.md",
+      "profile": "cases/C028/visual-profile.md",
+      "audit": "cases/C028/extraction.json",
+      "image": "assets/C028.jpg",
+      "excerpt_characters": 1650,
+      "excerpt_sha256": "48bf90cb76592653b636d70bfe956c28a879e2db8dbeacb0f1c691e985746621",
+      "lettering_reference": "assets/lettering/C028.png",
+      "lettering_text": "看到喜欢的字形\n到底应该怎么学",
+      "showcase_text": "临摹先看笔势\n落笔再看结构"
+    },
+    {
+      "id": "C029",
+      "title": "如鱼得水",
+      "style": "S014-A",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C029/original-prompt.md",
+      "profile": "cases/C029/visual-profile.md",
+      "audit": "cases/C029/extraction.json",
+      "image": "assets/C029.jpg",
+      "excerpt_characters": 1254,
+      "excerpt_sha256": "907445708d9bf9d196a70bee55ca7fd4e77895fcf5d15184781456e959bc8c78",
+      "lettering_reference": "assets/lettering/C029.png",
+      "lettering_text": "如鱼得水",
+      "showcase_text": "池光轻漾"
+    },
+    {
+      "id": "C030",
+      "title": "自由像风一样",
+      "style": "S014-B",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C030/original-prompt.md",
+      "profile": "cases/C030/visual-profile.md",
+      "audit": "cases/C030/extraction.json",
+      "image": "assets/C030.jpg",
+      "excerpt_characters": 1399,
+      "excerpt_sha256": "190055e7dc0a93376afdf0f450c7aeae29f4fef9551f0f924d485bb50eb8af38",
+      "lettering_reference": "assets/lettering/C030.png",
+      "lettering_text": "自由像风\n一样",
+      "showcase_text": "让云带我\n远行"
+    },
+    {
+      "id": "C031",
+      "title": "向往的生活",
+      "style": "S014-C",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C031/original-prompt.md",
+      "profile": "cases/C031/visual-profile.md",
+      "audit": "cases/C031/extraction.json",
+      "image": "assets/C031.jpg",
+      "excerpt_characters": 1370,
+      "excerpt_sha256": "e12cacfbc6566dced8dc3f1192ff797629927964f5c3e33be0f4c83aa9d92697",
+      "lettering_reference": "assets/lettering/C031.png",
+      "lettering_text": "向往的生活",
+      "showcase_text": "山坡有好风"
+    },
+    {
+      "id": "C032",
+      "title": "随风去野",
+      "style": "S015-A",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C032/original-prompt.md",
+      "profile": "cases/C032/visual-profile.md",
+      "audit": "cases/C032/extraction.json",
+      "image": "assets/C032.jpg",
+      "excerpt_characters": 1320,
+      "excerpt_sha256": "2767fddbd96d3aaea989fd718b053265f57d3361d313b068a6a4d64ef50b8b32",
+      "lettering_reference": "assets/lettering/C032.png",
+      "lettering_text": "随风\n去野",
+      "showcase_text": "翻岭\n寻路"
+    },
+    {
+      "id": "C033",
+      "title": "野蛮生长",
+      "style": "S015-B",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C033/original-prompt.md",
+      "profile": "cases/C033/visual-profile.md",
+      "audit": "cases/C033/extraction.json",
+      "image": "assets/C033.jpg",
+      "excerpt_characters": 1376,
+      "excerpt_sha256": "1d31c4cc5dd27c32e8305d16d24d1f8b85a14a59d7781fc5d733d1f7cb679406",
+      "lettering_reference": "assets/lettering/C033.png",
+      "lettering_text": "野蛮生长",
+      "showcase_text": "荒地返青"
+    },
+    {
+      "id": "C034",
+      "title": "去他的末日",
+      "style": "S015-C",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C034/original-prompt.md",
+      "profile": "cases/C034/visual-profile.md",
+      "audit": "cases/C034/extraction.json",
+      "image": "assets/C034.jpg",
+      "excerpt_characters": 1316,
+      "excerpt_sha256": "7589bc372948881e6ccb369917d5d22b524f2c515134f0e063d34b54df752163",
+      "lettering_reference": "assets/lettering/C034.png",
+      "lettering_text": "去他的末日",
+      "showcase_text": "休想困住我"
+    },
+    {
+      "id": "C035",
+      "title": "寻梦环游记",
+      "style": "S015-D",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C035/original-prompt.md",
+      "profile": "cases/C035/visual-profile.md",
+      "audit": "cases/C035/extraction.json",
+      "image": "assets/C035.jpg",
+      "excerpt_characters": 1351,
+      "excerpt_sha256": "4a8b4de2774c8db97e4ddfdfd96ce2c5a4b33b91165115b1c0602b0d51e1ed96",
+      "lettering_reference": "assets/lettering/C035.png",
+      "lettering_text": "寻梦环游记",
+      "showcase_text": "星夜追光者"
+    },
+    {
+      "id": "C036",
+      "title": "东方茶道",
+      "style": "S016-A",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C036/original-prompt.md",
+      "profile": "cases/C036/visual-profile.md",
+      "audit": "cases/C036/extraction.json",
+      "image": "assets/C036.jpg",
+      "excerpt_characters": 1356,
+      "excerpt_sha256": "a39218a14add4c18c5a4e7cc64662282e6cb9844471aa3ad15cfdf2da427bdfc",
+      "lettering_reference": "assets/lettering/C036.png",
+      "lettering_text": "東方茶道",
+      "showcase_text": "一室墨香"
+    },
+    {
+      "id": "C037",
+      "title": "春生万物",
+      "style": "S016-B",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C037/original-prompt.md",
+      "profile": "cases/C037/visual-profile.md",
+      "audit": "cases/C037/extraction.json",
+      "image": "assets/C037.jpg",
+      "excerpt_characters": 1423,
+      "excerpt_sha256": "e05a3e4139878eb1473316ee44e7048e0a6a01741199ca006e320ecddd5dd16b",
+      "lettering_reference": "assets/lettering/C037.png",
+      "lettering_text": "春生\n万物",
+      "showcase_text": "新芽\n破土"
+    },
+    {
+      "id": "C038",
+      "title": "风过无痕",
+      "style": "S014-D",
+      "origin": "v0.7-reference-authored",
+      "prompt": "cases/C038/original-prompt.md",
+      "profile": "cases/C038/visual-profile.md",
+      "audit": "cases/C038/extraction.json",
+      "image": "assets/C038.jpg",
+      "excerpt_characters": 1352,
+      "excerpt_sha256": "9079c57aa46a8ffcfc3cdf691ee387917438164cd3a4cabb7c15294e4c0bc359",
+      "lettering_reference": "assets/lettering/C038.png",
+      "lettering_text": "风\n过\n无痕",
+      "lettering_parts": {
+        "tracking": 16,
+        "line_gap": 12,
+        "boxes": {
+          "风\n过": [
+            0,
+            0,
+            362,
+            309
+          ],
+          "无痕": [
+            0,
+            309,
+            362,
+            539
+          ]
+        }
+      },
+      "showcase_text": "雾\n散\n天青"
+    },
+    {
+      "id": "C039",
+      "title": "小城之春",
+      "style": "S017-A",
+      "origin": "v0.8-reference-authored",
+      "prompt": "cases/C039/original-prompt.md",
+      "profile": "cases/C039/visual-profile.md",
+      "audit": "cases/C039/extraction.json",
+      "image": "assets/C039.jpg",
+      "excerpt_characters": 373,
+      "excerpt_sha256": "ee0bcd1bfb66522a95ca9d8f9424ce90dcb9c1e32855d8f6ce99db0446065723",
+      "lettering_reference": "assets/lettering/C039.png",
+      "lettering_text": "小城\n之春"
+    },
+    {
+      "id": "C040",
+      "title": "春日迟",
+      "style": "S017-B",
+      "origin": "v0.8-reference-authored",
+      "prompt": "cases/C040/original-prompt.md",
+      "profile": "cases/C040/visual-profile.md",
+      "audit": "cases/C040/extraction.json",
+      "image": "assets/C040.jpg",
+      "excerpt_characters": 373,
+      "excerpt_sha256": "c5a11dde74110e221ce7b506d619f039b4d82dfcdf02f8de0b013bd7e40c1680",
+      "lettering_reference": "assets/lettering/C040.png",
+      "lettering_text": "春日迟"
+    },
+    {
+      "id": "C041",
+      "title": "青木瓜之味",
+      "style": "S017-C",
+      "origin": "v0.8-reference-authored",
+      "prompt": "cases/C041/original-prompt.md",
+      "profile": "cases/C041/visual-profile.md",
+      "audit": "cases/C041/extraction.json",
+      "image": "assets/C041.jpg",
+      "excerpt_characters": 370,
+      "excerpt_sha256": "cd4e95a26c69414788ad8c7665785c3164bd1a4f2f065f53b485cb5edb8b3ad1",
+      "lettering_reference": "assets/lettering/C041.png",
+      "lettering_text": "青木瓜之味"
+    }
+  ]
+}

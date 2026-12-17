@@ -1,0 +1,602 @@
+{
+  "version": "0.8",
+  "base_archive": "cinematic-typography-v0.4.zip",
+  "base_sha256": "6c3d1f95462018196ee0a322bf820012907a4dd72debe469583087af3c5ac242",
+  "source_complete": true,
+  "source_sha256": "e351da2046891f0674a4f0abcafaebccab8adf78773cf5278ba1881dbaa165ce",
+  "original_numbering_preserved": true,
+  "retained_case_count": 16,
+  "deduplication": {
+    "case": "C016",
+    "source_occurrences": 2,
+    "retained_occurrences": 1,
+    "identical_prompt_sha256": "96d3b1649c97bc76883cc3a41763bf299aed0b2e9a6f351ac27e0b1b341c87f9"
+  },
+  "v03_review_files_sha256": {
+    "aesthetics.md": "17c80c2db54b74c6a63e6f4b31fe04a749d1346fb7524858efdf000d2eaa6d83",
+    "critique.md": "f518fd444333e43aaee32aa1ed487cd9710ab2bc22ba212a15acb74177a24c13",
+    "composition.md": "8dce68bc85ec80826ce920f32b47fb21195206f0655aae9d9216a64b5e6bf1e9",
+    "chinese-typography.md": "df6379dfb77a550e86ab4db7c212a97b1c72eaac1c92e7a1e977028e9e0ae895",
+    "layout.md": "ea15c0b39eb8fee570def0b07f888b70035ed9d75e2cb3d1508d632a4df10702",
+    "color-quality.md": "575423451b31181ca591d19bee01a341cc3ab6bc9614a271db00bbcf688649c4"
+  },
+  "images": {
+    "assets/C001.jpg": "2d8164a952c0c1fb2b1b3766339ce3292d74a256de751b0090bbdd1b6190214f",
+    "assets/C002.jpg": "cda6cf0165fb03522b74579786e4c5c3d5596cd8e15a60174f3032d9edbfb15b",
+    "assets/C003.jpg": "87daefda3d65da7d296ed23e1d5ac9346b1ae876ab00978dcd80a0655ece7c77",
+    "assets/C004.jpg": "c65675939b7ff727fcf69aea13d8e0ed67981aea90c664ebd2f3b0c658b47a86",
+    "assets/C005.jpg": "7c36d8aab00feea50b245a76be97ce90535576a6e03ac4333e15558aebfe0858",
+    "assets/C006.jpg": "c3158eb5bc7f0655c974fc33749271654b8e36b72c1e8662c11a0b0410fa5279",
+    "assets/C007.jpg": "43c10ba1025562595736a836182d4d3d60b668d14e4cd3e7beab0edda64174ce",
+    "assets/C008.jpg": "27baf13bc0b5201595b02fc2afc4c07e4895c4186e4a52fbee477a8b0961feff",
+    "assets/C009.jpg": "f494ddb69eb9e475f5906e16b067b3ec01e2f85eb1ac6e9ce0888feac6da3e55",
+    "assets/C010.jpg": "fc9b9b4395c8e73c8599a57afeee4f411f690a01b34ba0eef5414df02f294193",
+    "assets/C011.jpg": "c03260cd16c518bd39cb64ebb5842f0562d8fd4ea49d267676a4a9330b8a3398",
+    "assets/C013.jpg": "dbebce42d71c57607dd6e2b25a0655d1907c4facafda0c93d5409f8fdaed9284",
+    "assets/C014.jpg": "f7c7184a2bac3660280bb1425f32826d6dbd026e7a611efc8daa76be3cff2825",
+    "assets/C015.jpg": "2bd5e01dbc7602c9241948e55ff2e1a5f4e7bb26bbc28d098b9888b9f49ab4c5",
+    "assets/C016.jpg": "969d81c736ce5832b36f2efa096265167f474976794c7b7a7e70c07f7a915293",
+    "assets/C017.jpg": "0a3ca6c9a5227bfff75591d0a090bcf7750075355fd807fcba77a96c3b363dc3"
+  },
+  "generation_validation": "C018-C024 reference specimen images generated and visually verified on 2026-12-05 (7/7 characters accurate and style-matched).",
+  "v06_extension": {
+    "date": "2026-12-05",
+    "added_case_count": 7,
+    "added_style_count": 7,
+    "added_cases": [
+      "C018",
+      "C019",
+      "C020",
+      "C021",
+      "C022",
+      "C023",
+      "C024"
+    ],
+    "added_styles": [
+      "S009-A",
+      "S009-B",
+      "S009-C",
+      "S010-A",
+      "S010-B",
+      "S011-A",
+      "S011-B"
+    ],
+    "reference_images_status": "Historical image checksums; current lettering and showcase records in v08_lettering.",
+    "v06_images_sha256": {
+      "assets/C018.jpg": "5994bd9be889c0c34b80ff9d92781b1ece535a342f92b9a5c660108e65f673ae",
+      "assets/C019.jpg": "398c2e7f772eee4f6cbdcc961b7fbce2dc0b62f2e9865c9c6f71c94beb573d7d",
+      "assets/C020.jpg": "181a9a356bf423c03aa26cb2ff2e0ca15cc88af3c697cdac7d16d88b46b9d3f8",
+      "assets/C021.jpg": "0c81c9a8c4bb733c330e5be13598d9c4b4a2576d6288dbabe8641303e99fd6a8",
+      "assets/C022.jpg": "67bc2abaa7f0118114a42966cedbffbf754ae0185730bb6350ee5780c91c57a3",
+      "assets/C023.jpg": "a09c233451cadbfaa01cfad9d415c361601bd43d8e40e025398647284b2dc4a1",
+      "assets/C024.jpg": "5b370445c782425f4288ef99e6b66ad9d1036ee4b696ce1f5b431532258c4aba"
+    }
+  },
+  "v07_extension": {
+    "date": "2026-12-05",
+    "added_case_count": 14,
+    "added_style_count": 14,
+    "added_cases": [
+      "C025",
+      "C026",
+      "C027",
+      "C028",
+      "C029",
+      "C030",
+      "C031",
+      "C032",
+      "C033",
+      "C034",
+      "C035",
+      "C036",
+      "C037",
+      "C038"
+    ],
+    "added_styles": [
+      "S012-A",
+      "S012-B",
+      "S013-A",
+      "S013-B",
+      "S014-A",
+      "S014-B",
+      "S014-C",
+      "S014-D",
+      "S015-A",
+      "S015-B",
+      "S015-C",
+      "S015-D",
+      "S016-A",
+      "S016-B"
+    ],
+    "reference_images_status": "Historical image checksums; current lettering and showcase records in v08_lettering.",
+    "v07_images_sha256": {
+      "assets/C025.jpg": "675f0a1c3a12a00be4c38d246e424e304bbe73423d66fd2802ec2aa30fba83fc",
+      "assets/C026.jpg": "a05fa550b2406d199a72b0d310c12e89caeeebebb2c2b907ea071c9f4198428d",
+      "assets/C027.jpg": "3eed46ef361d5799a67ac06729026dadd43ff0afb1e87715c7cad9eaeb4dfb0e",
+      "assets/C028.jpg": "ea291c37b37d8c78c2ea44f8def88fcc0c307df24c2faec616a917172d93a400",
+      "assets/C029.jpg": "5ee68cdf0defd275d801d9d2419998f5742875955774a9b809834013bc22c473",
+      "assets/C030.jpg": "6d3bad680d6cbefa18dfd635dfc14f7baf91a76f24e1cacf0cf5e0b9528d3ecb",
+      "assets/C031.jpg": "3e3061c0c60fd528d043bc4817abf7d59912f6af70a2d2e2f1418de075e94e4d",
+      "assets/C032.jpg": "4aaa343b3d99350ad9bbe36d2cae6744fa507e3c1b5ec5e5782565b49c948c3d",
+      "assets/C033.jpg": "5ed01415d84d53b933f400aa578732182cd2390ce9130665d483e7cc06580c2e",
+      "assets/C034.jpg": "16bf1b62939b7e96de66c76026f2044c9fb3be6c5bb976a3a3c04e03638c167f",
+      "assets/C035.jpg": "710ce65f7d1434d7e8dba5c2493a8f7c8c370d704a2da3858c0f3931b7349c50",
+      "assets/C036.jpg": "ce74ac5eb7b9c6d9a693a5c921e7f99bebdae6fb1368a1fe73056808b60feeaa",
+      "assets/C037.jpg": "b9e4b38917a3c1331f969bc76945e58fb9ca6f7921453efdb3e9406344f09017",
+      "assets/C038.jpg": "b3ed09002316c4b0e885d10e5498aa37bd91a11a4e9165dc1c0499c67c3aa011"
+    }
+  },
+  "poster_refresh": {
+    "date": "2026-12-05",
+    "image_origin": "Generated with ImageGen as photorealistic scene posters tailored to the case titles and lettering styles.",
+    "previous_images_sha256": {
+      "assets/C019.jpg": "398c2e7f772eee4f6cbdcc961b7fbce2dc0b62f2e9865c9c6f71c94beb573d7d",
+      "assets/C020.jpg": "181a9a356bf423c03aa26cb2ff2e0ca15cc88af3c697cdac7d16d88b46b9d3f8",
+      "assets/C021.jpg": "0c81c9a8c4bb733c330e5be13598d9c4b4a2576d6288dbabe8641303e99fd6a8",
+      "assets/C022.jpg": "67bc2abaa7f0118114a42966cedbffbf754ae0185730bb6350ee5780c91c57a3",
+      "assets/C023.jpg": "a09c233451cadbfaa01cfad9d415c361601bd43d8e40e025398647284b2dc4a1",
+      "assets/C024.jpg": "5b370445c782425f4288ef99e6b66ad9d1036ee4b696ce1f5b431532258c4aba",
+      "assets/C025.jpg": "675f0a1c3a12a00be4c38d246e424e304bbe73423d66fd2802ec2aa30fba83fc",
+      "assets/C026.jpg": "a05fa550b2406d199a72b0d310c12e89caeeebebb2c2b907ea071c9f4198428d",
+      "assets/C027.jpg": "3eed46ef361d5799a67ac06729026dadd43ff0afb1e87715c7cad9eaeb4dfb0e",
+      "assets/C028.jpg": "ea291c37b37d8c78c2ea44f8def88fcc0c307df24c2faec616a917172d93a400",
+      "assets/C029.jpg": "5ee68cdf0defd275d801d9d2419998f5742875955774a9b809834013bc22c473",
+      "assets/C030.jpg": "6d3bad680d6cbefa18dfd635dfc14f7baf91a76f24e1cacf0cf5e0b9528d3ecb",
+      "assets/C031.jpg": "3e3061c0c60fd528d043bc4817abf7d59912f6af70a2d2e2f1418de075e94e4d",
+      "assets/C032.jpg": "4aaa343b3d99350ad9bbe36d2cae6744fa507e3c1b5ec5e5782565b49c948c3d",
+      "assets/C033.jpg": "5ed01415d84d53b933f400aa578732182cd2390ce9130665d483e7cc06580c2e",
+      "assets/C034.jpg": "16bf1b62939b7e96de66c76026f2044c9fb3be6c5bb976a3a3c04e03638c167f",
+      "assets/C035.jpg": "710ce65f7d1434d7e8dba5c2493a8f7c8c370d704a2da3858c0f3931b7349c50",
+      "assets/C036.jpg": "ce74ac5eb7b9c6d9a693a5c921e7f99bebdae6fb1368a1fe73056808b60feeaa",
+      "assets/C037.jpg": "b9e4b38917a3c1331f969bc76945e58fb9ca6f7921453efdb3e9406344f09017",
+      "assets/C038.jpg": "b3ed09002316c4b0e885d10e5498aa37bd91a11a4e9165dc1c0499c67c3aa011"
+    }
+  },
+  "v08_lettering": {
+    "C018": {
+      "source": "C018-original.jpg",
+      "source_kind": "earlier case sample",
+      "source_sha256": "5994bd9be889c0c34b80ff9d92781b1ece535a342f92b9a5c660108e65f673ae",
+      "lettering_sha256": "797482c2cd88f2b2ddfc8937d1ddffcd3a5fe65482eee8643fb7b182874cae13",
+      "image_sha256": "99c2fe823f6ef6035faa59ca3a590c75757b332acbf0cb677d1be51ccc9c79a9",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "把清晨收进\n一杯热咖啡",
+        "previous_showcase_sha256": "5994bd9be889c0c34b80ff9d92781b1ece535a342f92b9a5c660108e65f673ae",
+        "background_sha256": "8dfb4352344351ca428d8ad4b664474582b5661d5f582c7facc7cc44c5a47793",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "两行均为五字，保住原图的矮宽软马克笔、实心粗笔与圆钝收口。笔画边缘比原稿略平滑。"
+        }
+      }
+    },
+    "C019": {
+      "source": "C019-original.jpg",
+      "source_kind": "earlier case sample",
+      "source_sha256": "398c2e7f772eee4f6cbdcc961b7fbce2dc0b62f2e9865c9c6f71c94beb573d7d",
+      "lettering_sha256": "67332e77a94f56bcdaffc4096918058215441df7f89f054cc2ee3833e74a2b1f",
+      "image_sha256": "0c2c4c3b3c9cbddd3447b2efb626a7742dae2d843cf15f7cdf855ed30de21caf",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "春未深，\n一枝先醒来",
+        "previous_showcase_sha256": "799b56caffe5833f226578af3de714646f3835faad6bc324df31ffb824998165",
+        "background_sha256": "f24461084e40b9b89558121d44797c62da62c9a9c0d624d64c19c48991647eea",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "短左句和长右句的错位关系保留，细钢笔带轻顿，笔道分开。新稿边缘微干擦少一些。"
+        }
+      }
+    },
+    "C020": {
+      "source": "C020-original.jpg",
+      "source_kind": "earlier case sample",
+      "source_sha256": "181a9a356bf423c03aa26cb2ff2e0ca15cc88af3c697cdac7d16d88b46b9d3f8",
+      "lettering_sha256": "7ee0bd388d79335eeb40a8c2765f8d4f7a00fe52b0dadf8e3ab458f67da36e67",
+      "image_sha256": "53aae9b74bf054148786481ee0e7d30f9dad2d5a7e42498a17beb67945218f35",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "够累了！\n出门撒野",
+        "previous_showcase_sha256": "34b1f199baa66a9adb9d106af53bc3b84c4925f1643b56b553f0ebff23c9825c",
+        "background_sha256": "9deb708f1df2ff1e1af8680684f3e6324f69374f8118438563c5a14594ffc5f9",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "上下两排有大字小字落差，橘红斜头马克笔的切角和倾斜都读得出。部分粗细差稍收紧。"
+        }
+      }
+    },
+    "C021": {
+      "source": "C021-original.jpg",
+      "source_kind": "earlier case sample",
+      "source_sha256": "0c81c9a8c4bb733c330e5be13598d9c4b4a2576d6288dbabe8641303e99fd6a8",
+      "lettering_sha256": "90654f9e316ff146e2613f77b78b78d9eddf0b17e574b42a61ef416fe5d2a59e",
+      "image_sha256": "6a7bf7b63675b91b9afb016ce058b47cc53c5dfe8a86841d8398a20904bfae97",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "青山常在\n故里如初",
+        "previous_showcase_sha256": "600003c10c6dff8685756a0ac7312329e2df4036b24454e7a9d6bf395ad7e4e1",
+        "background_sha256": "35ec152035e0ca22eed71085e856b69eb186a7f5de1b4104a7ee6f0b4a2e8983",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "抬笔方切、枯笔尾、两排四字和重心都保留。新稿个别字距更紧。"
+        }
+      }
+    },
+    "C022": {
+      "source": "C022-original.jpg",
+      "source_kind": "earlier case sample",
+      "source_sha256": "67bc2abaa7f0118114a42966cedbffbf754ae0185730bb6350ee5780c91c57a3",
+      "lettering_sha256": "7f72eaa5404f1db7931ce8e403596df1a54e8f297db831791673deb225c67603",
+      "image_sha256": "eccce5965f0db7a236333509a2b8918ba57ed2927bf289b88fcad9a82553acfb",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "扬帆\n渡海",
+        "previous_showcase_sha256": "2ff02cf33a19c045a3d5e4341f4c3444b1bba7f500bfb238bfd3d0f120c7e73f",
+        "background_sha256": "6972314fe0756d31eb5d84dc5259acfa4625980cc9faf3303e8f83424dea2230",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "二字对二字的紧方阵、宽墨块和刷尾裂锋贴近原稿。下排顶边与上排更近。"
+        }
+      }
+    },
+    "C023": {
+      "source": "C023-original.jpg",
+      "source_kind": "earlier case sample",
+      "source_sha256": "a09c233451cadbfaa01cfad9d415c361601bd43d8e40e025398647284b2dc4a1",
+      "lettering_sha256": "417e862b0aed7d57d712d454cdee55e994bc5988fc9d4cbdd8e63850716be524",
+      "image_sha256": "3f6e95aff37161a9d732219806fcf7ea2c3d26feb1a5d3afb8ac9a304950b058",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "寒山有月\n独客听雪",
+        "previous_showcase_sha256": "4ab8c002b9af618e76df78594d741ad869eb98eec6ea95775f1cb1da6cbede8f",
+        "background_sha256": "851378a3be2fa2f5400601353e8608320a5ecc5252e9d2160c16d850293adf8a",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "上左下右的错位、山字悬针和瘦硬楔形收锋都明确。悬针相对原样位置稍靠右。"
+        }
+      }
+    },
+    "C024": {
+      "source": "C024-original.jpg",
+      "source_kind": "earlier case sample",
+      "source_sha256": "5b370445c782425f4288ef99e6b66ad9d1036ee4b696ce1f5b431532258c4aba",
+      "lettering_sha256": "926c28f5589d515784896bf739d3e7bc716fdd0610f029d5366d10ebed70deb9",
+      "image_sha256": "135d08481651744cee735170c89ed35c7571031f1df648550d22d358e41f4925",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "浮云作舟\n归心似水",
+        "previous_showcase_sha256": "73a640335797ce15f8b93784988476c2a380b1717c8096781a4ee5d92504c79c",
+        "background_sha256": "a46ad8861316ff4233caf30964c6a4ab2414421902ec123a186c9ae1f7ab83c7",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "两行仍为左上右下，宽笔到发丝的转接与回环清楚。新稿下排个别主笔略重。"
+        }
+      }
+    },
+    "C025": {
+      "source": "_1_大笑飞飞_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "9be63bf6ca55b146720e235a593facb8debd9016d357e9e4ad8642689872c839",
+      "lettering_sha256": "5fd07d1268ef0604f9197c9a567f1392dbf1ac92bfa7a948a38a34642a75f7a7",
+      "image_sha256": "beba1ad45a06ed79185c2146344434c65aaaa9a7186417002440c27209482b54",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "潮生处\n月初明\n人未远",
+        "previous_showcase_sha256": "5f17a21d1ba85a1d0177f20ed9d125f40190b40a23662f4fe5ab5148377ec3ef",
+        "background_sha256": "fdaca6f3ba2ec7c99360a5709d7e6969133373a4de4adb02b2c7c508a78682ce",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "几何等粗、平切笔端及三条反向浪弧都保留。部分字距比原稿略窄。"
+        }
+      }
+    },
+    "C026": {
+      "source": "几组等粗的原创字_1_Mao猫_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "7cf843b24c78763bce2cba7ca76f7160c154d5d1eca282e8bb17ae0fad82ce78",
+      "lettering_sha256": "99dca671765ab994b680601ce24072a243997f1fdc4ed820c683ee4f5d96ffec",
+      "image_sha256": "230463cf1d4347aa7021a3301c4f014a4eddb2b92a8df9dd72161457389af4f7",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "听涛",
+        "previous_showcase_sha256": "d26ae3d0e748255c194fa58ebb51ecf7485c5084ad0a05985d0923fe9b0fa3b7",
+        "background_sha256": "5f3d0f4da745bd9a015420ac69179c4fc06b007ca32a1c13a5f49b2b711e7988",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "复试保住了扁宽、等粗带状、穿环和上下留缝。「涛」的三点水和寿部更易读。收口比原样稍圆。"
+        }
+      }
+    },
+    "C027": {
+      "source": "全免费可商用！10款稚拙手写感字体很松弛_2_李白的酒我的设计_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "1586b73bbcc801affccb4abb2514e8af0c8ea20d7251c01ea25e443f36ad5b82",
+      "lettering_sha256": "ab76781eabf473d08a904fe65e3840610cb78914f3190032c60c1ce66dc79d2a",
+      "image_sha256": "e6844e7d22411fdbbd36f253de34c9bdcceda5be9e0c37a2a7252af551f9ace9",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "一瓣橘子甜",
+        "previous_showcase_sha256": "7eda5e5330e69ed4b8c7eba6621f65898f305972c17759865d267df96fc499c7",
+        "background_sha256": "1b447ff57672df763c3fe3a85a11cdf53d34783e464dc905fc3437170d68b37d",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "细签字笔、圆头、自然独立字与轻微错高保留。笔画边缘较参考更顺滑。"
+        }
+      }
+    },
+    "C028": {
+      "source": "截圖 2026-12-05 清晨7.26.54.png",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "28a7fc926fa37d404757ec8ef4772ea50cca14da4ed7bf1c8ce0febe86f9e546",
+      "lettering_sha256": "d0d0d6be32837c90414b87a2a42ca137dab3e901aded22807206c420624c5e8c",
+      "image_sha256": "cc6362b15127fddc534b8171c22a1388def13cc20c57108fe9d92179cca4be5c",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "临摹先看笔势\n落笔再看结构",
+        "previous_showcase_sha256": "e45bf4455d3843801afd860728757d5cdcbfec967504af5ce77ac29d4633f7d2",
+        "background_sha256": "806fcd7764810709967cdabc7f1de0777ede87f57313579814ee49805b128d67",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "两行的炭笔干颗粒、高瘦结构、长斜撇及蓝色笔记线可见。新稿第二行的基线稍齐。"
+        }
+      }
+    },
+    "C029": {
+      "source": "一些主题字｜手写_1_Boring-木_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "4277f4bea4e0d2028c076efbda1d75435bba65ec02716f98f2cb8ba938751a63",
+      "lettering_sha256": "8b687e4140a4abce27eec01e26a4fdfe8f523b61e47740197dced6da8f328dcd",
+      "image_sha256": "6aa16b20ecdd4cb6a56414c9637793cae7438f32e5531cc7ae3cc1173475dc1a",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "池光轻漾",
+        "previous_showcase_sha256": "f98d7c93598bdef57e9d509e4e04f49b7689714ff059ba9072735fcf92bbcca8",
+        "background_sha256": "62518f1b8427c05b5b23c8dabbe4207b12921f3b76d646b895b6b17e0d23ff8f",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "起首与末字的反向长锋、点状压笔和极细断笔贴近原稿。中间两字的内白更满一些。"
+        }
+      }
+    },
+    "C030": {
+      "source": "手写字体，关于风没有形状，但浪漫有迹可循_4_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "af1fc2ad0ebefcede40fd45aa1b2c3a1581df2ea04aff5eee2ef79d2eada6259",
+      "lettering_sha256": "a5a6cafc34df7ad9f693fcdad25a68644f5fa3574ca08b81dc0a06f3ec04199f",
+      "image_sha256": "a01e98bc215eb90431877b96ba4a7e199fb47edc2bf9f6291511ce7761691831",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "让云带我\n远行",
+        "previous_showcase_sha256": "09aec7da560ebc421cac1eceb123a668ae3616727798f310d9666d96e7835c36",
+        "background_sha256": "b3dd13ed63349966cebd34a17b6212c8c5e26aa8ef9c5e30a80fff076dedc051",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "四字上排、两字右下排，跨行长撇和悬针都保留下来。新稿局部擦毛比原图更密。"
+        }
+      }
+    },
+    "C031": {
+      "source": "手写题字，一定有属于自己向往的生活不是吗_1_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "9a58a2d6dfa55fc47524e1c2fed6fe1cf61457b07b95c7bda255e7244c229b20",
+      "lettering_sha256": "32a35d9981be019bcb3853b11546c9c00edda63022bc69c5c9ad2b31d1795cfc",
+      "image_sha256": "64515c6165f4dbd38b167fde3c47f7070343400727bb807379001f9263bb1066",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "山坡有好风",
+        "previous_showcase_sha256": "abdd9517e9f35cf3fe333f611af8683d4ee8af7719299d914ca2ff5d8bb8e1c5",
+        "background_sha256": "ac2b7e5ed364a642ac1adb608019a2df27359ea61f2425c5416b0b4300fd781d",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "五字横排仍宽松上扬，第三字保留向左斜托，边缘是浅干扁刷。首字的大转折稍圆。"
+        }
+      }
+    },
+    "C032": {
+      "source": "手写字配vlog和海报，你觉得这个风格合适吗_1_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "1f9448febd9bb16163d46a524b3e0970edf8c1eb828f1b913ca8aab304e61039",
+      "lettering_sha256": "200d44f012f80e46a9983dbffc8f4b1f8c846a83b4bbe1421a4a774eaa9ea90f",
+      "image_sha256": "d2b1cc16f51da778a87a37219c06380a962bdce4723bf8c53b39f24f5a11cd8d",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "翻岭\n寻路",
+        "previous_showcase_sha256": "112658fc2c3ebe189fd6427a09b6d0583043f9bca545d0d7a602b4e5a632b64b",
+        "background_sha256": "440c5302098558db9bb67bd4f084d69fb724413d4acc34b3aee162561d1d9a99",
+        "lettering_review": {
+          "checks_passed": 20,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "二加二紧排、宽头接细线和干颗粒都与原样对应。末字沿右侧下落后向左兜底。"
+        }
+      }
+    },
+    "C033": {
+      "source": "去有风的地方之大草原～_1_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "8ac3a60e61eb313742f82ab51b2bc34e841bbd54c9ea68b3fbec029f2bc6f9dc",
+      "lettering_sha256": "b7b89d0d5c2c75d09e137f53c0758f3882fc50a754d81f4e21fbcb8a853fc4e0",
+      "image_sha256": "a3a51f79178ee4e58227b32b4cacaf38d61c0f68c93b2f2cc00cb4f0a04f5b35",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "荒地返青",
+        "previous_showcase_sha256": "f7ce66f21704efb72775beada961081243ac87ea611d9119262aea50f8a8b758",
+        "background_sha256": "198a2df421099fe016b0c32f94667db7aedee1ac900579b594ad9d2fc6c2f6c8",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "首字悬针、末字右下斜扫和中段内收都保留。新稿重墨边缘比参考稍完整。"
+        }
+      }
+    },
+    "C034": {
+      "source": "这种风格的手写片名字体设计会有人喜欢吗？_1_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "bfdb4547a1fdcba277c8ab6203866fc3af004cda129169565e965753dad3891b",
+      "lettering_sha256": "8b7447f89f68e22be004d899ba8bedb770770f48b8402f08b93edd87d2e101e0",
+      "image_sha256": "c303e0b9badebb3298a8f9383ec9b078a7f99a7802ac3f88d43f543a2dabc8f3",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "休想困住我",
+        "previous_showcase_sha256": "37e85d8613ef0b0160579d2ff748294d6924baba06860441c5b5d33818247eff",
+        "background_sha256": "b44dbc165a76d1c7559dbdd3974f3dbc6f2b3320c78ca93ec06b4ce1d1471e73",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "首字向左的破界横扫与后段紧挨、大小起伏成功移植。末字的压墨面积比原样略重。"
+        }
+      }
+    },
+    "C035": {
+      "source": "手写片名，这期是梦幻之旅，手写字太有感觉了_3_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "3cd5a6e9b826fed77657c8bf87938a04fff8f74d4ad8179bdd0dc63dc482f5c1",
+      "lettering_sha256": "f5f3c965ead43d6e665c32b41e0bfabbf81fe60b6c0df3ae181e62b9e4045456",
+      "image_sha256": "53fb1aa691e3b21f40bdec66cedd4e38d1b56697c0475dfe74806b6eb5e650aa",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "星夜追光者",
+        "previous_showcase_sha256": "60c70536b8fff7387a0ee80325dd3886e80ff235a730fe37d481af83cf980b03",
+        "background_sha256": "efffcd26ece1c70adb561d599dd1e7514da01820260c7df333ad7e7290646482",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "亮色厚刷的左右对向长锋保持，五字中段收住并保留干边。新字组中段的重按略均匀。"
+        }
+      }
+    },
+    "C036": {
+      "source": "闲来手写“东方茶道”你们喝茶讲究仪式感吗？_1_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "ddb957c520c01dd412a54ed73122b1dab34b7a3e55dee02040628fcefb4c211d",
+      "lettering_sha256": "361204aab5726aedf1e9d1ae69c24b4d575aca166803eb16f2b234e626d36287",
+      "image_sha256": "a3e54da2054106dc4d83a292ad9ec18753570458b4dac5be5352fda7cb704818",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "一室墨香",
+        "previous_showcase_sha256": "5816f0a7bfc0b627d7f8dee4c4f2ca89eb06df362106ef1aca779b69e7f591e3",
+        "background_sha256": "34433b583cce890aa96220a39609a2a5729f2dae4ffef0c61c4ca263c4d6a4f4",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "中锋湿压与枯锋并置，首末走向和留白保持。「一」天生低短，首位字高变化较大。"
+        }
+      }
+    },
+    "C037": {
+      "source": "书法字设计效果太绝了变身设计大神告别加班_1_艾希带你学AI_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "0e51310b85129f3be68187aaeb2086eb20c585b0fbf8df18d19777197c72df73",
+      "lettering_sha256": "3e71018facddc5cb117439d144b6af98ab9ec4fe6b561aa488b2fae50dddd582",
+      "image_sha256": "11f35eaaf5161bb9c990662776ab351541bce3073643a3ee0e63b643dea5a90a",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "新芽\n破土",
+        "previous_showcase_sha256": "e2f92eaf09ae151ca53e0e10bff55d4c6ba78556d17faa6df768f823fe6f99e4",
+        "background_sha256": "624774c91dac4a30e3c9545f67d7d52b1a4df18e979a6ae931719c064b00629c",
+        "lettering_review": {
+          "checks_passed": 20,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "焦墨硬切、宽压墨块与飞白分叉都可辨。上下紧嵌及斜刷贯穿关系沿用原样。"
+        }
+      }
+    },
+    "C038": {
+      "source": "手写字体，关于风没有形状，但浪漫有迹可循_4_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "af1fc2ad0ebefcede40fd45aa1b2c3a1581df2ea04aff5eee2ef79d2eada6259",
+      "lettering_sha256": "27706d9b46f1bc1b991a2665295b3946bfbe8b49760fc2642d7a50d896378fdc",
+      "image_sha256": "11f4a0c3f15e0edab0be93cdac0fbc14d75603df8ee81f39d6a82e5b38e5831d",
+      "showcase": {
+        "method": "Complete new copy generated with ImageGen using the original lettering reference, then composited on a text-free photographic background.",
+        "text": "雾\n散\n天青",
+        "previous_showcase_sha256": "5377f89e73204bfba657b114e9ed6ae375c065a7378892de3b1c7ab99bdfe92e",
+        "background_sha256": "a00e87de99b96e6fe9756b3bdb686ef70a8a7f4414196fdd89993b5d374f95e2",
+        "lettering_review": {
+          "checks_passed": 19,
+          "text_correct": true,
+          "critical_checks_passed": true,
+          "note": "复试后的「雾」有完整雨字头，「天」保留两横、撇和捺。三层布局及左下、右下伸展均成立。上层向右收锋更短。"
+        }
+      }
+    },
+    "C039": {
+      "source": "一些主题字｜手写_1_Boring-木_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "4277f4bea4e0d2028c076efbda1d75435bba65ec02716f98f2cb8ba938751a63",
+      "lettering_sha256": "178ec7ad439094111a1b5a82b4e78d54d1a7c475b74503832b2a4f7288ec3e87",
+      "image_sha256": "275b3097c6f3b63c7d7bb184cc240624bdefa9558da0b01cee3aa42b9926b91f",
+      "showcase": {
+        "method": "user-supplied photograph and lettering panel",
+        "photo_source": "一些主题字｜手写_1_Boring-木_来自小红书网页版.jpg",
+        "photo_source_sha256": "4277f4bea4e0d2028c076efbda1d75435bba65ec02716f98f2cb8ba938751a63",
+        "photo_crop": [
+          0,
+          0,
+          1080,
+          477
+        ]
+      }
+    },
+    "C040": {
+      "source": "一些主题字｜手写_1_Boring-木_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "4277f4bea4e0d2028c076efbda1d75435bba65ec02716f98f2cb8ba938751a63",
+      "lettering_sha256": "aeed1b471828b84af0f75f53b246cd54d16fd8459f67d34f51105bf8a6fc34ed",
+      "image_sha256": "330d00aa20d606942c1acde46e2d046954525ec5eb78d90ffdffb0dae3660ac3",
+      "showcase": {
+        "method": "user-supplied photograph and lettering panel",
+        "photo_source": "一些主题字｜手写_1_Boring-木_来自小红书网页版.jpg",
+        "photo_source_sha256": "4277f4bea4e0d2028c076efbda1d75435bba65ec02716f98f2cb8ba938751a63",
+        "photo_crop": [
+          0,
+          961,
+          1080,
+          1443
+        ]
+      }
+    },
+    "C041": {
+      "source": "手写片名，这期是梦幻之旅，手写字太有感觉了_3_捏文造字_来自小红书网页版.jpg",
+      "source_kind": "user-supplied lettering reference",
+      "source_sha256": "3cd5a6e9b826fed77657c8bf87938a04fff8f74d4ad8179bdd0dc63dc482f5c1",
+      "lettering_sha256": "79a2a4a0af3c5553201e890d1eb0c85241454f5e713d8e3a8773526f5a6ae37e",
+      "image_sha256": "34254a896f0cacbd9fe2bf9d91323b305c28830843b61670686465ea1d0e70b0",
+      "showcase": {
+        "method": "extracted original lettering over an ImageGen no-text photographic background"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "origin": "v0.6-authored",
+  "source": "V0.6 expansion authored per user request on 2026-12-05 (Xiaohongshu hand-lettering, vigorous calligraphy, expressive flowing styles)",
+  "source_sha256": "c94ca83820ff99bc534265be32b3464e657896d13da131ac069df295a890f743",
+  "unit": "Unicode code points; zero-based half-open offsets in authored typography specification; LF newlines",
+  "extraction": "complete authored typography specification; no non-typography directives",
+  "segments": [
+    {
+      "start": 0,
+      "end": 1566,
+      "sha256": "c94ca83820ff99bc534265be32b3464e657896d13da131ac069df295a890f743",
+      "separator_before": ""
+    }
+  ],
+  "excerpt_sha256": "c94ca83820ff99bc534265be32b3464e657896d13da131ac069df295a890f743"
+}

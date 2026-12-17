@@ -1,0 +1,16 @@
+{
+  "origin": "v0.7-reference-authored",
+  "source": "V0.7 expansion authored from user-supplied reference typography images on 2026-12-05",
+  "source_sha256": "9079c57aa46a8ffcfc3cdf691ee387917438164cd3a4cabb7c15294e4c0bc359",
+  "unit": "Unicode code points; zero-based half-open offsets in authored typography specification; LF newlines",
+  "extraction": "complete authored typography specification; no non-typography directives",
+  "segments": [
+    {
+      "start": 0,
+      "end": 1352,
+      "sha256": "9079c57aa46a8ffcfc3cdf691ee387917438164cd3a4cabb7c15294e4c0bc359",
+      "separator_before": ""
+    }
+  ],
+  "excerpt_sha256": "9079c57aa46a8ffcfc3cdf691ee387917438164cd3a4cabb7c15294e4c0bc359"
+}

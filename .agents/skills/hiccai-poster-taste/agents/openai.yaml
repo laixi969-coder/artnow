@@ -1,0 +1,7 @@
+interface:
+  display_name: "海报评审"
+  short_description: "评审海报的第一眼、阅读顺序与主体识别，比较不同稿件并给出修改依据"
+  default_prompt: "请用 $hiccai-poster-taste 对照原稿和 ArtNow 试稿，检查首读目标、可读性与应保留的细节。"
+
+policy:
+  allow_implicit_invocation: true
