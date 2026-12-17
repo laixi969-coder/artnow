@@ -1,4 +1,4 @@
-"""ArtNow local operator API. Browser identities never confer operator privileges."""
+"""ArtNow local operator API. Only a gated password login grants access to operations."""
 from collections import deque
 import hashlib
 import hmac
@@ -9,8 +9,9 @@ import secrets
 import tempfile
 import threading
 import time
+import uuid
 
-from storage import Problem
+from storage import Problem, account_view, digest
 from . import models, agent
 from .report import report
 
@@ -19,6 +20,8 @@ COOKIE = 'artnow_ops'
 GATE = 'artnow_entry'
 BROWSER = 'artnow_signin'
 REMEMBER = 30 * 86400
+WORKSPACE_TTL = 30 * 86400
+OPERATOR_DEVICE = 'operator'  # Outside the set of SHA-256 browser device IDs.
 ASSETS = Path(__file__).resolve().parents[1] / 'admin'
 
 
@@ -63,22 +66,27 @@ class Admin:
         self.ticket = folder / '.operator-ticket'
         self.sessions = {}
         self.failures = deque()
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.config = {**models.DEFAULTS, **json.loads(self.path.read_text())} if self.path.is_file() else models.DEFAULTS
         self.password = folder / 'artnow-operator.json'
         self.gates = {}
 
+    @staticmethod
+    def is_operator(h):
+        row = h.user()
+        return row is not None and row['email'] == EMAIL and row['device'] == OPERATOR_DEVICE
+
     def active(self, h):
         # The grant is bound to this exact operator + workspace session pair.
         with self.lock:
-            return self.sessions.get(session(h, COOKIE), 0) > time.time()
+            return self.sessions.get(session(h, COOKIE), 0) > time.time() and self.is_operator(h)
 
-    def issue(self, pool, name, h, ttl):
+    def issue(self, pool, name, h, ttl, workspace=None):
         now = time.time()
         for expired in [key for key,until in pool.items() if until<=now]:
             pool.pop(expired,None)
         key = secrets.token_urlsafe(36)
-        pool[sha(key + ':' + (h.read_cookie('local_session') or ''))] = now+ttl
+        pool[sha(key + ':' + (workspace or h.read_cookie('local_session') or ''))] = now+ttl
         cookie(h,name,key,ttl)
 
     def remembered(self, h):
@@ -88,7 +96,7 @@ class Admin:
             return bool(db.execute('SELECT 1 FROM operator_browsers WHERE id=? AND expires>?',
                                    (session(h,BROWSER),time.time())).fetchone())
 
-    def remember(self, h, enable):
+    def remember(self, h, enable, workspace=None):
         # This grants access to the password prompt only, never an admin session.
         if not enable and not h.read_cookie(BROWSER):
             return
@@ -97,8 +105,8 @@ class Admin:
                        (session(h,BROWSER),time.time()))
             if enable:
                 token = secrets.token_urlsafe(36)
-                digest = sha(token + ':' + (h.read_cookie('local_session') or ''))
-                db.execute('INSERT INTO operator_browsers VALUES(?,?)',(digest,time.time()+REMEMBER))
+                browser_id = sha(token + ':' + workspace)
+                db.execute('INSERT INTO operator_browsers VALUES(?,?)',(browser_id,time.time()+REMEMBER))
                 h.out_cookies.append(f'{BROWSER}={token}; HttpOnly; Path=/; SameSite=Lax; Max-Age={REMEMBER}')
             else:
                 cookie(h,BROWSER,'',0)
@@ -123,11 +131,30 @@ class Admin:
             self.issue(self.gates,GATE,h,600)
         return h.redirect('/admin/')
 
-    def login(self, data, h):
+    def start_workspace(self, h):
+        # No browser can resume this account via /local/open. Only the
+        # password verifier below can mint its workspace sessions.
+        key = secrets.token_urlsafe(32)
+        now = time.time()
+        with h.store.write() as db:
+            row = db.execute('SELECT * FROM accounts WHERE email=?', (EMAIL,)).fetchone()
+            if row and row['device'] != OPERATOR_DEVICE:
+                raise Problem('account_conflict','此邮箱已关联其他本机档案。',409)
+            if not row:
+                invite = ''.join(secrets.choice('ABCDEFGHJKMNPQRSTUVWXYZ23456789') for _ in range(8))
+                db.execute('INSERT INTO accounts(id,email,device,invite,created) VALUES(?,?,?,?,?)',
+                           (uuid.uuid4().hex, EMAIL, OPERATOR_DEVICE, invite, now))
+                row = db.execute('SELECT * FROM accounts WHERE email=?', (EMAIL,)).fetchone()
+            previous = h.read_cookie('local_session') or ''
+            db.execute('DELETE FROM sessions WHERE token=? OR expires<=?', (digest(previous), now))
+            db.execute('INSERT INTO sessions VALUES(?,?,?)', (digest(key), row['id'], now + WORKSPACE_TTL))
+        h.set_cookie('local_session', key, WORKSPACE_TTL)
+        return key, account_view(row)
+
+    def login(self, data, h, *, console):
         with self.lock:
             now = time.time()
-            gate = session(h,GATE)
-            if self.gates.get(gate,0)<=now:
+            if console and self.gates.get(session(h,GATE),0)<=now:
                 hidden()
             while self.failures and self.failures[0] < now-60:
                 self.failures.popleft()
@@ -136,7 +163,9 @@ class Admin:
             password = data.get('password')
             valid = (str(data.get('email','')).strip().lower()==EMAIL and
                      isinstance(password,str) and 0<len(password)<=256)
-            if valid and not self.password.exists():
+            configured = self.password.is_file()
+            valid = valid and (configured or console)
+            if valid and not configured:
                 if data.get('setup') is not True:
                     raise Problem('setup','请先设置密码。',409)
                 if len(password.strip())<10 or password!=data.get('confirmation'):
@@ -153,10 +182,12 @@ class Admin:
                 self.failures.append(now)
                 raise Problem('denied','账号或密码不正确。',401)
             self.failures.clear()
-            self.remember(h,data.get('remember') is True)
-            self.gates.pop(gate,None)
-            cookie(h,GATE,'',0)
-            self.issue(self.sessions,COOKIE,h,TTL)
+            workspace, user = self.start_workspace(h)
+            if console:
+                self.remember(h,data.get('remember') is True, workspace)
+                self.issue(self.sessions,COOKIE,h,TTL,workspace)
+                user['role'] = 'admin'
+            return user
 
     def fingerprint(self, role, row):
         # Match tests to the exact configuration without retaining draft credentials.
@@ -201,6 +232,10 @@ class Admin:
 
 def route(h, method, path, query):
     admin = h.server.ops
+    if path=='/api/auth/sign-in/password' and method=='POST':
+        if h.header('Origin') != h.origin:
+            raise Problem('origin','请从本机工作台登录。',403)
+        return h.json({'user':admin.login(h.body_json(),h,console=False)})
     if path=='/v1/copy/policy' and method=='GET':
         h.owner()
         cfg = admin.config
@@ -227,8 +262,8 @@ def route(h, method, path, query):
     if method == 'POST' and (h.header('X-ArtNow-Admin') != '1' or h.header('Origin') != h.origin):
         raise Problem('origin','请从本机运营后台操作。',403)
     if method=='POST' and path=='/ops/login':
-        admin.login(h.body_json(),h)
-        return h.json({'ok':True})
+        user = admin.login(h.body_json(),h,console=True)
+        return h.json({'ok':True,'user':user})
     if not active:
         raise Problem('denied','请使用超级管理员身份登录。',401)
     if method=='POST' and path=='/ops/logout':

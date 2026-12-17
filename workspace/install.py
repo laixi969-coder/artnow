@@ -171,6 +171,7 @@ def integrate_operations(root):
         shutil.copytree(HERE / name, root / name, dirs_exist_ok=True, ignore=shutil.ignore_patterns('__pycache__'))
     shutil.copytree(HERE / 'admin', root / 'admin', dirs_exist_ok=True)
     shutil.copy2(HERE / 'admin_open.py', root / 'admin_open.py')
+    shutil.copytree(HERE / 'password', root / 'site/sign-in/password', dirs_exist_ok=True)
     # Upgrade the existing rewrite confirmation as well as the original import dialog.
     update(root / 'site/assets/app-BLONGLGC.js', [
         ('本次改写会将相关文案发送至管理员配置的文字服务。继续改写？',
@@ -180,11 +181,31 @@ def integrate_operations(root):
         ('f.refused?f.refused+" 已按段落和标点拆分。":"模型暂不可用，已按段落和标点拆分。"',
          '"已按段落和标点拆分，请核对分组。"'),
     ])
+    update(root / 'server.py', [
+        ('return hasattr(self.server, "ops") and self.server.ops.active(self)',
+         'return hasattr(self.server, "ops") and self.server.ops.is_operator(self)'),
+    ])
     # The host serves site/ before the immutable archived frontend.
     credits = root / 'site/assets/app-D9uqEJtT.js'
     if not credits.is_file():
         shutil.copy2(root.parent / 'engineering/raw/assets' / credits.name, credits)
     hooks = [
+        ('site/sign-in/index.html', '          <form id="email-form" novalidate>',
+         '          <p class="mode-link"><a href="/sign-in/password/">使用密码登录</a></p>\n'
+         '          <form id="email-form" novalidate>'),
+        ('server.py', '    def account_api(self, method, path):',
+         """    def current_account(self):
+        user = account_view(self.user())
+        if hasattr(self.server, "ops") and self.server.ops.active(self):
+            user["role"] = "admin"
+        return user
+
+    def account_api(self, method, path):
+        if (method, path) == ("POST", "/api/auth/sign-in/password"):
+            import operations
+            return operations.route(self, method, path, {})"""),
+        ('server.py', '"user": account_view(row)} if row else None', '"user": self.current_account()} if row else None'),
+        ('server.py', 'return self.json(account_view(self.user()))', 'return self.json(self.current_account())'),
         ('site/assets/app-D9uqEJtT.js', 'e?String(e.balance):"—",o("credits-big").textContent=e?String(e.balance):"—"',
          'e?.unlimited?"无限":e?String(e.balance):"—",o("credits-big").textContent=e?.unlimited?"无限":e?String(e.balance):"—"'),
         ('site/assets/app-D9uqEJtT.js', 'o("credits-today").textContent=e.claimedToday?',
@@ -195,7 +216,7 @@ def integrate_operations(root):
          'window.addEventListener("focus",S)'),
         ('server.py', '    def charge(self, action, ref=None):\n        oid = self.owner()',
          """    def unlimited(self):
-        return hasattr(self.server, "ops") and self.server.ops.active(self)
+        return hasattr(self.server, "ops") and self.server.ops.is_operator(self)
 
     def charge(self, action, ref=None):
         oid = self.owner()

@@ -13,6 +13,7 @@
     <img alt="ArtNow" width="142" src="/styles/gallery-wordmark.svg">
     <h1 id="login-title">登录运营后台</h1>
     <p id="entry-note" class="text-secondary">请在打开入口后 10 分钟内完成验证。过期后请重新双击「打开 ArtNow 后台.command」。</p>
+    <p class="text-secondary">登录后，同一浏览器的工作台会切换到此账号。请先保存打开的作品。</p>
     <label class="form-label" for="email">超级管理员账号</label>
     <input type="email" name="email" id="email" class="form-control" autocomplete="username" readonly>
     <label class="form-label mt-3" for="secret">密码</label>
@@ -38,7 +39,7 @@
     <div class="side-bottom">
       <a href="/workspace/" target="_blank" rel="noopener"><i data-icon="external-link"></i>打开工作台 · 积分无限</a>
       <div class="identity"><span class="avatar">管</span><span>超级管理员<small id="identity-email"></small></span>
-        <button id="logout" title="退出登录" aria-label="退出登录"><i data-icon="logout"></i></button></div>
+        <button id="logout" title="仅退出后台，工作台仍登录" aria-label="退出后台"><i data-icon="logout"></i></button></div>
     </div>
   </aside>
   <div id="mask" hidden></div>

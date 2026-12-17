@@ -129,9 +129,10 @@ async function start() {
       const current=await api('access');
       if(current.active) return location.reload();
       if(current.setup!==access.setup) return showExpiredEntry();
-      await api('login',{email:$('email').value,password:$('secret').value,
+      const {user}=await api('login',{email:$('email').value,password:$('secret').value,
         confirmation:$('confirmation').value,setup:access.setup,remember:$('remember').checked});
       $('secret').value=$('confirmation').value='';
+      new BroadcastChannel('artnow-account').postMessage(user.email);
       await load();
     } catch(err){$('login-error').textContent=err.message;}
     finally{button.disabled=entryExpired;}

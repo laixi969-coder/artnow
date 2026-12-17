@@ -50,6 +50,11 @@ async function run(){
       await p.waitForSelector('#secret');
       assert.equal((await req.get(origin+'/ops/enter/'+ticket)).status(),404);
     };
+    await enter();
+    const password=crypto.randomBytes(30).toString('hex');
+    await p.fill('#secret',password);
+    await p.fill('#confirmation',password);
+    await p.click('#login-form button');await p.waitForSelector('#view .stat');
     const ui=await p.context().newPage();
     ui.setDefaultTimeout(20000);
     ui.on('pageerror',e=>errors.push(e.message));
@@ -90,11 +95,6 @@ async function run(){
     await ui.click('#caption-stylize');
     await ui.waitForSelector('#si-refresh:visible');
     const unsent=await ui.inputValue('#si-prompt');
-    await enter();
-    const password=crypto.randomBytes(30).toString('hex');
-    await p.fill('#secret',password);
-    await p.fill('#confirmation',password);
-    await p.click('#login-form button');await p.waitForSelector('#view .stat');
     const nav=async name=>{
       if(!await p.isVisible('#sidebar'))await p.click('#menu');
       await p.click('#nav a[href="#'+name+'"]');

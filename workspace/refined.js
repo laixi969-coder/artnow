@@ -3,6 +3,11 @@ import { mountOpening } from '/styles/opening.js';
 // A presentation layer for the local editorial view. The original editor owns project state and every file action.
 const byId = id => document.getElementById(id);
 
+// Drafts and the open canvas belong to the identity loaded at startup.
+new BroadcastChannel('artnow-account').onmessage = ({data:email}) => {
+  if (byId('account-settings-name')?.textContent !== email) location.reload();
+};
+
 function mount() {
   const canvas = document.querySelector('.canvas-side');
   const sourceName = byId('project-name');

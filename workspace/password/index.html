@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>密码登录 · ARTNOW</title>
+  <link rel="icon" href="/styles/artnow-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/signIn-CsOJsQ9Z.css">
+  <link rel="stylesheet" href="/styles/access.css">
+</head>
+<body class="sign-in">
+  <main class="wrap center">
+    <section class="card" aria-labelledby="title">
+      <header class="sign-in-heading">
+        <a class="logo" href="/workspace/"><img src="/styles/artnow-wordmark.svg" width="81" height="84" alt="ARTNOW"></a>
+        <h1 id="title">密码登录</h1>
+      </header>
+      <p class="sub">登录后，此浏览器的工作台将使用该账号。切换前请先保存作品。</p>
+      <form id="password-form" method="post" action="/api/auth/sign-in/password">
+        <div class="field">
+          <label for="email">邮箱</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div class="field">
+          <label for="password">密码</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+          <p id="error" class="field-error" role="alert" hidden></p>
+        </div>
+        <button class="button primary" type="submit">登录工作台</button>
+      </form>
+      <p class="mode-link mode-link--last"><a href="/sign-in/?mode=login">使用邮箱验证码登录</a></p>
+    </section>
+  </main>
+  <script type="module">
+    const form = document.getElementById('password-form');
+    const error = document.getElementById('error');
+    const button = form.querySelector('button');
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (button.disabled) return;
+      button.disabled = true;
+      error.hidden = true;
+      try {
+        const res = await fetch(form.action, {method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+        const data = await res.json();
+        if (!res.ok) throw Error(data.message || '登录失败，请重试。');
+        new BroadcastChannel('artnow-account').postMessage(data.user.email);
+        location.replace('/workspace/');
+      } catch (err) {
+        error.textContent = err.message;
+        error.hidden = false;
+        button.disabled = false;
+      } finally {
+        form.elements.password.value = '';
+      }
+    };
+  </script>
+</body>
+</html>
