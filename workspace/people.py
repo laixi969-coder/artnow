@@ -13,12 +13,13 @@ from storage import Problem
 
 _cache = OrderedDict()
 _gate = threading.Lock()
+MAX_ZONES = 20
 
 
-def regions(raw):
+def regions(raw, subjects=False):
     if sys.platform != 'darwin' or not shutil.which('swift'):
         return None
-    digest = hashlib.sha256(raw).digest()
+    digest = hashlib.sha256(raw).digest(), subjects
     with _gate:
         if digest in _cache:
             return _cache[digest]
@@ -26,8 +27,10 @@ def regions(raw):
             with tempfile.TemporaryDirectory(prefix='artnow-layout-') as folder:
                 path = Path(folder) / 'preview'
                 path.write_bytes(raw)
-                reply = subprocess.run(['swift', str(Path(__file__).with_suffix('.swift')), str(path)],
-                                       check=True, capture_output=True, timeout=10)
+                command = ['swift', str(Path(__file__).with_suffix('.swift')), str(path)]
+                if subjects:
+                    command.append('--subjects')
+                reply = subprocess.run(command, check=True, capture_output=True, timeout=10)
                 boxes = json.loads(reply.stdout)
         except (OSError, ValueError, subprocess.SubprocessError):
             return None
@@ -39,7 +42,7 @@ def regions(raw):
 
 def zones(boxes, width, height):
     result = []
-    for index, box in enumerate((boxes or [])[:20]):
+    for index, box in enumerate((boxes or [])[:MAX_ZONES]):
         face = box['kind'] == 'face'
         # Include forehead and hair above the detected facial features.
         px = .012 + box['w'] * (.16 if face else .02)
@@ -63,5 +66,11 @@ def preview(data):
     mime, raw = decode_image(image)
     if mime != 'image/jpeg' or not raw.startswith(b'\xff\xd8') or max(size_of(raw)) > 1024:
         raise Problem('invalid_image', '请使用缩小的 JPEG 预览图。')
-    boxes = regions(raw)
-    return dict(available=boxes is not None, zones=zones(boxes, 1, 1))
+    analyze = data.get('subjects') is True
+    boxes = regions(raw, analyze)
+    people = [b for b in boxes or [] if b['kind'] in ('face', 'body')]
+    result = dict(available=boxes is not None, zones=zones(people, 1, 1))
+    if analyze:
+        # The editor limits editable zones. Keep the rest in the crop union too.
+        result['subjects'] = [b for b in boxes or [] if b['kind'] == 'focus'] + people[MAX_ZONES:]
+    return result

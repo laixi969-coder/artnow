@@ -1,4 +1,5 @@
 // Scores are deterministic comparisons of one brief, not predictions of personal taste.
+import { cards } from './cards.js';
 import { rules } from './poster-rules.js';
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const area = (b) => b.w * b.h;
@@ -109,7 +110,24 @@ export function inspect(page, sample) {
   const hierarchy = small.length
     ? clamp((mean(large.map((r) => r.size)) / mean(small.map((r) => r.size)) - 1) / 2.5)
     : 1;
-  const balance = clamp(1 - Math.hypot(cx - 0.5, cy - 0.5) * 1.35);
+  // On photographs balance the measured type against the protected subject.
+  // Otherwise the same centered caption wins even when the image is tiny.
+  const frame=design.signature?.artFrame;
+  let balance=clamp(1-Math.hypot(cx-.5,cy-.5)*1.35);
+  let relation=1;
+  if (frame?.photo && large.length) {
+    const [x,y,w,h]=frame.window;
+    const [,,rw,rh]=frame.photo.rect;
+    const [,,cw,ch]=frame.photo.crop;
+    const target=cards[design.signature.styleId].title;
+    const headline=mean(large.map(r=>center(r.box)[1]));
+    const scale=clamp(rw*rh/.58);
+    const style=clamp(1-Math.abs(headline-target.y-target.h/2)*1.6);
+    const context=clamp(cw*ch/.90);
+    const prominence=clamp(mean(large.map(r=>r.size))/target.em);
+    relation=.45*scale+.25*style+.15*context+.15*prominence;
+    balance=clamp(1-Math.hypot(.42*cx+.58*(x+w/2)-.5,.42*cy+.58*(y+h/2)-.5)*1.65);
+  }
   const event = design.stats?.posterPlan?.focus==='event';
   const type = mean(rows.map((r) => clamp(r.size /
     (r.group === lead ? 0.065 : event && r.role==='date' ? rules.review.minDateEm : 0.019))));
@@ -119,7 +137,7 @@ export function inspect(page, sample) {
     层级: Math.round(hierarchy * 25),
     平衡: Math.round(balance * 20),
     字号: Math.round(type * 15),
-    图文: Math.round(quiet * 15),
+    图文: Math.round(quiet * relation * 15),
     对比: Math.round(clarity * 15),
   };
   const vector = rows.map(({ box, role }) => ({ role, ...box }));
@@ -159,9 +177,30 @@ function distance(a, b) {
   );
 }
 
+function compositionDistance(item, other) {
+  const type=distance(item.quality.vector,other.quality.vector);
+  const a=item.project.page.design.signature.artFrame;
+  const b=other.project.page.design.signature.artFrame;
+  if (!a && !b) return type;
+  if (!a || !b) return Math.max(.55,type);
+  const rect=f=>f.photo?.rect || f.window;
+  const change=rect(a).reduce((sum,v,i)=>sum+Math.abs(v-rect(b)[i]),0);
+  return clamp(.55*type+.75*change);
+}
+
 function compositionKey(item) {
   const signature=item.project.page.design.signature;
-  return signature.artFrame?.kind || signature.styleComposition;
+  const frame=signature.artFrame;
+  if (!frame?.photo) return frame?.kind || signature.styleComposition;
+  const [x,y,w,h]=frame.photo.rect;
+  // A compact stacked headline opposite a caption column reads differently
+  // from a line running the width of the picture, even on the same axis.
+  const title=item.quality.vector.filter(row=>row.role==='title');
+  if (title.length>1 && title.every(row=>row.w<.58) && w>.8)
+    return title[0].y>y ? 'stack-below' : 'stack-above';
+  if (x>.35) return 'side';
+  if (x+w<.8 && x<.1) return 'left';
+  return y+h/2<.42 ? 'above' : y+h/2>.59 ? 'below' : 'middle';
 }
 
 // Recompute the novelty contribution against the nearest already selected design.
@@ -173,11 +212,15 @@ export function shortlist(pool, count = 6, anchors = []) {
     const references = [...anchors, ...chosen];
     for (const item of rest) {
       const q = item.quality;
-      const delta = Math.min(1, ...references.map((ref) => distance(q.vector, ref.quality.vector)));
+      const delta = Math.min(1, ...references.map((ref) => compositionDistance(item,ref)));
       if (delta < 0.032) continue;
+      if (item.project.page.design.signature.artFrame?.photo && references.some(ref=>
+        ref.project.page.design.signature.artFrame?.kind===item.project.page.design.signature.artFrame.kind &&
+        compositionDistance(item,ref)<.11)) continue;
       const frame = compositionKey(item);
       const similar = references.filter(ref => compositionKey(ref)===frame).length;
-      const novelty = Math.round((10 * clamp(delta * 1.65)) / (1 + 0.4 * similar));
+      // Repeated structure earns little credit for changes in line breaks.
+      const novelty = Math.round(10 * clamp(delta * 1.3) / (1 + similar));
       const score = q.base + novelty;
       // A novel composition should not hide a weak title or an unreadable date.
       const risk = q.reviewRisk ?? 0;

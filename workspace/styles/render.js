@@ -1,3 +1,4 @@
+import { mapPeople, subjectBox } from './photo-frame.js';
 import { paintComposition } from './poster-composition.js';
 import { reviewPoster } from './poster-review.js';
 import { finishLayout, paintTreatment } from './visual-layout.js';
@@ -12,7 +13,7 @@ import { diffusePhoto, makeCanvas, makePlate } from './material.js';
 import { protectStyle, move } from './people.js';
 import { sampleBackground, inspect } from './ranking.js';
 
-async function detectPeople(plate, W, H) {
+async function detectPeople(plate, subjects=false) {
   const scale = Math.min(1, 960 / Math.max(plate.width, plate.height));
   const preview = makeCanvas(
     Math.max(1, Math.round(plate.width * scale)),
@@ -23,15 +24,12 @@ async function detectPeople(plate, W, H) {
     const response = await fetch('/v1/photos/people', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: preview.toDataURL('image/jpeg', 0.9) }),
+      body: JSON.stringify({ subjects, image: preview.toDataURL('image/jpeg', 0.9) }),
     });
     if (!response.ok) return null;
     const result = await response.json();
-    if (!result.available) return null;
-    return result.zones.map((zone) => ({
-      ...zone,
-      points: zone.points.map(({ x, y }) => ({ x: x * W, y: y * H })),
-    }));
+    if (!result.available || !Array.isArray(result.zones)) return null;
+    return result;
   } catch {
     return null;
   }
@@ -163,6 +161,7 @@ export async function prepareStyle({
   sourceGroups = null,
   plateDraw = draw,
   fixed = null,
+  analysis = {},
   typeStyle,
 }) {
   if (!Object.hasOwn(cards, style)) throw Error('没有这个视觉风格。');
@@ -179,7 +178,15 @@ export async function prepareStyle({
   const factor = Math.min(1, 1800 / Math.max(W, H)),
     pw = Math.max(1, Math.round(W * factor)),
     ph = Math.max(1, Math.round(H * factor));
-  const plate = artwork(style, card, pw, ph, img, {
+  const upload = avoidPeople && img && asset !== 'sample';
+  const autoPhoto = upload && !fixed && !generatedPlate && effect==='none' &&
+    focus==='auto' && copy.title && !copy.extras?.length;
+  const original = autoPhoto && await (analysis.original ??= detectPeople(img,true));
+  const photo = autoPhoto && {
+    lowTitle:card.title.y>.5, heavy:card.title.em>.18,
+    ratio:img.width/img.height, box:subjectBox(original?.zones || [],original?.subjects || [])
+  };
+  const plate = !photo && artwork(style, card, pw, ph, img, {
     generatedPlate,
     asset,
     seed,
@@ -189,14 +196,14 @@ export async function prepareStyle({
     composition,
     draw: plateDraw,
   });
-  const background = plate.toDataURL('image/webp', 0.96);
-  const detected = avoidPeople && asset && asset !== 'sample' ? await detectPeople(plate, W, H) : [];
-  const zones = [...(detected || []), ...(fixed?.zones || [])];
-  const baseSample = sampleBackground(plate, card.paper);
+  const background = plate && plate.toDataURL('image/webp', 0.96);
+  const detected = photo ? original : upload ? await detectPeople(plate) : {zones:[]};
+  const baseSample = plate && sampleBackground(plate, card.paper);
+  // Type variants of the same photo window share the finished pixels.
+  const pictures=new Map();
   const ctx = makeCanvas(1, 1).getContext('2d');
 
-  const source = !fixed && !zones.length && detected && img && !generatedPlate && effect==='none' &&
-    (asset==='sample' ? 'sample' : avoidPeople ? 'photo' : null);
+  const source = photo || (!fixed && asset==='sample' && !generatedPlate && effect==='none' && 'sample');
   function candidate(draw, placements, reframe=source) {
     let design;
     try {
@@ -204,16 +211,21 @@ export async function prepareStyle({
         !fixed && !placements?.zh && !placements?.title, !fixed, reframe);
     }
     catch(err) {
-      if(!reframe || !(err instanceof RangeError)) throw err;
+      if(photo || !reframe || !(err instanceof RangeError)) throw err;
       return candidate(draw,placements,null);
     }
     const frame=design.signature.artFrame;
-    let surface=plate, sample=baseSample;
-    if (frame) {
-      surface=makeCanvas(pw,ph);
-      paintComposition(surface.getContext('2d'),img,style,card,frame);
-      sample=sampleBackground(surface,card.paper);
+    const zones = mapPeople(detected?.zones || [],frame?.photo || {crop:[0,0,1,1],rect:[0,0,1,1]},W,H);
+    if (fixed) zones.push(...fixed.zones);
+
+    let picture = frame?.photo && pictures.get(frame.kind);
+    if (frame && !picture) {
+      const canvas=makeCanvas(pw,ph);
+      paintComposition(canvas.getContext('2d'),img,style,card,frame);
+      picture={surface:canvas,sample:sampleBackground(canvas,card.paper),image:canvas.toDataURL('image/webp',.96)};
+      if (frame.photo) pictures.set(frame.kind,picture);
     }
+    let {surface,sample,image}=picture || {surface:plate,sample:baseSample,image:background};
     const grid = design.grid;
     for (const group of design.groups) {
       const pos = placements?.[group.roles[0]];
@@ -238,6 +250,7 @@ export async function prepareStyle({
 
     Object.assign(design.stats, {
       avoidPeople,
+      ...(photo && {subjectFit:original?.subjects?.length ? 'saliency' : original?.zones.length ? 'people' : 'whole'}),
       peopleFit: design.stats.peopleFit || (detected ? 'none' : 'unavailable'),
       plateDraw,
       placements: placements || {},
@@ -259,7 +272,7 @@ export async function prepareStyle({
       copyOwned: core.filter((k) => copy[k]),
       paper: card.paper,
       color: textColor || { mode: 'custom', hex: card.ink, alpha: 1 },
-      image: frame ? surface.toDataURL('image/webp',.96) : background,
+      image,
       zones: zones || [],
       design,
       edition: 1,
@@ -300,7 +313,7 @@ export async function prepareStyle({
       favorites: [],
     };
     const quality=reviewPoster(page,read,inspect(page,read),!fixed && !plan && !placements);
-    if (frame && (quality.error || quality.reviewRisk))
+    if (frame && !photo && (quality.error || quality.reviewRisk))
       return candidate(draw,placements,null);
     return { project, style, name, paint, sample: read, quality };
   }

@@ -1,3 +1,4 @@
+import { photoFrame } from './photo-frame.js';
 import { chooseFrame, frameCard, joinFrame, savedFrame } from './poster-composition.js';
 import { posterPlan, plannedCard } from './poster-plan.js';
 import { fitHeadings } from './visual-layout.js';
@@ -243,8 +244,9 @@ export function fontRequests(card, style, copy, buckets, composition = 'native',
 export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle, autoLayout = !previous || previous.styleDraw !== draw, adapt = autoLayout, source = null) {
   const plan = adapt && posterPlan(prepared.copy,style,composition,!!typeStyle);
   const frozen=savedFrame(previous,draw);
-  const frame=frozen || (composition==='native' && chooseFrame(plan,style,draw,prepared.copy,source,W,H));
-  const base=frame ? frameCard(cards[style],frame) : layoutCard(style,draw,prepared.copy,composition);
+  const frame=frozen || (source?.box ? photoFrame(source,W/H,composition,draw,plan?.focus) :
+    composition==='native' && chooseFrame(plan,style,draw,prepared.copy,source,W,H));
+  const base=frame && composition==='native' ? frameCard(cards[style],frame) : layoutCard(style,draw,prepared.copy,composition);
   const card = plannedCard(paired(base,typeStyle),plan),
     groups = [],
     roles = {};
@@ -283,9 +285,9 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
   }
   const keepPosition=frozen && draw===previous.styleDraw &&
     ['title','zh'].every(k=>roles[k]?.key===previous.styleRoles?.[k]?.key);
-  const artFrame = frame && joinFrame(frame,roles,W,H,!!frozen,keepPosition);
-  const method = artFrame?.name || (autoLayout && fitHeadings(groups, W, H, composition, card.title.align, plan?.focus));
-  const methods=method ? [method] : [];
+  const artFrame = frame && composition==='native' ? joinFrame(frame,roles,W,H,!!frozen,keepPosition) : frame;
+  const heading=autoLayout && (!artFrame || composition!=='native') && fitHeadings(groups, W, H, composition, card.title.align, plan?.focus);
+  const methods=[heading,artFrame?.name].filter(Boolean);
   if (plan?.lines?.includes('\n') && roles[plan.role]?.group.items.map(i=>i.value).join('\n')===plan.lines)
     methods.push('保留标题分句');
   if (artFrame && plan?.focus==='event' && roles.date?.group.items[0].fontSize>cards[style].date.em*Math.min(W,H))

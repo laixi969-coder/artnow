@@ -610,7 +610,7 @@ function legibility(box, ink, alpha, sample) {
   return [clear / 40, clamp(1 - texture / 10)];
 }
 function inspect(page, sample) {
-  var _a, _b, _c;
+  var _a, _b, _c, _d;
   const { width: W, height: H, design, copy, color: color2 } = page;
   const rows = [], lines = /* @__PURE__ */ new Map(), owners = /* @__PURE__ */ new Map();
   for (const group of design.groups) {
@@ -657,8 +657,23 @@ function inspect(page, sample) {
     (axis) => rows.reduce((s, r) => s + center(r.box)[axis] * Math.sqrt(area(r.box)), 0) / mass
   );
   const hierarchy = small.length ? clamp((mean(large.map((r) => r.size)) / mean(small.map((r) => r.size)) - 1) / 2.5) : 1;
-  const balance = clamp(1 - Math.hypot(cx - 0.5, cy - 0.5) * 1.35);
-  const event = ((_c = (_b = design.stats) == null ? void 0 : _b.posterPlan) == null ? void 0 : _c.focus) === "event";
+  const frame = (_b = design.signature) == null ? void 0 : _b.artFrame;
+  let balance = clamp(1 - Math.hypot(cx - 0.5, cy - 0.5) * 1.35);
+  let relation = 1;
+  if ((frame == null ? void 0 : frame.photo) && large.length) {
+    const [x, y, w, h] = frame.window;
+    const [, , rw, rh] = frame.photo.rect;
+    const [, , cw, ch] = frame.photo.crop;
+    const target = cards[design.signature.styleId].title;
+    const headline = mean(large.map((r) => center(r.box)[1]));
+    const scale = clamp(rw * rh / 0.58);
+    const style = clamp(1 - Math.abs(headline - target.y - target.h / 2) * 1.6);
+    const context = clamp(cw * ch / 0.9);
+    const prominence = clamp(mean(large.map((r) => r.size)) / target.em);
+    relation = 0.45 * scale + 0.25 * style + 0.15 * context + 0.15 * prominence;
+    balance = clamp(1 - Math.hypot(0.42 * cx + 0.58 * (x + w / 2) - 0.5, 0.42 * cy + 0.58 * (y + h / 2) - 0.5) * 1.65);
+  }
+  const event = ((_d = (_c = design.stats) == null ? void 0 : _c.posterPlan) == null ? void 0 : _d.focus) === "event";
   const type2 = mean(rows.map((r) => clamp(r.size / (r.group === lead ? 0.065 : event && r.role === "date" ? rules.review.minDateEm : 0.019))));
   const clarity = mean(rows.map((r) => r.contrast));
   const quiet = mean(rows.map((r) => r.quiet));
@@ -666,7 +681,7 @@ function inspect(page, sample) {
     层级: Math.round(hierarchy * 25),
     平衡: Math.round(balance * 20),
     字号: Math.round(type2 * 15),
-    图文: Math.round(quiet * 15),
+    图文: Math.round(quiet * relation * 15),
     对比: Math.round(clarity * 15)
   };
   const vector = rows.map(({ box, role }) => ({ role, ...box }));
@@ -687,26 +702,50 @@ function distance(a, b) {
     )
   );
 }
+function compositionDistance(item, other) {
+  const type2 = distance(item.quality.vector, other.quality.vector);
+  const a = item.project.page.design.signature.artFrame;
+  const b = other.project.page.design.signature.artFrame;
+  if (!a && !b) return type2;
+  if (!a || !b) return Math.max(0.55, type2);
+  const rect2 = (f) => {
+    var _a;
+    return ((_a = f.photo) == null ? void 0 : _a.rect) || f.window;
+  };
+  const change = rect2(a).reduce((sum, v, i) => sum + Math.abs(v - rect2(b)[i]), 0);
+  return clamp(0.55 * type2 + 0.75 * change);
+}
 function compositionKey(item) {
-  var _a;
   const signature = item.project.page.design.signature;
-  return ((_a = signature.artFrame) == null ? void 0 : _a.kind) || signature.styleComposition;
+  const frame = signature.artFrame;
+  if (!(frame == null ? void 0 : frame.photo)) return (frame == null ? void 0 : frame.kind) || signature.styleComposition;
+  const [x, y, w, h] = frame.photo.rect;
+  const title = item.quality.vector.filter((row) => row.role === "title");
+  if (title.length > 1 && title.every((row) => row.w < 0.58) && w > 0.8)
+    return title[0].y > y ? "stack-below" : "stack-above";
+  if (x > 0.35) return "side";
+  if (x + w < 0.8 && x < 0.1) return "left";
+  return y + h / 2 < 0.42 ? "above" : y + h / 2 > 0.59 ? "below" : "middle";
 }
 function shortlist(pool, count = 6, anchors = []) {
-  var _a;
+  var _a, _b;
   const chosen = [], rest = pool.filter((c) => !c.quality.error);
   while (rest.length && chosen.length < count) {
     let best = null;
     const references = [...anchors, ...chosen];
     for (const item2 of rest) {
       const q = item2.quality;
-      const delta = Math.min(1, ...references.map((ref) => distance(q.vector, ref.quality.vector)));
+      const delta = Math.min(1, ...references.map((ref) => compositionDistance(item2, ref)));
       if (delta < 0.032) continue;
+      if (((_a = item2.project.page.design.signature.artFrame) == null ? void 0 : _a.photo) && references.some((ref) => {
+        var _a2;
+        return ((_a2 = ref.project.page.design.signature.artFrame) == null ? void 0 : _a2.kind) === item2.project.page.design.signature.artFrame.kind && compositionDistance(item2, ref) < 0.11;
+      })) continue;
       const frame = compositionKey(item2);
       const similar = references.filter((ref) => compositionKey(ref) === frame).length;
-      const novelty2 = Math.round(10 * clamp(delta * 1.65) / (1 + 0.4 * similar));
+      const novelty2 = Math.round(10 * clamp(delta * 1.3) / (1 + similar));
       const score2 = q.base + novelty2;
-      const risk = (_a = q.reviewRisk) != null ? _a : 0;
+      const risk = (_b = q.reviewRisk) != null ? _b : 0;
       if (!best || risk < best.risk || risk === best.risk && score2 > best.score)
         best = { item: item2, score: score2, novelty: novelty2, risk };
     }
@@ -1665,7 +1704,7 @@ function reviewPoster(page, sample, quality, repair = false) {
   const orphan = lead && !phrases && lead.items.length > 1 && ((_h = lead.items[lead.items.length - 1].value) == null ? void 0 : _h.trim().length) === 1 && ((_i = lead.items[0].value) == null ? void 0 : _i.length) > 1;
   if (orphan) risks.push("标题末行落单");
   if (cut) risks.push("标题分句被拆开");
-  if (obstructed) risks.push("文字压住图窗");
+  if (obstructed) risks.push((art == null ? void 0 : art.photo) ? "文字压住主体" : "文字压住图窗");
   if (quality.error) risks.push(quality.error);
   else if (!lead) risks.push("主标题不可见");
   else {
@@ -1676,9 +1715,10 @@ function reviewPoster(page, sample, quality, repair = false) {
   }
   const texture = context ? context[1] < taste.busyBelow ? "标题区纹理密集" : "标题区较平静" : "仅检查几何";
   const type2 = profile ? profile.label + "方向 · " + profile.reference + " " + profile.example : plan.isHan ? "沿用当前中文字形" : "沿用当前字体搭配";
+  const detected = { whole: "保留全图", saliency: "按原图显著区域取景", people: "按人物轮廓取景" }[stats.subjectFit];
   stats.posterReview = {
     concept: concept.brief,
-    visual: ((art == null ? void 0 : art.name) || taste.axes[focus]) + " · " + texture,
+    visual: [(art == null ? void 0 : art.name) || taste.axes[focus], detected, texture].filter(Boolean).join(" · "),
     type: type2,
     result: risks.join("、") || (sample ? "文字未重叠，反差检查通过" : "未发现层级提醒"),
     risks
@@ -2168,6 +2208,78 @@ function frameDirection(canvas, source, frame, kind, card, draw, focus, paintPap
   g.restore();
 }
 
+// ../workspace/styles/photo-frame.js
+var clamp2 = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+function projectPhoto({ ratio, box }, area2, aspect, anchor = 0.5) {
+  const [x, y, w, h] = area2, [l, t, a, b] = box;
+  const r = ratio / aspect;
+  const scale = Math.min(Math.max(w / r, h), w / (r * a), h / b);
+  const width = Math.min(w, r * scale), height = Math.min(h, scale);
+  const cw = width / (r * scale), ch = height / scale;
+  const u = clamp2(l + (a - cw) / 2, 0, 1 - cw), v = clamp2(t + (b - ch) / 2, 0, 1 - ch);
+  const X = x + (w - width) / 2, Y = y + (h - height) * anchor;
+  return {
+    photo: { crop: [u, v, cw, ch], rect: [X, Y, width, height] },
+    window: [X + (l - u) * width / cw, Y + (t - v) * height / ch, a * width / cw, b * height / ch]
+  };
+}
+var layouts3 = {
+  jacket: ["通栏刊头与侧题签", [0, 0.225, 0.742, 0.775], 1],
+  spread: ["横幅下接双栏", [0, 0, 1, 0.548], 1],
+  horizon: ["沿上方留白排标题", [0, 0.24, 1, 0.62], 1],
+  mast: ["标题领起全宽照片", [0, 0.318, 1, 0.682], 0],
+  base: ["大图下接刊名", [0, 0, 1, 0.657], 1],
+  strip: ["宽画幅贯穿版心", [0, 0.32, 1, 0.55], 0.5],
+  inset: ["留边图版与题签", [0.055, 0.09, 0.89, 0.58], 0.5],
+  column: ["侧栏沿主体展开", [0.46, 0, 0.54, 1], 0.5],
+  band: ["图像与日期分区", [0, 0.249, 1, 0.59], 0.5],
+  cover: ["活动封面", compositionFrames.cover, 0.5],
+  detail: ["单品特写", compositionFrames.detail, 0.5],
+  catalog: ["器物图录", compositionFrames.catalog, 0.5]
+};
+var isPhotoKind = (kind) => Object.hasOwn(layouts3, kind);
+function photoFrame(source, aspect, composition, draw, focus) {
+  const vertical = source.ratio / aspect < 1.22;
+  const kinds = vertical ? ["column", "jacket", "base", "mast", "inset", "band"] : ["strip", "base", "mast", "band", "inset", "spread"];
+  if (!vertical && source.box[1] > 0.1) kinds[2] = "horizon";
+  const first = vertical ? "column" : source.box[1] > 0.1 ? "horizon" : source.lowTitle ? "inset" : source.heavy ? "band" : "strip";
+  const index = kinds.indexOf(first);
+  [kinds[0], kinds[index]] = [kinds[index], kinds[0]];
+  const kind = composition === "native" ? kinds[draw % kinds.length] : composition;
+  const [name, area2, anchor] = layouts3[kind];
+  const placement2 = projectPhoto(source, area2, aspect, anchor);
+  if (kind === "horizon") {
+    const shift = Math.min(placement2.window[1] - 0.298, placement2.photo.rect[1] - 0.14);
+    placement2.photo.rect[1] -= shift;
+    placement2.window[1] -= shift;
+  }
+  return { kind, name, focus, source: "photo", variant: Math.floor(draw / kinds.length), ...placement2 };
+}
+function drawPhoto(ctx, image, card, frame) {
+  const { width: W, height: H } = ctx.canvas;
+  const pixels = ([x2, y2, w2, h2], W2, H2) => [x2 * W2, y2 * H2, w2 * W2, h2 * H2];
+  ctx.fillStyle = card.paper;
+  ctx.fillRect(0, 0, W, H);
+  const [x, y, w, h] = pixels(frame.photo.rect, W, H);
+  ctx.drawImage(image, ...pixels(frame.photo.crop, image.width, image.height), x, y, w, h);
+  if (frame.kind === "horizon") {
+    const fade = ctx.createLinearGradient(0, y, 0, frame.window[1] * H);
+    fade.addColorStop(0, card.paper);
+    fade.addColorStop(1, card.paper + "00");
+    ctx.fillStyle = fade;
+    ctx.fillRect(x, y, w, frame.window[1] * H - y);
+  }
+  ctx.fillStyle = card.accent;
+  if (frame.kind === "jacket") ctx.fillRect(0.77 * W, 0.5 * H, 0.18 * W, 5e-3 * H);
+  if (frame.kind === "spread") {
+    ctx.fillRect(0.64 * W, 0.603 * H, 0.31 * W, 6e-3 * H);
+    if (y > 0.09 * H) ctx.fillRect(0.64 * W, 0.05 * H, 0.31 * W, 2e-3 * H);
+  }
+  if (frame.kind === "column") ctx.fillRect(x - 0.015 * W, y, 4e-3 * W, h);
+  if (frame.kind === "band") ctx.fillRect(x, y + h, w, 9e-3 * H);
+  if (frame.kind === "inset") ctx.fillRect(0.055 * W, 0.883 * H, 0.89 * W, 2e-3 * H);
+}
+
 // ../workspace/styles/poster-composition.js
 var names = {
   margin: "沿图形留白排标题",
@@ -2194,7 +2306,7 @@ function chooseFrame(plan, style, draw, copy, source, W, H) {
 }
 function savedFrame(previous, draw) {
   const frame = previous == null ? void 0 : previous.artFrame;
-  if (!frame || !Object.hasOwn(names, frame.kind) || !Array.isArray(frame.window) || frame.window.length !== 4 || !frame.window.every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) return;
+  if (!frame || (frame.photo ? !isPhotoKind(frame.kind) : !Object.hasOwn(names, frame.kind)) || !Array.isArray(frame.window) || frame.window.length !== 4 || !frame.window.every((n) => Number.isFinite(n) && n >= 0 && n <= 1)) return;
   return { ...frame, variant: ((frame.variant || 0) + draw - previous.styleDraw) % 5 };
 }
 function frameCard(card, frame) {
@@ -2203,6 +2315,61 @@ function frameCard(card, frame) {
   const center2 = (y, h, em) => slot2(0.075, y, 0.85, h, em, "center");
   let title, zh, brand = slot2(0.06, 0.043, 0.88, 0.04, 0.024), note2 = slot2(0.06, 0.914, 0.57, 0.066, 0.03), date = slot2(0.65, 0.907, 0.29, 0.066, event ? 0.067 : 0.022, "right");
   switch (frame.kind) {
+    case "jacket":
+      title = slot2(0.041, 0.037, 0.918, 0.147, 0.22);
+      zh = slot2(0.047, 0.18, 0.9, 0.038, 0.034);
+      brand = slot2(0.77, 0.268, 0.19, 0.18, 0.028);
+      note2 = slot2(0.77, 0.547, 0.19, 0.19, 0.036);
+      date = slot2(0.77, 0.866, 0.2, 0.083, 0.065, "left", "accent");
+      break;
+    case "spread":
+      title = slot2(0.04, 0.592, 0.55, 0.283, 0.188);
+      zh = slot2(0.05, 0.881, 0.55, 0.063, 0.042);
+      brand = frame.photo.rect[1] > 0.09 ? slot2(0.046, 0.035, 0.54, 0.046, 0.032) : slot2(0.64, 0.641, 0.31, 0.087, 0.025);
+      note2 = slot2(0.64, 0.76, 0.31, 0.095, 0.033);
+      date = slot2(0.64, 0.878, 0.31, 0.073, 0.088, "left", "accent");
+      break;
+    case "horizon":
+      title = slot2(0.044, 0.042, 0.912, 0.157, 0.216);
+      zh = slot2(0.05, 0.21, 0.9, 0.053, 0.05);
+      brand = slot2(0.05, 0.814, 0.6, 0.042, 0.026);
+      note2 = slot2(0.05, 0.88, 0.51, 0.07, 0.041);
+      date = slot2(0.58, 0.848, 0.37, 0.11, 0.121, "right", "accent");
+      break;
+    case "column":
+      title = slot2(0.043, 0.155, 0.38, 0.42, 0.182);
+      zh = slot2(0.047, 0.58, 0.36, 0.092, 0.041);
+      brand = slot2(0.047, 0.055, 0.37, 0.062, 0.024);
+      note2 = slot2(0.047, 0.753, 0.36, 0.08, 0.029);
+      date = slot2(0.047, 0.875, 0.37, 0.074, 0.073, "left", "accent");
+      break;
+    case "mast":
+    case "strip":
+      brand = slot2(0.05, 0.036, 0.49, 0.042, 0.024);
+      date = slot2(0.585, 0.027, 0.365, 0.064, 0.069, "right", "accent");
+      title = slot2(0.045, 0.102, 0.91, 0.145, 0.214);
+      zh = slot2(0.05, 0.253, 0.9, 0.046, 0.045);
+      note2 = slot2(0.05, 0.91, 0.9, 0.052, 0.036);
+      if (frame.kind === "mast") {
+        zh = slot2(0.05, 0.253, 0.47, 0.044, 0.036);
+        note2 = slot2(0.54, 0.253, 0.41, 0.044, 0.028, "right");
+      }
+      break;
+    case "base":
+    case "inset":
+      brand = slot2(0.055, frame.kind === "base" ? 0.681 : 0.031, 0.89, 0.04, 0.024);
+      title = slot2(0.05, frame.kind === "base" ? 0.723 : 0.676, 0.9, 0.123, 0.18);
+      zh = slot2(0.055, 0.854, 0.88, 0.045, 0.041);
+      note2 = slot2(0.055, 0.925, 0.51, 0.044, 0.029);
+      date = slot2(0.58, 0.909, 0.365, 0.067, 0.077, "right", "accent");
+      break;
+    case "band":
+      title = slot2(0.046, 0.039, 0.908, 0.138, 0.206);
+      zh = slot2(0.05, 0.185, 0.9, 0.041, 0.042);
+      brand = slot2(0.05, 0.874, 0.49, 0.034, 0.023);
+      note2 = slot2(0.05, 0.923, 0.49, 0.046, 0.031);
+      date = slot2(0.56, 0.873, 0.39, 0.095, 0.114, "right", "accent");
+      break;
     case "margin":
       title = slot2(0.058, 0.138, 0.49, 0.38, 0.165);
       zh = slot2(0.06, 0.55, 0.48, 0.063, 0.043);
@@ -2259,7 +2426,9 @@ function frameCard(card, frame) {
       zh = slot2(0.06, 0.79, 0.88, 0.061, 0.051);
       break;
   }
-  if (frame.variant) {
+  if (frame.photo && frame.variant) {
+    for (const line2 of [title, zh]) line2.align = frame.variant === 1 ? "center" : "right";
+  } else if (frame.variant) {
     const align = ["left", "center", "right", "left", "center"][frame.variant];
     const scale = [1, 0.91, 0.84, 0.77, 0.71][frame.variant];
     for (const line2 of [title, zh]) {
@@ -2284,6 +2453,7 @@ function joinFrame(frame, roles, W, H, frozen, keepPosition) {
     move(sub2, { ...b, y: end * H + gap });
   }
   if (sub2) end = (sub2.bounds.y + sub2.bounds.h) / H;
+  if (frame.photo) return frame;
   const top = end + rules.layout.frameClearance;
   const windows = {
     margin: [0.58, 0, 0.42, 1],
@@ -2303,6 +2473,7 @@ function joinFrame(frame, roles, W, H, frozen, keepPosition) {
   return { ...frame, window, name: names[kind] };
 }
 function paintComposition(ctx, image, style, card, frame) {
+  if (frame.photo) return drawPhoto(ctx, image, card, frame);
   const { kind, window, source } = frame, { ink, accent, paper } = card;
   const W = ctx.canvas.width, H = ctx.canvas.height;
   const [x, y, w, h] = window.map((v, i) => v * (i % 2 ? 1333 : 1e3));
@@ -2598,8 +2769,8 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
   var _a, _b, _c, _d;
   const plan = adapt && posterPlan(prepared.copy, style, composition, !!typeStyle);
   const frozen = savedFrame(previous, draw);
-  const frame = frozen || composition === "native" && chooseFrame(plan, style, draw, prepared.copy, source, W, H);
-  const base = frame ? frameCard(cards[style], frame) : layoutCard(style, draw, prepared.copy, composition);
+  const frame = frozen || ((source == null ? void 0 : source.box) ? photoFrame(source, W / H, composition, draw, plan == null ? void 0 : plan.focus) : composition === "native" && chooseFrame(plan, style, draw, prepared.copy, source, W, H));
+  const base = frame && composition === "native" ? frameCard(cards[style], frame) : layoutCard(style, draw, prepared.copy, composition);
   const card = plannedCard(paired(base, typeStyle), plan), groups = [], roles = {};
   for (const role of core) {
     const entries = prepared.buckets[role];
@@ -2632,9 +2803,9 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
     var _a2, _b2, _c2;
     return ((_a2 = roles[k]) == null ? void 0 : _a2.key) === ((_c2 = (_b2 = previous.styleRoles) == null ? void 0 : _b2[k]) == null ? void 0 : _c2.key);
   });
-  const artFrame = frame && joinFrame(frame, roles, W, H, !!frozen, keepPosition);
-  const method = (artFrame == null ? void 0 : artFrame.name) || autoLayout && fitHeadings(groups, W, H, composition, card.title.align, plan == null ? void 0 : plan.focus);
-  const methods = method ? [method] : [];
+  const artFrame = frame && composition === "native" ? joinFrame(frame, roles, W, H, !!frozen, keepPosition) : frame;
+  const heading = autoLayout && (!artFrame || composition !== "native") && fitHeadings(groups, W, H, composition, card.title.align, plan == null ? void 0 : plan.focus);
+  const methods = [heading, artFrame == null ? void 0 : artFrame.name].filter(Boolean);
   if (((_b = plan == null ? void 0 : plan.lines) == null ? void 0 : _b.includes("\n")) && ((_c = roles[plan.role]) == null ? void 0 : _c.group.items.map((i) => i.value).join("\n")) === plan.lines)
     methods.push("保留标题分句");
   if (artFrame && (plan == null ? void 0 : plan.focus) === "event" && ((_d = roles.date) == null ? void 0 : _d.group.items[0].fontSize) > cards[style].date.em * Math.min(W, H))

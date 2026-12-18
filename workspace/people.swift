@@ -50,7 +50,19 @@ func silhouette(_ image: CGImage) throws -> [Region] {
     }
     return result
 }
-for path in CommandLine.arguments.dropFirst() {
+// Keep saliency separate from people. A prominent object is not a human
+// obstacle, and an unavailable saliency model must never discard face results.
+@available(macOS 10.15, *)
+func subjects(_ image: CGImage) throws -> [Region] {
+    let objects = VNGenerateObjectnessBasedSaliencyImageRequest()
+    let attention = VNGenerateAttentionBasedSaliencyImageRequest()
+    try VNImageRequestHandler(cgImage: image).perform([objects, attention])
+    return [objects.results?.first, attention.results?.first].flatMap { result in
+        (result?.salientObjects ?? []).map { Region("focus", $0.boundingBox) }
+    }
+}
+let analyze = CommandLine.arguments.contains("--subjects")
+for path in CommandLine.arguments.dropFirst() where path != "--subjects" {
     let url = URL(fileURLWithPath: path) as CFURL
     guard let source = CGImageSourceCreateWithURL(url, nil),
           let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -63,6 +75,9 @@ for path in CommandLine.arguments.dropFirst() {
         + (people.results ?? []).filter { $0.confidence >= 0.55 }.map { Region("body", $0.boundingBox) }
     if #available(macOS 12.0, *), let bands = try? silhouette(image) {
         found.append(contentsOf: bands)
+    }
+    if analyze, #available(macOS 10.15, *), let boxes = try? subjects(image) {
+        found.append(contentsOf: boxes)
     }
     print(String(decoding: try JSONEncoder().encode(found), as: UTF8.self))
 }

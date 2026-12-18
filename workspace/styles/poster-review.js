@@ -89,7 +89,7 @@ export function reviewPoster(page, sample, quality, repair=false) {
     lead.items[lead.items.length-1].value?.trim().length===1 && lead.items[0].value?.length>1;
   if(orphan) risks.push('标题末行落单');
   if(cut) risks.push('标题分句被拆开');
-  if(obstructed) risks.push('文字压住图窗');
+  if(obstructed) risks.push(art?.photo?'文字压住主体':'文字压住图窗');
   if (quality.error) risks.push(quality.error);
   else if (!lead) risks.push('主标题不可见');
   else {
@@ -101,9 +101,10 @@ export function reviewPoster(page, sample, quality, repair=false) {
   const texture=context ? (context[1]<taste.busyBelow?'标题区纹理密集':'标题区较平静') : '仅检查几何';
   const type=profile ? profile.label+'方向 · '+profile.reference+' '+profile.example :
     (plan.isHan?'沿用当前中文字形':'沿用当前字体搭配');
+  const detected={whole:'保留全图',saliency:'按原图显著区域取景',people:'按人物轮廓取景'}[stats.subjectFit];
   stats.posterReview={
     concept:concept.brief,
-    visual:(art?.name || taste.axes[focus])+' · '+texture, type,
+    visual:[art?.name || taste.axes[focus],detected,texture].filter(Boolean).join(' · '), type,
     result:risks.join('、') || (sample?'文字未重叠，反差检查通过':'未发现层级提醒'),
     risks
   };

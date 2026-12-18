@@ -3,6 +3,7 @@
 import { rules } from './poster-rules.js';
 import { photoWindow, contourField, pixelImage } from './direction-art.js';
 import { samplePlates } from './directions.js';
+import { drawPhoto, isPhotoKind } from './photo-frame.js';
 import { move } from './people.js';
 
 const names = {
@@ -30,7 +31,7 @@ export function chooseFrame(plan, style, draw, copy, source, W, H) {
 // change the axis within its safe column but cannot move the image underneath.
 export function savedFrame(previous, draw) {
   const frame=previous?.artFrame;
-  if (!frame || !Object.hasOwn(names,frame.kind) || !Array.isArray(frame.window) ||
+  if (!frame || (frame.photo ? !isPhotoKind(frame.kind) : !Object.hasOwn(names,frame.kind)) || !Array.isArray(frame.window) ||
       frame.window.length!==4 || !frame.window.every(n=>Number.isFinite(n) && n>=0 && n<=1)) return;
   return {...frame,variant:((frame.variant||0)+draw-previous.styleDraw)%5};
 }
@@ -43,6 +44,61 @@ export function frameCard(card, frame) {
   let title, zh, brand=slot(.06,.043,.88,.04,.024),
     note=slot(.06,.914,.57,.066,.03), date=slot(.65,.907,.29,.066,event ? .067 : .022,'right');
   switch(frame.kind) {
+    case 'jacket':
+      title=slot(.041,.037,.918,.147,.22);
+      zh=slot(.047,.18,.9,.038,.034);
+      brand=slot(.77,.268,.19,.18,.028);
+      note=slot(.77,.547,.19,.19,.036);
+      date=slot(.77,.866,.2,.083,.065,'left','accent');
+      break;
+    case 'spread':
+      title=slot(.04,.592,.55,.283,.188);
+      zh=slot(.05,.881,.55,.063,.042);
+      brand=frame.photo.rect[1]>.09 ? slot(.046,.035,.54,.046,.032) : slot(.64,.641,.31,.087,.025);
+      note=slot(.64,.76,.31,.095,.033);
+      date=slot(.64,.878,.31,.073,.088,'left','accent');
+      break;
+    case 'horizon':
+      title=slot(.044,.042,.912,.157,.216);
+      zh=slot(.05,.21,.9,.053,.05);
+      brand=slot(.05,.814,.6,.042,.026);
+      note=slot(.05,.88,.51,.07,.041);
+      date=slot(.58,.848,.37,.11,.121,'right','accent');
+      break;
+    case 'column':
+      title=slot(.043,.155,.38,.42,.182);
+      zh=slot(.047,.58,.36,.092,.041);
+      brand=slot(.047,.055,.37,.062,.024);
+      note=slot(.047,.753,.36,.08,.029);
+      date=slot(.047,.875,.37,.074,.073,'left','accent');
+      break;
+    case 'mast':
+    case 'strip':
+      brand=slot(.05,.036,.49,.042,.024);
+      date=slot(.585,.027,.365,.064,.069,'right','accent');
+      title=slot(.045,.102,.91,.145,.214);
+      zh=slot(.05,.253,.9,.046,.045);
+      note=slot(.05,.91,.9,.052,.036);
+      if (frame.kind==='mast') {
+        zh=slot(.05,.253,.47,.044,.036);
+        note=slot(.54,.253,.41,.044,.028,'right');
+      }
+      break;
+    case 'base':
+    case 'inset':
+      brand=slot(.055,frame.kind==='base' ? .681 : .031,.89,.04,.024);
+      title=slot(.05,frame.kind==='base' ? .723 : .676,.9,.123,.18);
+      zh=slot(.055,.854,.88,.045,.041);
+      note=slot(.055,.925,.51,.044,.029);
+      date=slot(.58,.909,.365,.067,.077,'right','accent');
+      break;
+    case 'band':
+      title=slot(.046,.039,.908,.138,.206);
+      zh=slot(.05,.185,.9,.041,.042);
+      brand=slot(.05,.874,.49,.034,.023);
+      note=slot(.05,.923,.49,.046,.031);
+      date=slot(.56,.873,.39,.095,.114,'right','accent');
+      break;
     case 'margin':
       title=slot(.058,.138,.49,.38,.165);
       zh=slot(.06,.55,.48,.063,.043);
@@ -99,7 +155,9 @@ export function frameCard(card, frame) {
       zh=slot(.06,.79,.88,.061,.051);
       break;
   }
-  if (frame.variant) {
+  if (frame.photo && frame.variant) {
+    for(const line of [title,zh]) line.align=frame.variant===1?'center':'right';
+  } else if (frame.variant) {
     const align=['left','center','right','left','center'][frame.variant];
     const scale=[1,.91,.84,.77,.71][frame.variant];
     for (const line of [title,zh]) {
@@ -124,6 +182,7 @@ export function joinFrame(frame, roles, W, H, frozen, keepPosition) {
     move(sub,{...b,y:end*H+gap});
   }
   if(sub) end=(sub.bounds.y+sub.bounds.h)/H;
+  if (frame.photo) return frame;
   const top=end+rules.layout.frameClearance;
   const windows={
     margin:[.58,0,.42,1], sky:[0,.47,1,.53], split:[.502,.112,.498,.746],
@@ -142,6 +201,7 @@ export function joinFrame(frame, roles, W, H, frozen, keepPosition) {
 }
 
 export function paintComposition(ctx, image, style, card, frame) {
+  if (frame.photo) return drawPhoto(ctx,image,card,frame);
   const {kind,window,source}=frame, {ink,accent,paper}=card;
   const W=ctx.canvas.width,H=ctx.canvas.height;
   const [x,y,w,h]=window.map((v,i)=>v*(i%2?1333:1000));

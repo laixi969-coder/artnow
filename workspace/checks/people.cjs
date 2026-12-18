@@ -1,5 +1,4 @@
-// Run in the installed workspace. The mock maps an occupied area to the top
-// of the rendered plate so this layout test also works on machines without Vision.
+// Return original-image coordinates even on machines without Vision.
 const assert=require('node:assert/strict');
 const {spawn}=require('node:child_process');
 const fs=require('node:fs/promises'), path=require('node:path'),os=require('node:os');
@@ -95,8 +94,18 @@ async function run(){
     const full={...body,points:[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}]};
     await page.route(endpoint,r=>r.fulfill({json:{available:true,zones:[face,crowded?full:body]}}));
     await dialog.locator('#photo').setInputFiles(image);
-    await dialog.locator('#people-note').filter({hasText:'留白'}).waitFor();
-    assert(await apply.isDisabled());
+    // Even a subject filling the source now fits: reserve a separate type area.
+    await dialog.locator('#people-note').filter({hasText:'已避开人物'}).waitFor();
+    await dialog.locator('.downloads summary').click();
+    const crowdedFile=page.waitForEvent('download');
+    await dialog.locator('#project').click();
+    const crowdedPage=JSON.parse(await fs.readFile(await (await crowdedFile).path(),'utf8')).page;
+    await dialog.locator('.downloads summary').click();
+    const {crop,rect}=crowdedPage.design.signature.artFrame.photo;
+    assert.deepEqual(crop,[0,0,1,1]);
+    const [x,y,w,h]=rect.map((v,i)=>v*(i%2?crowdedPage.height:crowdedPage.width));
+    assert(crowdedPage.design.groups.every(g=>g.items.every(({box:b})=>
+      b.x>=x+w || b.x+b.w<=x || b.y>=y+h || b.y+b.h<=y)));
     crowded=false;
     await dialog.locator('#avoid-people').uncheck();
     await dialog.locator('#people-note').filter({hasText:'已关闭'}).waitFor();
@@ -115,10 +124,18 @@ async function run(){
       assert(project.zones.some(z=>z.id===face.id));
       const items=project.design.groups.flatMap(g=>g.items).filter(i=>i.kind==='text');
       assert(items.length);
-      assert(items.every(({box:b})=>b.y>=project.height*.32 || b.x>=project.width*.95 || b.x+b.w<=project.width*.05));
-      assert(project.zones.some(z=>z.id===body.id));
-      assert(items.every(({box:b})=>b.y>=project.height*.91 || b.y+b.h<=project.height*.25 ||
-        b.x>=project.width*.78 || b.x+b.w<=project.width*.48),'文字不能压住身体');
+      for (const source of [face,body]) {
+        const zone=project.zones.find(z=>z.id===source.id);
+        assert(zone);
+        const [a,,b]=zone.points;
+        const {rect:[x,y,w,h],crop:[u,v,cw,ch]}=project.design.signature.artFrame.photo;
+        for (const [i,p] of source.points.entries()) {
+          assert(Math.abs(zone.points[i].x-project.width*(x+(p.x-u)*w/cw))<.01);
+          assert(Math.abs(zone.points[i].y-project.height*(y+(p.y-v)*h/ch))<.01);
+        }
+        assert(items.every(({box:r})=>r.x>=b.x || r.x+r.w<=a.x ||
+          r.y>=b.y || r.y+r.h<=a.y),'文字不能压住人物');
+      }
       return project.design.signature.styleDraw;
     };
     const first=await check();

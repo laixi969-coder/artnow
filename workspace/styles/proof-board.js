@@ -116,7 +116,8 @@ export function proofBoard(root, { select, download, optimize }) {
         options.composition,
         ...Object.keys(compositionName).filter((k) => k !== options.composition),
       ];
-      // One plate and one person detection per crop, not per typographic variation.
+      // Only the original upload is common to the four modes in this job.
+      const analysis = {};
       for (let i = 0; i < modes.length; i++) {
         const composition = modes[i];
         show('正在试排 · ' + compositionName[composition] + '（' + (i + 1) + ' / 4）');
@@ -124,6 +125,7 @@ export function proofBoard(root, { select, download, optimize }) {
         if (job !== ticket) return;
         const make = await prepareStyle({
           ...options,
+          analysis,
           composition,
           plateDraw: i === 0 ? options.plateDraw : 0,
         });

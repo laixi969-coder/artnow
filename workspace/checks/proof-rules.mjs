@@ -93,3 +93,29 @@ assert.throws(() => first.save(preset), /同名/);
 first.remove(preset.name);
 assert.deepEqual(first.read(), []);
 console.log('PASS 评分、去重、越界与重叠淘汰、局部重抽隔离、参考图取色与留白、风格库账号隔离');
+
+// Widely separated people and a salient object between them share one
+// projection. Every automatic mode must keep all three, including extremities.
+const {photoFrame,subjectBox,mapPeople}=await import('../site/styles/photo-frame.js');
+const edges=[.01,.88].map(x=>({points:[{x,y:.38},{x:x+.1,y:.74}]}));
+const subject=subjectBox(edges,[{x:.4,y:.02,w:.31,h:.73}]);
+assert.deepEqual(subjectBox([],[]),[0,0,1,1]);
+for (const ratio of [.55,1,1.8,3]) for (const aspect of [.56,.75,1,1.78])
+  for (const mode of ['native','cover','catalog','detail']) for(let draw=0;draw<13;draw++) {
+    const {photo,window}=photoFrame({ratio,box:subject},aspect,mode,draw,'title');
+    const [u,v,cw,ch]=photo.crop,[x,y,w,h]=photo.rect;
+    assert(u<=.01 && u+cw>=.98 && v<=.02 && v+ch>=.75);
+    assert(Math.abs(w*aspect/h-ratio*cw/ch)<1e-6);
+    for(const [l,t,a,b] of [window,photo.rect,photo.crop])
+      assert(l>=-1e-6 && t>=-1e-6 && a>0 && b>0 && l+a<=1.000001 && t+b<=1.000001);
+    for (const z of mapPeople(edges,photo,1,1)) for (const p of z.points)
+      assert(p.x>=x && p.x<=x+w && p.y>=y && p.y<=y+h);
+  }
+const alternative=(rect,risk=0)=>({
+  project:{page:{design:{signature:{artFrame:{photo:{rect},window:rect}}}}},
+  quality:{...quality,reviewRisk:risk}
+});
+const top=alternative([0,0,1,.5]),bottom=alternative([0,.5,1,.5]);
+const picks=shortlist([top,top,bottom,alternative([0,0,.4,1],1)],2);
+assert.deepEqual(picks.map(p=>p.project),[top.project,bottom.project]);
+console.log('PASS 原图多人、边缘主体、横竖画幅、识别缺失与同字不同图窗去重');

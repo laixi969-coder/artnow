@@ -94,10 +94,11 @@ export function mountComposer(root, hooks) {
     const card=cards[style], brief=readBrief();
     current = result;
     el('design-compose').textContent=result.quality.warning?'优化排版 · 检查字色反差':'优化排版 · 对比原稿';
-    const fit=result.project.page.design.stats.peopleFit;
+    const {peopleFit:fit,subjectFit}=result.project.page.design.stats;
+    const scene=subjectFit==='saliency' ? '已按主体取景' : subjectFit==='whole' ? '未检测到主体，保留全图' : '未检测到人物';
     note.textContent = avoid.checked ? ({
-      none:'未检测到人物', body:'已避开人物',
-      unavailable:'识别不可用，可在画布画避让区'
+      none:scene, body:'已避开人物',
+      unavailable:subjectFit==='whole' ? '识别不可用，保留全图' : '识别不可用，可在画布画避让区'
     })[fit] : '已关闭';
     note.dataset.warn = String(fit==='unavailable');
     current.preview.setAttribute('aria-label', result.name + '，' + card.name);
@@ -172,7 +173,7 @@ export function mountComposer(root, hooks) {
   });
   async function generate() {
     el('people-control').hidden = !upload || el('asset').value!=='upload';
-    note.textContent = avoid.checked ? '正在识别人物…' : '已关闭';
+    note.textContent = avoid.checked ? '正在识别主体…' : '已关闭';
     note.dataset.warn = 'false';
     const version = ++generation, card = cards[style];
     current = null;
