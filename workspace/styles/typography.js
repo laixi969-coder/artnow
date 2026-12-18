@@ -106,7 +106,8 @@ function fitSlot(ctx, slot, entries, W, H, id, role) {
   while (size >= min - 0.01) {
     ctx.font = slot.weight + ' ' + size + 'px ' + family;
     const rows = entries.flatMap((entry) => {
-      const lines = role === 'date' ? entry.value.split(/\r?\n/) : wrap(ctx, entry.value, box.w);
+      const lines = slot.stack && !slot.lines && /^[\u3400-\u9fff]{2,5}$/.test(entry.value) ? [...entry.value] :
+        role === 'date' ? entry.value.split(/\r?\n/) : wrap(ctx, entry.value, box.w);
       return lines.map((value) => ({ entry, value }));
     });
     const measurements = rows.map(({ value }) => ctx.measureText(value || 'M'));

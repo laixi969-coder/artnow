@@ -609,6 +609,43 @@ function legibility(box, ink, alpha, sample) {
     }
   return [clear / 40, clamp(1 - texture / 10)];
 }
+function intentFit(frame, titles, rows, sample) {
+  const [x, y, w, h] = frame.photo.rect;
+  const [l, t, a, b] = frame.window;
+  const title = titles[0].box;
+  const cx = center(title)[0];
+  const centered = clamp(1 - 4 * Math.abs(cx - l - a / 2));
+  const top = Number(title.y + title.h < t);
+  const below = Number(title.y > t + b);
+  const date = rows.find((r) => r.role === "date");
+  const emphasis = date ? clamp(date.size / 0.1) : 1;
+  const edge = clamp(1 - 5 * Math.abs(x - title.x));
+  const continuity = () => {
+    const seam = mean([0.2, 0.4, 0.6, 0.8].map((f) => {
+      const u = x + w * f;
+      return Math.abs(sample(u, y - 0.02) - sample(u, y + 0.02));
+    }));
+    return clamp(1 - seam * 4);
+  };
+  switch (frame.intent.kind) {
+    case "panorama":
+      return 0.25 * centered + 0.2 * top + 0.15 * w + 0.15 * emphasis + 0.25 * continuity();
+    case "velocity":
+      return 0.35 * below + 0.4 * clamp(title.w / 0.9) + 0.25 * emphasis;
+    case "platter":
+      return 0.45 * centered + 0.25 * below + 0.3 * clamp(1 - 3 * Math.abs(y + h / 2 - 0.4));
+    case "spine":
+      return 0.45 * clamp(titles.length / 4) + 0.3 * Number(title.x + title.w < l) + 0.25 * clamp(h / 0.75);
+    case "folio":
+      return 0.35 * edge + 0.25 * top + 0.4 * clamp(1 - 12 * Math.abs(x - 0.065));
+    case "field":
+      return 0.25 * top + 0.25 * clamp(title.w / 0.86) + 0.2 * w + 0.3 * continuity();
+    case "grid":
+      return 0.3 * edge + 0.3 * top + 0.4 * Number(date && date.box.y < t && date.box.x > title.x + title.w);
+    default:
+      return 1;
+  }
+}
 function inspect(page, sample) {
   var _a, _b, _c, _d;
   const { width: W, height: H, design, copy, color: color2 } = page;
@@ -671,6 +708,10 @@ function inspect(page, sample) {
     const context = clamp(cw * ch / 0.9);
     const prominence = clamp(mean(large.map((r) => r.size)) / target.em);
     relation = 0.45 * scale + 0.25 * style + 0.15 * context + 0.15 * prominence;
+    if (frame.intent) {
+      const match = intentFit(frame, large, rows, sample);
+      relation = 0.36 * relation + 0.64 * match;
+    }
     balance = clamp(1 - Math.hypot(0.42 * cx + 0.58 * (x + w / 2) - 0.5, 0.42 * cy + 0.58 * (y + h / 2) - 0.5) * 1.65);
   }
   const event = ((_d = (_c = design.stats) == null ? void 0 : _c.posterPlan) == null ? void 0 : _d.focus) === "event";
@@ -689,6 +730,7 @@ function inspect(page, sample) {
     parts,
     base: Object.values(parts).reduce((a, b) => a + b, 0),
     vector,
+    ...(frame == null ? void 0 : frame.intent) && { tone: Array.from({ length: 36 }, (_, i) => sample((i % 6 + 0.5) / 6, (Math.floor(i / 6) + 0.5) / 6)) },
     warning: rows.some((r) => r.contrast < rules.review.weakContrast) ? "局部反差偏低，建议检查字色" : ""
   };
 }
@@ -713,12 +755,16 @@ function compositionDistance(item, other) {
     return ((_a = f.photo) == null ? void 0 : _a.rect) || f.window;
   };
   const change = rect2(a).reduce((sum, v, i) => sum + Math.abs(v - rect2(b)[i]), 0);
-  return clamp(0.55 * type2 + 0.75 * change);
+  const tone = item.quality.tone, previous = other.quality.tone;
+  const contrast = tone && previous ? mean(tone.map((v, i) => Math.abs(v - previous[i]))) : 0;
+  return clamp(0.55 * type2 + 0.75 * change + 1.6 * contrast);
 }
 function compositionKey(item) {
+  var _a;
   const signature = item.project.page.design.signature;
   const frame = signature.artFrame;
   if (!(frame == null ? void 0 : frame.photo)) return (frame == null ? void 0 : frame.kind) || signature.styleComposition;
+  if (((_a = frame.intent) == null ? void 0 : _a.kind) === frame.kind) return frame.kind;
   const [x, y, w, h] = frame.photo.rect;
   const title = item.quality.vector.filter((row) => row.role === "title");
   if (title.length > 1 && title.every((row) => row.w < 0.58) && w > 0.8)
@@ -1717,7 +1763,7 @@ function reviewPoster(page, sample, quality, repair = false) {
   const type2 = profile ? profile.label + "方向 · " + profile.reference + " " + profile.example : plan.isHan ? "沿用当前中文字形" : "沿用当前字体搭配";
   const detected = { whole: "保留全图", saliency: "按原图显著区域取景", people: "按人物轮廓取景" }[stats.subjectFit];
   stats.posterReview = {
-    concept: concept.brief,
+    concept: (art == null ? void 0 : art.intent) && art.kind === art.intent.kind ? art.intent.reason : concept.brief,
     visual: [(art == null ? void 0 : art.name) || taste.axes[focus], detected, texture].filter(Boolean).join(" · "),
     type: type2,
     result: risks.join("、") || (sample ? "文字未重叠，反差检查通过" : "未发现层级提醒"),
@@ -2224,6 +2270,13 @@ function projectPhoto({ ratio, box }, area2, aspect, anchor = 0.5) {
   };
 }
 var layouts3 = {
+  panorama: ["天际宽银幕与票根", [0, 0.286, 1, 0.503], 1],
+  velocity: ["横向动作与斜切跑道", [0, 0.208, 1, 0.514], 0.5],
+  platter: ["圆形图版与同心题签", [0.106, 0.106, 0.788, 0.545], 0.5],
+  field: ["延展底色突出产品", [0, 0.238, 1, 0.604], 0.5],
+  grid: ["建筑网格与展期坐标", [0.056, 0.304, 0.944, 0.542], 0.5],
+  spine: ["人像与竖排刊名", [0.257, 0.104, 0.743, 0.796], 0.5],
+  folio: ["自然图版与边注", [0.064, 0.245, 0.872, 0.582], 0.5],
   jacket: ["通栏刊头与侧题签", [0, 0.225, 0.742, 0.775], 1],
   spread: ["横幅下接双栏", [0, 0, 1, 0.548], 1],
   horizon: ["沿上方留白排标题", [0, 0.24, 1, 0.62], 1],
@@ -2245,7 +2298,9 @@ function photoFrame(source, aspect, composition, draw, focus) {
   const first = vertical ? "column" : source.box[1] > 0.1 ? "horizon" : source.lowTitle ? "inset" : source.heavy ? "band" : "strip";
   const index = kinds.indexOf(first);
   [kinds[0], kinds[index]] = [kinds[index], kinds[0]];
-  const kind = composition === "native" ? kinds[draw % kinds.length] : composition;
+  const intent = source.intent;
+  const explore = composition === "native" && intent && (draw === 6 || draw === 10);
+  const kind = explore ? intent.kind : composition === "native" ? kinds[draw % kinds.length] : composition;
   const [name, area2, anchor] = layouts3[kind];
   const placement2 = projectPhoto(source, area2, aspect, anchor);
   if (kind === "horizon") {
@@ -2253,7 +2308,8 @@ function photoFrame(source, aspect, composition, draw, focus) {
     placement2.photo.rect[1] -= shift;
     placement2.window[1] -= shift;
   }
-  return { kind, name, focus, source: "photo", variant: Math.floor(draw / kinds.length), ...placement2 };
+  const variant = explore ? Number(draw === 10) : Math.floor(draw / kinds.length);
+  return { kind, name, focus, source: "photo", variant, ...placement2, ...intent && { intent } };
 }
 function drawPhoto(ctx, image, card, frame) {
   const { width: W, height: H } = ctx.canvas;
@@ -2261,14 +2317,102 @@ function drawPhoto(ctx, image, card, frame) {
   ctx.fillStyle = card.paper;
   ctx.fillRect(0, 0, W, H);
   const [x, y, w, h] = pixels(frame.photo.rect, W, H);
-  ctx.drawImage(image, ...pixels(frame.photo.crop, image.width, image.height), x, y, w, h);
-  if (frame.kind === "horizon") {
-    const fade = ctx.createLinearGradient(0, y, 0, frame.window[1] * H);
-    fade.addColorStop(0, card.paper);
-    fade.addColorStop(1, card.paper + "00");
-    ctx.fillStyle = fade;
-    ctx.fillRect(x, y, w, frame.window[1] * H - y);
+  const { kind, intent } = frame;
+  const fill = (color2, x2, y2, w2, h2) => {
+    ctx.fillStyle = color2;
+    ctx.fillRect(x2 * W, y2 * H, w2 * W, h2 * H);
+  };
+  const line2 = (color2, x1, y1, x2, y2, weight = 2e-3) => {
+    ctx.beginPath();
+    ctx.moveTo(x1 * W, y1 * H);
+    ctx.lineTo(x2 * W, y2 * H);
+    ctx.lineWidth = W * weight;
+    ctx.strokeStyle = color2;
+    ctx.stroke();
+  };
+  const fade = (color2, start, end) => {
+    const gradient2 = ctx.createLinearGradient(0, start, 0, end);
+    gradient2.addColorStop(0, color2);
+    gradient2.addColorStop(1, color2 + "00");
+    ctx.fillStyle = gradient2;
+    ctx.fillRect(x, start, w, end - start);
+  };
+  const [, top, , height] = frame.window;
+  if (kind === "field" || kind === "panorama") {
+    fill(intent.sky, 0, 0, 1, 1);
+    fill(intent.floor || card.paper, 0, (y + h) / H, 1, 1);
   }
+  const cut = Math.max(0, Math.min(0.112, top - y / H - 0.014, (y + h) / H - top - height - 0.014));
+  ctx.save();
+  if (kind === "velocity") {
+    ctx.beginPath();
+    ctx.moveTo(0, y + cut * H);
+    ctx.lineTo(W, y);
+    ctx.lineTo(W, y + h - cut * H);
+    ctx.lineTo(0, y + h);
+    ctx.closePath();
+    ctx.clip();
+  }
+  if (kind === "platter") {
+    ctx.beginPath();
+    ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    ctx.clip();
+  }
+  ctx.drawImage(image, ...pixels(frame.photo.crop, image.width, image.height), x, y, w, h);
+  ctx.restore();
+  if (kind === "field" || kind === "panorama") {
+    if (top * H - y > 1) fade(intent.sky, y, top * H);
+    if (kind === "field" && y + h - (top + height) * H > 1) fade(intent.floor, y + h, (top + height) * H);
+    if (kind === "panorama") {
+      const seam = 0.815;
+      fill(card.paper, 0, seam, 1, 1 - seam);
+      for (let i = 0; i < 34; i++) fill(intent.sky, (i + 0.25) / 34, seam + 0.01, 0.015, 8e-3);
+      for (let i = 0; i < 12; i++) fill(intent.sky, 0.625, 0.841 + i * 0.013, 2e-3, 6e-3);
+      line2(card.paper, 0.445, 0.105, 0.555, 0.105, 3e-3);
+    } else {
+      fill(card.paper, 0.05, 0.851, 0.9, 4e-3);
+      if (top + height < 0.772)
+        for (let i = 0; i < 6; i++) line2(card.paper, 0.816 + i * 0.022, 0.81, 0.835 + i * 0.022, 0.782, 9e-3);
+    }
+  }
+  if (kind === "velocity") {
+    const edge = y / H;
+    for (let j = 0; j < 3; j++) {
+      const offset = 0.012 + j * 0.014;
+      line2(card.accent, 0, edge + cut - offset, 1, edge - offset, j === 0 ? 0.01 : 3e-3);
+    }
+    line2(card.accent, 0, (y + h) / H + 9e-3, 1, (y + h) / H - cut + 9e-3, 7e-3);
+  }
+  if (kind === "platter") {
+    for (const offset of [0.012, 0.022]) {
+      ctx.beginPath();
+      ctx.ellipse(x + w / 2, y + h / 2, w / 2 + offset * W, h / 2 + offset * W, 0, 0, Math.PI * 2);
+      ctx.lineWidth = W * (offset < 0.02 ? 3e-3 : 1e-3);
+      ctx.strokeStyle = card.accent;
+      ctx.stroke();
+    }
+    line2(card.accent, 0.061, 0.883, 0.938, 0.883);
+  }
+  if (kind === "grid") {
+    line2(card.ink, 0.056, 0.282, 0.95, 0.282, 5e-3);
+    line2(card.accent, 0.659, 0, 0.659, 0.302);
+    for (let i = 0; i < 25; i++) fill(card.ink, 0.057 + i * 0.037, 0.862, 2e-3, i % 4 ? 6e-3 : 0.016);
+    fill(card.accent, 0.056, 0.258, 0.025, 0.019);
+  }
+  if (kind === "spine") {
+    line2(card.accent, 0.041, 0.089, 0.956, 0.089);
+    line2(card.accent, 0.041, 0.903, 0.956, 0.903);
+  }
+  if (kind === "folio") {
+    line2(card.ink, 0.064, 0.209, 0.936, 0.209, 3e-3);
+    line2(card.ink, 0.064, 0.916, 0.936, 0.916, 1e-3);
+    for (const a of [x, x + w]) for (const b of [y, y + h]) {
+      const dx = a === x ? -1 : 1, dy = b === y ? -1 : 1;
+      line2(card.accent, a / W, b / H, a / W + dx * 0.02, b / H);
+      line2(card.accent, a / W, b / H, a / W, b / H + dy * 0.015);
+    }
+  }
+  if (kind === "horizon") fade(card.paper, y, top * H);
   ctx.fillStyle = card.accent;
   if (frame.kind === "jacket") ctx.fillRect(0.77 * W, 0.5 * H, 0.18 * W, 5e-3 * H);
   if (frame.kind === "spread") {
@@ -2310,11 +2454,61 @@ function savedFrame(previous, draw) {
   return { ...frame, variant: ((frame.variant || 0) + draw - previous.styleDraw) % 5 };
 }
 function frameCard(card, frame) {
+  var _a;
   const event = frame.focus === "event";
   const slot2 = (x, y, w, h, em, align = "left", color2 = "ink") => ({ x, y, w, h, em, align, color: color2, natural: true });
   const center2 = (y, h, em) => slot2(0.075, y, 0.85, h, em, "center");
   let title, zh, brand = slot2(0.06, 0.043, 0.88, 0.04, 0.024), note2 = slot2(0.06, 0.914, 0.57, 0.066, 0.03), date = slot2(0.65, 0.907, 0.29, 0.066, event ? 0.067 : 0.022, "right");
   switch (frame.kind) {
+    case "panorama":
+      brand = slot2(0.1, 0.048, 0.8, 0.043, 0.03, "center");
+      title = slot2(0.037, 0.135, 0.926, 0.161, 0.201, "center");
+      zh = center2(0.305, 0.051, 0.041);
+      note2 = slot2(0.055, 0.874, 0.524, 0.066, 0.042, "left", "light");
+      date = slot2(0.668, 0.861, 0.29, 0.09, 0.096, "center", "light");
+      break;
+    case "velocity":
+      brand = slot2(0.047, 0.038, 0.52, 0.044, 0.029);
+      date = slot2(0.58, 0.031, 0.37, 0.1, 0.099, "right", "accent");
+      note2 = slot2(0.048, 0.114, 0.68, 0.047, 0.034);
+      title = slot2(0.033, 0.759, 0.936, 0.152, 0.226);
+      zh = slot2(0.045, 0.92, 0.91, 0.06, 0.048);
+      break;
+    case "platter":
+      brand = center2(0.038, 0.037, 0.026);
+      title = center2(0.7, 0.116, 0.155);
+      zh = center2(0.84, 0.047, 0.042);
+      note2 = slot2(0.062, 0.917, 0.6, 0.055, 0.032);
+      date = slot2(0.667, 0.9, 0.271, 0.07, 0.074, "right", "accent");
+      break;
+    case "field":
+      title = slot2(0.044, 0.031, 0.912, 0.149, 0.218, "left", "light");
+      zh = slot2(0.054, 0.21, 0.82, 0.04, 0.036, "left", "light");
+      brand = slot2(0.05, 0.873, 0.45, 0.045, 0.031, "left", "light");
+      note2 = slot2(0.05, 0.93, 0.55, 0.045, 0.032, "left", "light");
+      date = slot2(0.58, 0.874, 0.38, 0.09, 0.111, "right", "light");
+      break;
+    case "grid":
+      title = slot2(0.05, 0.045, 0.595, 0.178, 0.148);
+      zh = slot2(0.056, 0.237, 0.57, 0.047, 0.034);
+      date = slot2(0.684, 0.048, 0.262, 0.093, 0.091, "right", "accent");
+      brand = slot2(0.687, 0.184, 0.258, 0.078, 0.028);
+      note2 = slot2(0.065, 0.896, 0.85, 0.058, 0.045);
+      break;
+    case "spine":
+      title = { ...slot2(0.033, 0.124, 0.195, 0.614, 0.18, "center"), stack: true };
+      zh = slot2(0.03, 0.784, 0.201, 0.104, 0.037, "center");
+      brand = slot2(0.045, 0.037, 0.9, 0.045, 0.032);
+      note2 = slot2(0.05, 0.926, 0.49, 0.049, 0.036);
+      date = slot2(0.61, 0.914, 0.34, 0.067, 0.064, "right", "accent");
+      break;
+    case "folio":
+      title = slot2(0.059, 0.038, 0.66, 0.114, 0.157);
+      zh = slot2(0.065, 0.165, 0.59, 0.042, 0.032);
+      date = slot2(0.74, 0.051, 0.195, 0.057, 0.049, "right", "accent");
+      note2 = slot2(0.063, 0.85, 0.874, 0.054, 0.043);
+      brand = slot2(0.063, 0.937, 0.88, 0.034, 0.024);
+      break;
     case "jacket":
       title = slot2(0.041, 0.037, 0.918, 0.147, 0.22);
       zh = slot2(0.047, 0.18, 0.9, 0.038, 0.034);
@@ -2426,7 +2620,12 @@ function frameCard(card, frame) {
       zh = slot2(0.06, 0.79, 0.88, 0.061, 0.051);
       break;
   }
-  if (frame.photo && frame.variant) {
+  if (frame.photo && frame.variant && ((_a = frame.intent) == null ? void 0 : _a.kind) === frame.kind) {
+    for (const line2 of [title, zh]) {
+      line2.align = line2.align === "center" ? "left" : "center";
+      line2.em *= 0.91;
+    }
+  } else if (frame.photo && frame.variant) {
     for (const line2 of [title, zh]) line2.align = frame.variant === 1 ? "center" : "right";
   } else if (frame.variant) {
     const align = ["left", "center", "right", "left", "center"][frame.variant];
@@ -2677,7 +2876,7 @@ function fitSlot(ctx, slot2, entries, W, H, id, role) {
   while (size2 >= min - 0.01) {
     ctx.font = slot2.weight + " " + size2 + "px " + family;
     const rows = entries.flatMap((entry) => {
-      const lines = role === "date" ? entry.value.split(/\r?\n/) : wrap(ctx, entry.value, box.w);
+      const lines = slot2.stack && !slot2.lines && /^[\u3400-\u9fff]{2,5}$/.test(entry.value) ? [...entry.value] : role === "date" ? entry.value.split(/\r?\n/) : wrap(ctx, entry.value, box.w);
       return lines.map((value) => ({ entry, value }));
     });
     const measurements = rows.map(({ value }) => ctx.measureText(value || "M"));

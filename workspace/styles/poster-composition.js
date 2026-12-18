@@ -44,6 +44,55 @@ export function frameCard(card, frame) {
   let title, zh, brand=slot(.06,.043,.88,.04,.024),
     note=slot(.06,.914,.57,.066,.03), date=slot(.65,.907,.29,.066,event ? .067 : .022,'right');
   switch(frame.kind) {
+    case 'panorama':
+      brand=slot(.1,.048,.8,.043,.03,'center');
+      title=slot(.037,.135,.926,.161,.201,'center');
+      zh=center(.305,.051,.041);
+      note=slot(.055,.874,.524,.066,.042,'left','light');
+      date=slot(.668,.861,.29,.09,.096,'center','light');
+      break;
+    case 'velocity':
+      brand=slot(.047,.038,.52,.044,.029);
+      date=slot(.58,.031,.37,.1,.099,'right','accent');
+      note=slot(.048,.114,.68,.047,.034);
+      title=slot(.033,.759,.936,.152,.226);
+      zh=slot(.045,.92,.91,.06,.048);
+      break;
+    case 'platter':
+      brand=center(.038,.037,.026);
+      title=center(.7,.116,.155);
+      zh=center(.84,.047,.042);
+      note=slot(.062,.917,.6,.055,.032);
+      date=slot(.667,.9,.271,.07,.074,'right','accent');
+      break;
+    case 'field':
+      title=slot(.044,.031,.912,.149,.218,'left','light');
+      zh=slot(.054,.21,.82,.04,.036,'left','light');
+      brand=slot(.05,.873,.45,.045,.031,'left','light');
+      note=slot(.05,.93,.55,.045,.032,'left','light');
+      date=slot(.58,.874,.38,.09,.111,'right','light');
+      break;
+    case 'grid':
+      title=slot(.05,.045,.595,.178,.148);
+      zh=slot(.056,.237,.57,.047,.034);
+      date=slot(.684,.048,.262,.093,.091,'right','accent');
+      brand=slot(.687,.184,.258,.078,.028);
+      note=slot(.065,.896,.85,.058,.045);
+      break;
+    case 'spine':
+      title={...slot(.033,.124,.195,.614,.18,'center'),stack:true};
+      zh=slot(.03,.784,.201,.104,.037,'center');
+      brand=slot(.045,.037,.9,.045,.032);
+      note=slot(.05,.926,.49,.049,.036);
+      date=slot(.61,.914,.34,.067,.064,'right','accent');
+      break;
+    case 'folio':
+      title=slot(.059,.038,.66,.114,.157);
+      zh=slot(.065,.165,.59,.042,.032);
+      date=slot(.74,.051,.195,.057,.049,'right','accent');
+      note=slot(.063,.85,.874,.054,.043);
+      brand=slot(.063,.937,.88,.034,.024);
+      break;
     case 'jacket':
       title=slot(.041,.037,.918,.147,.22);
       zh=slot(.047,.18,.9,.038,.034);
@@ -155,7 +204,12 @@ export function frameCard(card, frame) {
       zh=slot(.06,.79,.88,.061,.051);
       break;
   }
-  if (frame.photo && frame.variant) {
+  if (frame.photo && frame.variant && frame.intent?.kind===frame.kind) {
+    for(const line of [title,zh]) {
+      line.align=line.align==='center' ? 'left' : 'center';
+      line.em*=.91;
+    }
+  } else if (frame.photo && frame.variant) {
     for(const line of [title,zh]) line.align=frame.variant===1?'center':'right';
   } else if (frame.variant) {
     const align=['left','center','right','left','center'][frame.variant];

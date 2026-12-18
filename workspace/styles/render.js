@@ -1,3 +1,4 @@
+import { photoIntent } from './photo-intent.js';
 import { mapPeople, subjectBox } from './photo-frame.js';
 import { paintComposition } from './poster-composition.js';
 import { reviewPoster } from './poster-review.js';
@@ -186,6 +187,15 @@ export async function prepareStyle({
     lowTitle:card.title.y>.5, heavy:card.title.em>.18,
     ratio:img.width/img.height, box:subjectBox(original?.zones || [],original?.subjects || [])
   };
+  if (photo && original && (original.zones.length || original.subjects?.length) && W/H>=.62 && W/H<=.82) {
+    const size=80;
+    if (!analysis.pixels) {
+      const small=makeCanvas(size,size).getContext('2d');
+      small.drawImage(img,0,0,size,size);
+      analysis.pixels=small.getImageData(0,0,size,size).data;
+    }
+    photo.intent=photoIntent(photo,original.zones,copy,analysis.pixels,size);
+  }
   const plate = !photo && artwork(style, card, pw, ph, img, {
     generatedPlate,
     asset,

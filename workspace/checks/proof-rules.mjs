@@ -119,3 +119,32 @@ const top=alternative([0,0,1,.5]),bottom=alternative([0,.5,1,.5]);
 const picks=shortlist([top,top,bottom,alternative([0,0,.4,1],1)],2);
 assert.deepEqual(picks.map(p=>p.project),[top.project,bottom.project]);
 console.log('PASS 原图多人、边缘主体、横竖画幅、识别缺失与同字不同图窗去重');
+
+// Same photo and style, different use. An unrelated topic or conflicting
+// subject geometry must keep the original alternatives available.
+const {photoIntent}=await import('../site/styles/photo-intent.js');
+const pixels=new Uint8ClampedArray(32*32*4);
+const scene=(note,box,rgba=pixels,people=[])=>{
+  const source={ratio:1.5,box};
+  source.intent=photoIntent(source,people,{title:'破晓',note},rgba,32);
+  const choose=mode=>photoFrame(source,.75,mode,6,'title');
+  assert.equal(choose('catalog').kind,'catalog');
+  return choose('native');
+};
+const wide=[0,.25,1,.45];
+const film=scene('毕业放映',wide);
+const race=scene('田径比赛',wide);
+assert.notEqual(film.name,race.name);
+assert.notDeepEqual(film.photo.rect,race.photo.rect);
+for(const [note,box] of [['田径比赛',[0,.05,1,.94]],['毕业放映',[0,0,1,.65]]])
+  assert.equal(scene(note,box).kind,scene('随笔',box).kind);
+const fruit=new Uint8ClampedArray(pixels);
+for(let i=0;i<32*32;i++)
+  if(Math.hypot((i%32-15.5)/10,(Math.floor(i/32)-15.5)/14)<1)
+    fruit.set([205,50,15,255],4*i);
+const still=[.16,.02,.68,.96];
+assert.equal(scene('周末料理',still,fruit).kind,'platter');
+assert.notEqual(scene('周末料理',still,pixels).kind,'platter');
+assert.notEqual(scene('周末料理',still,fruit,edges).kind,'platter');
+assert.notEqual(scene('周末料理',[0,.02,.68,.96],fruit).kind,'platter');
+console.log('PASS 相同取景按主题选构图，边缘人物、偏心主体与不明确的轮廓禁止圆裁');

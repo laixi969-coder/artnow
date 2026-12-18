@@ -50,6 +50,40 @@ export function legibility(box, ink, alpha, sample) {
   return [clear / 40, clamp(1 - texture / 10)];
 }
 
+// Judge the visible relationship, including the result of fitting and
+// reflow. A direction alone never overrides a failed legibility check.
+function intentFit(frame, titles, rows, sample) {
+  const [x,y,w,h]=frame.photo.rect;
+  const [l,t,a,b]=frame.window;
+  const title=titles[0].box;
+  const cx=center(title)[0];
+  const centered=clamp(1-4*Math.abs(cx-l-a/2));
+  const top=Number(title.y+title.h<t);
+  const below=Number(title.y>t+b);
+  const date=rows.find(r=>r.role==='date');
+  const emphasis=date ? clamp(date.size/.1) : 1;
+  const edge=clamp(1-5*Math.abs(x-title.x));
+  // A title can continue the sky or a studio backdrop only when the
+  // rendered boundary is quiet. Compare both sides, ignoring any text.
+  const continuity=()=>{
+    const seam=mean([.2,.4,.6,.8].map(f=>{
+      const u=x+w*f;
+      return Math.abs(sample(u,y-.02)-sample(u,y+.02));
+    }));
+    return clamp(1-seam*4);
+  };
+  switch (frame.intent.kind) {
+    case 'panorama': return .25*centered+.2*top+.15*w+.15*emphasis+.25*continuity();
+    case 'velocity': return .35*below+.4*clamp(title.w/.9)+.25*emphasis;
+    case 'platter': return .45*centered+.25*below+.3*clamp(1-3*Math.abs(y+h/2-.4));
+    case 'spine': return .45*clamp(titles.length/4)+.3*Number(title.x+title.w<l)+.25*clamp(h/.75);
+    case 'folio': return .35*edge+.25*top+.4*clamp(1-12*Math.abs(x-.065));
+    case 'field': return .25*top+.25*clamp(title.w/.86)+.2*w+.3*continuity();
+    case 'grid': return .3*edge+.3*top+.4*Number(date && date.box.y<t && date.box.x>title.x+title.w);
+    default: return 1;
+  }
+}
+
 export function inspect(page, sample) {
   const { width: W, height: H, design, copy, color } = page;
   const rows = [],
@@ -126,6 +160,10 @@ export function inspect(page, sample) {
     const context=clamp(cw*ch/.90);
     const prominence=clamp(mean(large.map(r=>r.size))/target.em);
     relation=.45*scale+.25*style+.15*context+.15*prominence;
+    if (frame.intent) {
+      const match=intentFit(frame,large,rows,sample);
+      relation=.36*relation+.64*match;
+    }
     balance=clamp(1-Math.hypot(.42*cx+.58*(x+w/2)-.5,.42*cy+.58*(y+h/2)-.5)*1.65);
   }
   const event = design.stats?.posterPlan?.focus==='event';
@@ -145,6 +183,8 @@ export function inspect(page, sample) {
     parts,
     base: Object.values(parts).reduce((a, b) => a + b, 0),
     vector,
+    ...(frame?.intent && {tone:Array.from({length:36},(_,i)=>
+      sample((i%6+.5)/6,(Math.floor(i/6)+.5)/6))}),
     warning: rows.some((r) => r.contrast < rules.review.weakContrast) ? '局部反差偏低，建议检查字色' : '',
   };
 }
@@ -185,13 +225,18 @@ function compositionDistance(item, other) {
   if (!a || !b) return Math.max(.55,type);
   const rect=f=>f.photo?.rect || f.window;
   const change=rect(a).reduce((sum,v,i)=>sum+Math.abs(v-rect(b)[i]),0);
-  return clamp(.55*type+.75*change);
+  // Compare the actual rendered plate. Edge-to-edge color or a mask may
+  // change the picture substantially without moving its bounding box.
+  const tone=item.quality.tone, previous=other.quality.tone;
+  const contrast=tone && previous ? mean(tone.map((v,i)=>Math.abs(v-previous[i]))) : 0;
+  return clamp(.55*type+.75*change+1.6*contrast);
 }
 
 function compositionKey(item) {
   const signature=item.project.page.design.signature;
   const frame=signature.artFrame;
   if (!frame?.photo) return frame?.kind || signature.styleComposition;
+  if (frame.intent?.kind===frame.kind) return frame.kind;
   const [x,y,w,h]=frame.photo.rect;
   // A compact stacked headline opposite a caption column reads differently
   // from a line running the width of the picture, even on the same axis.
