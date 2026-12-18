@@ -115,6 +115,19 @@ async function run() {
       const filmPage=poster.preparePlate(canvas,film,editor.image).project.page
       check(filmPage.design.groups[0].items[0].family!==eventPage.design.groups[0].items[0].family,'title font changed')
       check(filmPage.design.stats.posterPlan.focus==='cinema' && dateSize(filmPage)===dateSize(oldPage),'same date, different purpose')
+      check(eventPage.design.signature.artFrame && filmPage.design.signature.artFrame &&
+        eventPage.design.signature.artFrame.window[1]!==filmPage.design.signature.artFrame.window[1],'image follows brief')
+      const legacy=poster.preparePlate(canvas,{...eventDoc,artDirection:undefined},editor.image)
+      check(!legacy.project.page.design.signature.artFrame,'old draft re-cropped')
+      const verse={...eventDoc,style:'type',fields:{title:'海与浪风与光我与你',zh:'YOU AND THE SEA',note:'海边朗读会',date:'04.21'}}
+      check(await editor.commit(verse,'reset'),'verse')
+      const winner=poster.proofs(canvas,verse,editor.image)[0]
+      for(const draw of [0,winner.draw]) {
+        const result=poster.preparePlate(canvas,{...verse,draw},editor.image)
+        const lines=result.project.page.design.groups[0].items.map(i=>i.value)
+        check(lines.join('/')==='海与浪/风与光/我与你','lost parallel clauses in proof')
+        check(!result.quality.error,'verse proof invalid')
+      }
       // Render the same busy crop as a flexible picture and a fixed full-bleed plate.
       const photo = wx.createOffscreenCanvas({type:'2d',width:1080,height:1440})
       const tiles=photo.getContext('2d')

@@ -130,9 +130,9 @@ Page({
   render(doc, image = this.image) {
     const candidate = layout(this.canvas.getContext('2d'), doc)
     if (this.canvas.height !== sizeOf(doc).height) this.canvas.height=sizeOf(doc).height
-    paint(this.canvas, doc, image, candidate)
-    this.groups = candidate.project.page.design.groups
-    return candidate.project.page.design.stats
+    const result=paint(this.canvas, doc, image, candidate)
+    this.groups = result.project.page.design.groups
+    return result.project.page.design.stats
   },
   async commit(doc, mode = 'edit') {
     if (!this.canvas || this.loading || this.closed) return false
@@ -192,7 +192,7 @@ Page({
     const { key, value } = e.currentTarget.dataset
     const doc = this.data.doc
     if (doc[key] === value && !(key === 'photo' && doc.artwork)) return
-    const patch = key === 'style' || key === 'composition' ? { draw: 0, autoLayout: true, posterSkills:true } : {}
+    const patch = key === 'style' || key === 'composition' ? { draw: 0, autoLayout: true, posterSkills:true, artDirection:true } : {}
     if (key === 'photo') patch.artwork = ''
     if (['style','photo','composition'].includes(key)) patch.fullBleed=false
     const next={ ...(key==='style'?release(doc):doc), ...patch, [key]: value }
@@ -202,7 +202,7 @@ Page({
   draw() {
     try {
       const doc = this.data.doc
-      const next={ ...release(doc), autoLayout:true, posterSkills:true }
+      const next={ ...release(doc), autoLayout:true, posterSkills:true, artDirection:true }
       this.commit({ ...next, draw: nextDraw(this.canvas.getContext('2d'), next) })
     } catch (error) { toast(error.message) }
   },

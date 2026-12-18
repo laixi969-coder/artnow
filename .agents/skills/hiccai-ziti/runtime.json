@@ -1,4 +1,5 @@
 {
+  "parallelJoiners": ["与","和","及"],
   "profiles": {
     "soft":{"style":"S013-A","face":"kuaile","weight":400,"label":"圆体"},
     "ink":{"style":"S016-A","face":"kai","weight":400,"label":"楷体"},

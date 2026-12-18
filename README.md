@@ -14,8 +14,10 @@ ARTNOW 是一个本地海报工作台。你可以编辑中英文案、导入参�
 
 桌面工作台和小程序在本地完成五项判断，无需启动 Codex、安装个人技能或连接模型。桌面端在「视觉风格」预览下展开「查看本稿的设计判断」，小程序在「文案」点「设计判断」。[查看音乐节海报实测](docs/poster-skills.png)。
 
+[查看七组创意构图对照](docs/poster-composition.jpg)。从「风格原版」生成竖版海报时，ArtNow 会按题材、素材和实测字框试排图窗。比如同一张插画可以给片名留出天空，活动稿可以把日期单独排在色带中。只有确认不越界、不遮挡且文字可读才采用。指定图录、封面或特写时保留选择。智能首选还会检查主副标题是否被图片隔开、并列短句是否被拆散。
+
 1. [海报创意](.agents/skills/hiccai-poster/runtime.json)根据标题、文案关键词和构图确定重点。比如音乐节优先照顾活动名和日期。
-2. [视觉审美](.agents/skills/hiccai-visual-taste/runtime.json)按题材选择标题间距和对齐方式，取样判断背景是否杂乱。
+2. [视觉审美](.agents/skills/hiccai-visual-taste/runtime.json)结合题材和素材选择图窗、对齐轴与标题间距，取样判断背景是否杂乱。
 3. [中文字形](.agents/skills/hiccai-ziti/runtime.json)用现有可编辑字体试排中文标题，命中原字样时尝试案例分行。保留手选搭配，不自动生成手写字图片。
 4. [视觉排版](.agents/skills/hiccai-layout/runtime.json)按位置、反差和可用空间选择[七类手法及变体](.agents/skills/hiccai-layout/references/variations.md)。无需修改时保留原版。
 5. [海报评审](.agents/skills/hiccai-poster-taste/runtime.json)复查可读性，必要时尝试放大活动日期或收小副标题。通过边界、重叠与反差检查才应用，智能选稿优先展示风险更少的稿件。

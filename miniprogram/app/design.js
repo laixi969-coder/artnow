@@ -12,7 +12,7 @@ function prepare(doc,image) {
   const {project:{page},quality}=preparePlate(canvas,doc,image)
   page.design.groups=page.design.groups.map((g,id)=>({...g,id}))
   const context=canvasContext(page,canvas)
-  const frame=!doc.fullBleed && (compositionFrames[doc.composition] ||
+  const frame=!page.design.signature.artFrame && !doc.fullBleed && (compositionFrames[doc.composition] ||
     (doc.style==='editorial' && editorialLayout().image))
   if(frame) {
     const [x,y,w,h]=frame
@@ -34,7 +34,7 @@ async function optimize({doc,context,ctx},options,ai={}) {
   const result=await compose(context,method,{...options,target:chosen?.id},ai)
   let next=doc
   if(result.doc) {
-    next=placeRows(doc,result,options)
+    next=placeRows(doc,result,{...options,artFrame:context.page.design.signature.artFrame})
     const {quality}=layout(ctx,next)
     if(quality.error)throw Error(quality.error+'，请移动独立层或调整构图。')
   } else {

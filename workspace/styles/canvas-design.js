@@ -27,8 +27,10 @@ function obstacles(page, keep, reservePhoto = true) {
   const { width: w, height: h, design } = page;
   const areas = (page.zones || []).filter((z) => z.points?.length >= 3).map(bounds);
   for (const g of keep) if (!g.ground && !g.underlay && !g.hidden && g.bounds) areas.push(extent(g));
-  // The native editorial plate contains a dedicated image window.
-  if (
+  if (reservePhoto && design.signature?.artFrame) {
+    const [x,y,a,b]=design.signature.artFrame.window;
+    areas.push({x:x*w,y:y*h,w:a*w,h:b*h});
+  } else if (
     reservePhoto &&
     design.signature?.styleId === 'editorial' &&
     design.signature.styleComposition === 'native' &&

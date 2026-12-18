@@ -1,3 +1,4 @@
+import { paintComposition } from './poster-composition.js';
 import { reviewPoster } from './poster-review.js';
 import { finishLayout, paintTreatment } from './visual-layout.js';
 import { cards } from './cards.js';
@@ -191,11 +192,28 @@ export async function prepareStyle({
   const background = plate.toDataURL('image/webp', 0.96);
   const detected = avoidPeople && asset && asset !== 'sample' ? await detectPeople(plate, W, H) : [];
   const zones = [...(detected || []), ...(fixed?.zones || [])];
-  const sample = sampleBackground(plate, card.paper);
+  const baseSample = sampleBackground(plate, card.paper);
   const ctx = makeCanvas(1, 1).getContext('2d');
 
-  function candidate(draw, placements) {
-    const design = typeset(ctx, style, prepared, W, H, seed, undefined, draw, composition, typeStyle, !fixed && !placements?.zh && !placements?.title, !fixed);
+  const source = !fixed && !zones.length && detected && img && !generatedPlate && effect==='none' &&
+    (asset==='sample' ? 'sample' : avoidPeople ? 'photo' : null);
+  function candidate(draw, placements, reframe=source) {
+    let design;
+    try {
+      design=typeset(ctx, style, prepared, W, H, seed, undefined, draw, composition, typeStyle,
+        !fixed && !placements?.zh && !placements?.title, !fixed, reframe);
+    }
+    catch(err) {
+      if(!reframe || !(err instanceof RangeError)) throw err;
+      return candidate(draw,placements,null);
+    }
+    const frame=design.signature.artFrame;
+    let surface=plate, sample=baseSample;
+    if (frame) {
+      surface=makeCanvas(pw,ph);
+      paintComposition(surface.getContext('2d'),img,style,card,frame);
+      sample=sampleBackground(surface,card.paper);
+    }
     const grid = design.grid;
     for (const group of design.groups) {
       const pos = placements?.[group.roles[0]];
@@ -241,7 +259,7 @@ export async function prepareStyle({
       copyOwned: core.filter((k) => copy[k]),
       paper: card.paper,
       color: textColor || { mode: 'custom', hex: card.ink, alpha: 1 },
-      image: background,
+      image: frame ? surface.toDataURL('image/webp',.96) : background,
       zones: zones || [],
       design,
       edition: 1,
@@ -255,13 +273,13 @@ export async function prepareStyle({
         },
       },
     };
-    const art = fixed || zones.length || placements && Object.keys(placements).length ||
+    const art = frame || fixed || zones.length || placements && Object.keys(placements).length ||
       composition !== 'native' ? null : !asset ? 'type' : asset === 'sample' ? null :
       generatedPlate ? 'bleed' : ['fashion','cinema','surreal'].includes(style) ? 'photo' : null;
     const {plan} = finishLayout(page, sample, {
       art, fixedInk: g => textColor || colors.ink || colors.accent && g.items[0].color === colors.accent,
     });
-    let surface = plate, read = sample;
+    let read = sample;
     if (plan) {
       surface = makeCanvas(pw, ph);
       const ctx = surface.getContext('2d');
@@ -282,6 +300,8 @@ export async function prepareStyle({
       favorites: [],
     };
     const quality=reviewPoster(page,read,inspect(page,read),!fixed && !plan && !placements);
+    if (frame && (quality.error || quality.reviewRisk))
+      return candidate(draw,placements,null);
     return { project, style, name, paint, sample: read, quality };
   }
   return candidate;

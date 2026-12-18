@@ -59,3 +59,24 @@ assert.equal(blocked.design.groups[2].items[0].fontSize,20);
 const ranked=shortlist([{project:{page:blocked},quality:risk},{project:{page:clean},quality}],1);
 assert.equal(ranked[0].project.page,clean);
 console.log('PASS 离线起稿、创意与字形、构图间距、审稿修正、保护层与优先选稿');
+
+// A high novelty score must not win back a broken parallel clause.
+function reading(lines) {
+  const page=event();
+  const title=lines.join('');
+  page.copy.title=title;
+  page.design.stats.posterPlan=posterPlan(page.copy,'type','native');
+  const lead=page.design.groups[0];
+  lead.items=lines.map((value,i)=>({...text('title',50,50+i*80,300,70).items[0],value}));
+  lead.bounds.h=lines.length*80;
+  return {project:{page},quality:review(page)};
+}
+const verse=reading(['山与川','日与月','你与我']);
+const broken=reading(['山与川日与','月你与我']);
+assert.ok(!verse.quality.error && !broken.quality.error);
+assert.ok(broken.quality.reviewRisk>verse.quality.reviewRisk);
+assert.equal(shortlist([broken,verse],1)[0].project.page,verse.project.page);
+const crossed=event();
+crossed.design.signature.artFrame={window:[.04,.02,.4,.23]};
+assert.ok(review(crossed).reviewRisk>quality.reviewRisk);
+console.log('PASS 陌生并列标题保留整句，压住主图的稿件降级');

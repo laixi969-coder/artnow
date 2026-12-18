@@ -1,3 +1,4 @@
+import { chooseFrame, frameCard, joinFrame, savedFrame } from './poster-composition.js';
 import { posterPlan, plannedCard } from './poster-plan.js';
 import { fitHeadings } from './visual-layout.js';
 import { breakLines, columnWidth } from './line-break.js';
@@ -58,7 +59,7 @@ function fitSlot(ctx, slot, entries, W, H, id, role) {
     const normal=fitSlot(ctx,plain,entries,W,H,id,role);
     try {
       const source=fitSlot(ctx,plain,[{...entries[0],value:slot.lines}],W,H,id,role);
-      if (source.length===slot.lines.split('\n').length && source[0].fontSize>=normal[0].fontSize*.85) return source;
+      if (source.length===slot.lines.split('\n').length && source[0].fontSize>=normal[0].fontSize*(slot.composed ? .68 : .85)) return source;
     } catch (e) { if (!(e instanceof RangeError)) throw e; }
     return normal;
   }
@@ -108,7 +109,7 @@ function fitSlot(ctx, slot, entries, W, H, id, role) {
       return lines.map((value) => ({ entry, value }));
     });
     const measurements = rows.map(({ value }) => ctx.measureText(value || 'M'));
-    const step = size * (role === 'title' ? (id === 'type' ? 0.91 : 0.99) : 1.2);
+    const step = size * (slot.composed && role==='title' ? 1.04 : role === 'title' ? (id === 'type' ? 0.91 : 0.99) : 1.2);
     const asc = Math.max(1, ...measurements.map((m) => m.actualBoundingBoxAscent));
     const desc = Math.max(0, ...measurements.map((m) => m.actualBoundingBoxDescent));
     if (
@@ -132,7 +133,7 @@ function fitSlot(ctx, slot, entries, W, H, id, role) {
               : experimental
                 ? Math.min(index % 2 ? 1.72 : 1.22, (box.w * (index % 2 ? 0.99 : 0.76)) / natural)
                 : 1;
-        const alignment = experimental && !slot.lineStyle ? (index % 2 ? 'left' : 'right') : slot.align;
+        const alignment = experimental && !slot.lineStyle && !slot.composed ? (index % 2 ? 'left' : 'right') : slot.align;
         const lineW = natural * sx,
           offset =
             alignment === 'right' ? box.w - lineW : alignment === 'center' ? (box.w - lineW) / 2 : 0;
@@ -239,9 +240,12 @@ export function fontRequests(card, style, copy, buckets, composition = 'native',
   const requests = Array.from(families.values(), item => ({...item,text:[...item.text].join('\n')}));
   return requests;
 }
-export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle, autoLayout = !previous || previous.styleDraw !== draw, adapt = autoLayout) {
+export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle, autoLayout = !previous || previous.styleDraw !== draw, adapt = autoLayout, source = null) {
   const plan = adapt && posterPlan(prepared.copy,style,composition,!!typeStyle);
-  const card = plannedCard(paired(layoutCard(style, draw, prepared.copy, composition), typeStyle), plan),
+  const frozen=savedFrame(previous,draw);
+  const frame=frozen || (composition==='native' && chooseFrame(plan,style,draw,prepared.copy,source,W,H));
+  const base=frame ? frameCard(cards[style],frame) : layoutCard(style,draw,prepared.copy,composition);
+  const card = plannedCard(paired(base,typeStyle),plan),
     groups = [],
     roles = {};
   for (const role of core) {
@@ -277,10 +281,15 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
     groups.push(group);
     roles[role] = { key, slotKey, group };
   }
-  const method = autoLayout && fitHeadings(groups, W, H, composition, card.title.align, plan?.focus);
+  const keepPosition=frozen && draw===previous.styleDraw &&
+    ['title','zh'].every(k=>roles[k]?.key===previous.styleRoles?.[k]?.key);
+  const artFrame = frame && joinFrame(frame,roles,W,H,!!frozen,keepPosition);
+  const method = artFrame?.name || (autoLayout && fitHeadings(groups, W, H, composition, card.title.align, plan?.focus));
   const methods=method ? [method] : [];
-  if (plan?.profile?.lines?.includes('\n') && roles[plan.role]?.group.items.map(i=>i.value).join('\n')===plan.profile.lines)
-    methods.push('沿用字样分行');
+  if (plan?.lines?.includes('\n') && roles[plan.role]?.group.items.map(i=>i.value).join('\n')===plan.lines)
+    methods.push('保留标题分句');
+  if (artFrame && plan?.focus==='event' && roles.date?.group.items[0].fontSize>cards[style].date.em*Math.min(W,H))
+    methods.push('放大日期');
   return {
     seed,
     label: card.name,
@@ -290,6 +299,7 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
       positions: groups.flatMap((g) => [g.bounds.x, g.bounds.y]),
       styleId: style,
       ...(plan && {posterSkills:true}),
+      ...(artFrame && {artFrame}),
       styleDraw: draw,
       styleComposition: composition,
       ...(typeStyle && Object.hasOwn(cards, typeStyle) ? { typeStyle } : {}),

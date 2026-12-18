@@ -78,6 +78,39 @@ async function run() {
     assert.equal((await $('#poster-decisions').innerText()).split('\n').length,5);
     await $('#poster-notes summary').click();
     console.log('PASS 离线活动与书信改变实测字号和字体，保留手选搭配，显示设计判断');
+    const trials=await p.evaluate(async()=>{
+      const {renderStyle}=await import('/styles/render.js');
+      const render=async(style,title,note='朗读会',composition='native')=>{
+        const fields={title,zh:'TIDE AND LIGHT',note,date:'07.19',brand:'SHORE'};
+        const r=await renderStyle({style,brief:{fields},composition,asset:'sample'});
+        const {groups,signature}=r.project.page.design;
+        return {lines:groups[0].items.map(i=>i.value), window:signature.artFrame?.window,
+          error:r.quality.error, risk:r.quality.reviewRisk, bg:r.project.page.image};
+      };
+      const poem=await render('type','山与川日与月你与我');
+      const shop=await render('editorial','海岸新品','新品香水');
+      const live=await render('editorial','海岸演出');
+      const manual=await render('type','山与川日与月你与我','朗读会','cover');
+      return {poem:{lines:poem.lines,risk:poem.risk}, reframed:shop.bg!==live.bg,
+        locked:!manual.window,valid:[poem,shop,live].every(r=>!r.error && r.window)};
+    });
+    assert.deepEqual(trials.poem.lines,['山与川','日与月','你与我']);
+    assert.ok(trials.valid && trials.reframed && trials.locked && !trials.poem.risk);
+    console.log('PASS 相同底图按题材改变构图，保留平行分句和指定图窗');
+    const draft=await p.evaluate(async()=>{
+      const {renderStyle}=await import('/styles/render.js');
+      const fields={title:'随风去野',zh:'ROAM FREE',note:'海岸徒步招募',date:'11.24'};
+      const {copy,design}= (await renderStyle({style:'brutal',brief:{fields},asset:'sample'})).project.page;
+      return {copy,signature:design.signature,groups:design.groups};
+    });
+    const {renderDesign}=await import('../render-design.mjs');
+    const settings={exact:true,archetype:'visual-brutal',lastArchetype:'visual-brutal'};
+    const item={copy:{...draft.copy,note:'北线入口'},request:{recent:[draft.signature],settings}};
+    const edited=renderDesign(item).drafts[0].design;
+    assert.deepEqual(edited.groups.filter(g=>g.roles[0]!=='note'),draft.groups.filter(g=>g.roles[0]!=='note'));
+    const variants=renderDesign({...item,operation:'swap',count:4}).drafts;
+    assert.equal(new Set(variants.map(d=>JSON.stringify(d.design.groups[0].bounds))).size,4);
+    console.log('PASS 改地点保留标题及日期，同一底图重抽四种位置');
     if (process.env.ARTNOW_ALL_STYLES === '1') {
       const ids = await $('#styles [data-id]').evaluateAll((nodes) => nodes.map((n) => n.dataset.id));
       assert.equal(ids.length, 20);

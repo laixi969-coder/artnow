@@ -159,6 +159,11 @@ function distance(a, b) {
   );
 }
 
+function compositionKey(item) {
+  const signature=item.project.page.design.signature;
+  return signature.artFrame?.kind || signature.styleComposition;
+}
+
 // Recompute the novelty contribution against the nearest already selected design.
 export function shortlist(pool, count = 6, anchors = []) {
   const chosen = [],
@@ -170,10 +175,8 @@ export function shortlist(pool, count = 6, anchors = []) {
       const q = item.quality;
       const delta = Math.min(1, ...references.map((ref) => distance(q.vector, ref.quality.vector)));
       if (delta < 0.032) continue;
-      const frame = item.project.page.design.signature.styleComposition;
-      const similar = references.filter(
-        (ref) => ref.project.page.design.signature.styleComposition === frame,
-      ).length;
+      const frame = compositionKey(item);
+      const similar = references.filter(ref => compositionKey(ref)===frame).length;
       const novelty = Math.round((10 * clamp(delta * 1.65)) / (1 + 0.4 * similar));
       const score = q.base + novelty;
       // A novel composition should not hide a weak title or an unreadable date.

@@ -1,4 +1,6 @@
 {
+  "eventDateTarget": 0.045,
+  "maxTranslationGap": 0.12,
   "minDateEm": 0.025,
   "minLeadRatio": 1.18,
   "weakContrast": 0.45,

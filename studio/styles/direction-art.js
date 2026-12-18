@@ -28,7 +28,7 @@ function gradient(g, top, bottom, stops) {
 function oval(g,x,y,rx,ry,color) {
   g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI);g.fillStyle=color;g.fill();
 }
-function contourField(g,ink,accent) {
+export function contourField(g,ink,accent) {
   g.save();g.beginPath();g.rect(50,447,900,704);g.clip();
   for(let i=0;i<28;i++) {
     g.beginPath();
@@ -46,7 +46,7 @@ function contourField(g,ink,accent) {
     ring(g,x,y,8,accent,3);path(g,[[x+9,y],[x+40,y-25],[x+88,y-25]],accent);
   }
 }
-function pixelImage(g,image) {
+export function pixelImage(g,image,frame=[145,384,710,518]) {
   const tiny=document.createElement('canvas');tiny.width=112;tiny.height=85;
   const t=tiny.getContext('2d');
   const scale=Math.min(tiny.width/image.width,tiny.height/image.height);
@@ -61,7 +61,7 @@ function pixelImage(g,image) {
   }
   t.putImageData(pixels,0,0);
   g.save();g.imageSmoothingEnabled=false;
-  photoWindow(g,tiny,145,384,710,518,{contain:true});
+  photoWindow(g,tiny,...frame,{contain:true});
   g.restore();
 }
 function nativeArt(g,id,card,image,upload) {

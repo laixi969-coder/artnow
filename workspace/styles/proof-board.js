@@ -58,7 +58,7 @@ export function redraw(item, index, history) {
         };
         const changed = { ...page, design: next };
         const quality = reviewPoster(changed,item.sample,inspect(changed,item.sample));
-        if (quality.error) continue;
+        if (quality.error || quality.reviewRisk>item.quality.reviewRisk) continue;
         candidates.push({ ...item, quality, project: { ...item.project, page: changed } });
       }
   }
@@ -172,7 +172,7 @@ export function proofBoard(root, { select, download, optimize }) {
       label.textContent =
         (n < 0 ? '原样稿' : '方案 ' + (n + 1)) +
         ' · ' +
-        compositionName[proof.project.page.design.signature.styleComposition];
+        (proof.project.page.design.signature.artFrame?.name || compositionName[proof.project.page.design.signature.styleComposition]);
       fig.append(proof.paint(proof.project.page, 1152), label);
       view.append(fig);
     }

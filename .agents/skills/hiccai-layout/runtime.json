@@ -1,4 +1,5 @@
 {
+  "frameClearance": 0.028,
   "markGap": 0.29,
   "longGap": 0.48,
   "maxInset": 0.295,

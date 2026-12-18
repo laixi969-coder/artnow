@@ -1,7 +1,7 @@
 const { rowsOf, rowGroup, release } = require('./edition')
 const { sizeOf, arrange, role, settings } = require('./layers')
 const {
-  finishLayout, paintTreatment, reviewPoster, cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
+  finishLayout, paintTreatment, paintComposition, reviewPoster, cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
   editorialLayout, editorialFrame, contents, typeset, inspect, luminance, shortlist,
   drawCycleLength, cycleDraw, defaultBrief
 } = require('./shared')
@@ -10,7 +10,7 @@ const { width, height } = defaultBrief
 const originals = new Set(['surreal', 'brutal', 'handmade', 'collage', 'type', 'tactile', 'retro'])
 
 function initial() {
-  return { posterSkills: true, autoLayout: true, style: 'surreal', fields: { ...defaultBrief.fields }, composition: 'native',
+  return { artDirection: true, posterSkills: true, autoLayout: true, style: 'surreal', fields: { ...defaultBrief.fields }, composition: 'native',
     draw: 0, photo: '', ink: '', focus: 'center' }
 }
 
@@ -67,12 +67,13 @@ function context(canvas) {
   return g
 }
 
-function background(canvas, doc, image) {
+function background(canvas, doc, image, frame) {
   const { style, composition, focus } = doc
   const photo = doc.photo || doc.artwork
   const {width,height} = sizeOf(doc)
   const card = { ...cards[style], ...doc.palette }
   const ctx = context(canvas)
+  if (frame) return paintComposition(ctx,image,style,card,frame)
   ctx.fillStyle = card.paper
   ctx.fillRect(0, 0, width, height)
   if (doc.fullBleed && doc.photo) {
@@ -100,8 +101,8 @@ function background(canvas, doc, image) {
 
 // Reuse a small luminance map while the user moves text over the same photo.
 const lightMaps=new WeakMap()
-function backgroundLight(ctx,doc,image) {
-  const key=[doc.style,doc.composition,doc.focus,doc.size,!!doc.fullBleed,doc.palette?.paper,doc.palette?.accent,doc.palette?.ink].join('/')
+function backgroundLight(ctx,doc,image,frame) {
+  const key=[frame?.kind,frame?.window,doc.style,doc.composition,doc.focus,doc.size,!!doc.fullBleed,doc.palette?.paper,doc.palette?.accent,doc.palette?.ink].join('/')
   const last=lightMaps.get(ctx)
   if(last?.image===image&&last.key===key)return last.sample
   const {width,height}=ctx.canvas
@@ -141,14 +142,23 @@ function readable(design,doc,sample) {
   }
 }
 
-function layout(ctx, doc, sample) {
+function layout(ctx, doc, sample, compose=doc.artDirection) {
   const {width,height} = sizeOf(doc)
   const { style, draw, fields, composition, ink } = doc
   const prepared = contents(fields)
   const rows = rowsOf(doc), type = metrics(ctx)
   for (const row of rows) prepared.buckets[row.field]=[]
-  const design = typeset(type, style, prepared, width, height, 1, undefined, draw, composition, undefined,
-    !!doc.autoLayout && !rows.length, !!doc.posterSkills && !!doc.autoLayout && !rows.length && !doc.layers?.title && !doc.layers?.zh)
+  const auto=!!doc.autoLayout && !rows.length
+  const source=compose && auto && !doc.fullBleed && !doc.artwork && (doc.photo?'photo':'sample')
+  let design
+  try {
+    design=typeset(type, style, prepared, width, height, 1, undefined, draw, composition, undefined,
+      auto, !!doc.posterSkills && auto && (!!source || (!doc.layers?.title && !doc.layers?.zh)), source)
+  } catch(error) {
+    if (!source || !(error instanceof RangeError)) throw error
+    return layout(ctx,doc,sample,false)
+  }
+  if(rows.length && doc.edition.artFrame) design.signature.artFrame=doc.edition.artFrame
   for (const row of rows) design.groups.push(rowGroup(type,doc,row))
   arrange(ctx, doc, design, cards[style])
   // Inspect copy in manuscript order even after an individual row was brought to front.
@@ -159,6 +169,7 @@ function layout(ctx, doc, sample) {
   const quality = inspect({ ...page, design:{...design,groups} }, sample || (()=>.5))
   // Explicit overlaps are allowed in the manual editor only. Never rank them.
   const manualOverlap = quality.error === '文字组重叠' && (rows.length || doc.free?.length || Object.values(doc.layers||{}).some(l=>l.locked || l.scale || l.x!=null))
+  if (quality.error && !manualOverlap && source && design.signature.artFrame) return layout(ctx,doc,sample,false)
   if (quality.error && !manualOverlap) throw new RangeError(quality.error + '，请换构图或精简文案。')
   const result = { project: { page }, quality, draw }
   if (sample) finish(result,doc,sample)
@@ -171,7 +182,7 @@ function finish(result,doc,sample) {
   const {design}=page
   page.paper=doc.palette?.paper || cards[doc.style].paper
   if(doc.autoLayout && !rowsOf(doc).length) {
-    const canTreat=doc.composition==='native' && !doc.free?.length && !Object.keys(doc.layers||{}).length
+    const canTreat=!design.signature.artFrame && doc.composition==='native' && !doc.free?.length && !Object.keys(doc.layers||{}).length
     const art=!canTreat ? null : doc.fullBleed && doc.photo ? 'bleed' :
       doc.photo && ['fashion','cinema','surreal'].includes(doc.style) ? 'photo' : null
     const adjusted=finishLayout(page,sample,{
@@ -190,8 +201,12 @@ function finish(result,doc,sample) {
 function preparePlate(canvas,doc,image,candidate) {
   const ctx=context(canvas)
   const result=candidate || layout(ctx,doc)
-  background(canvas,doc,image)
-  finish(result,doc,backgroundLight(ctx,doc,image))
+  const frame=result.project.page.design.signature.artFrame
+  background(canvas,doc,image,frame)
+  finish(result,doc,backgroundLight(ctx,doc,image,frame))
+  if(frame && !rowsOf(doc).length && (result.quality.error || result.quality.reviewRisk) &&
+      !doc.free?.length && !Object.keys(doc.layers||{}).length)
+    return preparePlate(canvas,doc,image,layout(ctx,doc,null,false))
   if(result.plan) {
     const {width,height}=sizeOf(doc)
     let source
@@ -222,6 +237,7 @@ function paint(canvas, doc, image, candidate) {
     } else ctx.fillText(item.value, 0, 0)
     ctx.restore()
   }
+  return result
 }
 
 function nextDraw(ctx, doc) {
@@ -239,7 +255,7 @@ function nextDraw(ctx, doc) {
   throw Error('没有其他能放下全部文字的版式，请换构图或精简文案。')
 }
 
-// Rank only the current crop. All 13 layouts share a single background read.
+// Reuse one sample for unchanged crops. Measure each new window on its own pixels.
 function proofs(canvas, doc, image) {
   doc=release(doc)
   const ctx = context(canvas)
@@ -248,7 +264,10 @@ function proofs(canvas, doc, image) {
   const pool = []
   for (let draw = 0; draw <= drawCycleLength; draw++) {
     try {
-      const result = layout(ctx, { ...doc, draw }, sample)
+      const variant={...doc,draw}
+      let result=layout(ctx,variant)
+      if (result.project.page.design.signature.artFrame) result=preparePlate(canvas,variant,image,result)
+      else finish(result,variant,sample)
       if (!result.quality.error) pool.push(result)
     } catch (error) {
       if (!(error instanceof RangeError)) throw error

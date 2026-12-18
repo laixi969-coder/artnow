@@ -11,7 +11,8 @@ function posterRules() {
   const styles = JSON.parse(read('ziti','references/styles.json')).styles
   for (const route of directions) {
     const row = genes.find(line => line.startsWith('| '+route.gene+' '))
-    if (!row || !taste.axes[route.focus] || !taste.gapByFocus[route.focus] || !Array.isArray(route.match))
+    if (!row || !taste.axes[route.focus] || !taste.gapByFocus[route.focus] || !Array.isArray(route.match) ||
+        !route.frames?.length || !route.frames.every(frame=>['head','split','foot','orbit'].includes(frame)))
       throw Error('海报创意和构图规则未配对 '+route.focus)
     route.name = row.split('|')[1].trim().slice(2)
   }

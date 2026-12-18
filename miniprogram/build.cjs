@@ -24,6 +24,7 @@ async function build() {
         export { stylePrompt } from '../workspace/styles/style-prompt.js'
         export { reviewPoster, posterNotes } from '../workspace/styles/poster-review.js'
         export { finishLayout, paintTreatment } from '../workspace/styles/visual-layout.js'
+        export { paintComposition } from '../workspace/styles/poster-composition.js'
         export { typeset, contents } from '../workspace/styles/typography.js'
         export { inspect, shortlist, luminance } from '../workspace/styles/ranking.js'
         export { compositionOptions, compositionFrames, samplePlates } from '../studio/styles/directions.js'
@@ -38,7 +39,7 @@ async function build() {
         build.onResolve({filter: /^\.\/poster-rules\.js$/}, () => ({path:'poster-rules',namespace:'artnow'}))
         build.onLoad({filter: /.*/,namespace:'artnow'}, () => ({contents:rules}))
 
-        build.onResolve({filter: /^\.\/(directions|draw-layouts|editorial)\.js$/},
+        build.onResolve({filter: /^\.\/(directions|draw-layouts|editorial|direction-art)\.js$/},
           args => ({path: path.resolve(studio, args.path)}))
       }
     }],

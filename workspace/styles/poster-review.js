@@ -19,7 +19,7 @@ export function reviewPoster(page, sample, quality, repair=false) {
   const visible=design.groups.filter(g=>!g.hidden);
   const find=key=>visible.find(g=>g.items.some(i=>i.role===key && !i.hidden));
   const lead=find(role), sub=find('zh'), date=find('date');
-  const frame=compositionFrames[signature?.styleComposition];
+  const frame=signature?.artFrame?.window || compositionFrames[signature?.styleComposition];
   const measure=box=>({x:box.x/W,y:box.y/H,w:box.w/W,h:box.h/H});
   const unit=Math.min(W,H), minDate=unit*review.minDateEm;
   const context=lead && sample && legibility(measure(lead.bounds),lead.items[0].color||lead.color||page.color.hex,page.color.alpha??1,sample);
@@ -75,6 +75,21 @@ export function reviewPoster(page, sample, quality, repair=false) {
     }
   }
   const risks=[];
+  const art=signature?.artFrame;
+  const obstructed=frame && visible.some(g=>overlaps(measure(g.bounds),
+    {x:frame[0],y:frame[1],w:frame[2],h:frame[3]}));
+  const phrases=plan.lines?.split('\n');
+  const cut=phrases?.length>1 && lead && lead.items.map(i=>i.value).join('')===phrases.join('') &&
+    lead.items.map(i=>i.value).join('\n')!==plan.lines;
+  const separated=lead && sub && lead!==sub && (
+    Math.max(sub.bounds.y-lead.bounds.y-lead.bounds.h,lead.bounds.y-sub.bounds.y-sub.bounds.h)>review.maxTranslationGap*H ||
+    Math.max(sub.bounds.x-lead.bounds.x-lead.bounds.w,lead.bounds.x-sub.bounds.x-sub.bounds.w)>.07*W);
+  if (separated && (frame || page.image || sub.bounds.y-lead.bounds.y-lead.bounds.h>.2*H)) risks.push('主副标题分离');
+  const orphan=lead && !phrases && lead.items.length>1 &&
+    lead.items[lead.items.length-1].value?.trim().length===1 && lead.items[0].value?.length>1;
+  if(orphan) risks.push('标题末行落单');
+  if(cut) risks.push('标题分句被拆开');
+  if(obstructed) risks.push('文字压住图窗');
   if (quality.error) risks.push(quality.error);
   else if (!lead) risks.push('主标题不可见');
   else {
@@ -88,10 +103,17 @@ export function reviewPoster(page, sample, quality, repair=false) {
     (plan.isHan?'沿用当前中文字形':'沿用当前字体搭配');
   stats.posterReview={
     concept:concept.brief,
-    visual:taste.axes[focus]+' · '+texture, type,
+    visual:(art?.name || taste.axes[focus])+' · '+texture, type,
     result:risks.join('、') || (sample?'文字未重叠，反差检查通过':'未发现层级提醒'),
     risks
   };
+  // Reuse the existing 15-point image/type budget. A blank patch by itself
+  // cannot earn full marks when a translation is stranded across the artwork.
+  if (quality.parts) {
+    const dateGap=focus==='event' && date ? Math.max(0,1-size(date)/(review.eventDateTarget*unit)) : 0;
+    const penalty=Math.min(quality.parts.图文,(separated?7:0)+(cut?5:0)+(obstructed?8:0)+Math.round(12*dateGap));
+    quality={...quality,base:quality.base-penalty,parts:{...quality.parts,图文:quality.parts.图文-penalty}};
+  }
   return {...quality,reviewRisk:risks.length,advice:risks.join('、')};
 }
 
