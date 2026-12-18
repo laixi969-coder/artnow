@@ -485,6 +485,9 @@ form .primary:hover:not(:disabled) {
 .preset-row i {display:inline-block;width:12px;height:12px;vertical-align:middle}
 .preset-row i:last-of-type {margin-right:8px}
 #quality {margin:4px 0 8px}
+#poster-notes {font-size:12px; line-height:1.75; color:var(--wb-secondary); margin:8px 0}
+#poster-notes summary {cursor:pointer}
+#poster-decisions {white-space:pre-line; margin:6px 0; text-align:left}
 #proof-board {
   width:min(1130px,96vw); max-width:96vw; max-height:94dvh; margin:auto; padding:0;
   background:var(--wb-panel); color:var(--wb-ink); border:1px solid var(--wb-line);

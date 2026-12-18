@@ -1,5 +1,6 @@
 // ArtNow · 视觉排版. Work on a fresh candidate, never on the saved manuscript.
 // Geometry is in document pixels. Plate decisions use normalized coordinates.
+import { rules } from './poster-rules.js';
 import { legibility, luminance } from './ranking.js';
 import { compositionFrames } from './directions.js';
 
@@ -15,7 +16,7 @@ const unitBox = (b,w,h) => ({x:b.x/w,y:b.y/h,w:b.w/w,h:b.h/h});
 
 // 04 / 06. Keep the actual title and subtitle as separate editable objects.
 // Only close a gap within a text column, never across a picture or a split layout.
-export function fitHeadings(groups,W,H,composition,align='left') {
+export function fitHeadings(groups,W,H,composition,align='left',focus='title') {
   const get = key => groups.find(g=>live(g) && g.items.every(i=>i.role===key));
   const title=get('title'), sub=get('zh');
   if (!title || !sub) return;
@@ -31,7 +32,11 @@ export function fitHeadings(groups,W,H,composition,align='left') {
   // axis underneath the picture. Keep intentional large offsets in other styles.
   const stagger=Math.abs(b.x-axis);
   if (stagger>.009*W && (product || (gap>.08*H && stagger<.04*W))) target.x=axis;
-  if (gap>Math.max(.055*H,1.2*b.h)) target.y=a.y+a.h+Math.min(.03*unit,.55*b.h);
+  if (gap>Math.max(.055*H,1.2*b.h)) {
+    const spacing=rules.taste.gapByFocus;
+    // Scale both the sheet limit and the optical gap for small subtitles.
+    target.y=a.y+a.h+spacing[focus]*Math.min(unit,.55*b.h/spacing.title);
+  }
   if (target.x===b.x && target.y===b.y) return;
   if (target.x<.025*unit || target.x+b.w>W-.025*unit || groups.some(g=>g!==sub && !g.hidden &&
       hits(target,g.bounds,.009*unit))) return;
@@ -56,14 +61,16 @@ function treatment(page,sample,options) {
   if (options.art==='type') {
     // 01. A short rule only bridges an actual gap on plain paper.
     const next=boxes.filter(box=>box.y>b.y+b.h).sort((a,b)=>a.y-b.y)[0];
-    if (!next || next.y-b.y-b.h<.29 || Math.abs(next.x-b.x)<.16) return;
+    if (!next || next.y-b.y-b.h<rules.layout.markGap || Math.abs(next.x-b.x)<.16) return;
     const face=design.signature?.typeStyle || design.signature?.styleId;
-    const motif=['clay','pop','deco'].includes(face) ? '圆点' :
-      ['industrial','digital','geometry'].includes(face) ? '方块' : '短线';
+    const motif=rules.taste.round.includes(face) ? '圆点' :
+      rules.taste.square.includes(face) ? '方块' :
+      !face && options.focus==='event' ? '圆点' :
+      !face && options.focus==='product' ? '方块' : '短线';
     const rect={x:b.x,y:(b.y+b.h+next.y)/2,w:Math.min(.09,b.w),h:(motif==='短线'?.003:.014)*w/h};
     if (rect.w<.05 || rect.y+rect.h>=next.y) return;
     const gap=next.y-b.y-b.h;
-    const far=gap>.48 && Math.abs(next.x-b.x)>.38;
+    const far=gap>rules.layout.longGap && Math.abs(next.x-b.x)>.38;
     const marks=far ? [0,.5,1].map(t=>({
       x:b.x+(next.x-b.x)*t,y:b.y+b.h+gap*(.22+.56*t),
       w:rect.w*(1-t*.48),h:rect.h,
@@ -78,14 +85,14 @@ function treatment(page,sample,options) {
   // 02 / 03. On a textured edge, try ink first. Keep full-bleed art full size.
   const best=Math.max(...['#111111','#FFFFFF'].map(c=>legibility(b,c,1,sample)[0]));
   const quiet=legibility(b,page.color.hex,1,sample)[1];
-  if (best>.79 || quiet>.65) return;
+  if (best>.79 || quiet>rules.taste.busyBelow) return;
   const top=b.y+b.h<.32, bottom=b.y>.68;
   if (!top && !bottom) return;
   const inset=(top ? b.y+b.h : 1-b.y)+.024;
-  if (options.art==='photo' && inset<=.295) {
+  if (options.art==='photo' && inset<=rules.layout.maxInset) {
     // If the opposite edge carries a caption, keep it entirely on paper.
     const opposite=boxes.filter(box=>top ? box.y>.88 : box.y+box.h<.12);
-    const reserve=Math.max(0,...opposite.map(box=>(top ? 1-box.y : box.y+box.h)+.014));
+    const reserve=Math.max(0,...opposite.map(box=>(top ? 1-box.y : box.y+box.h)+rules.layout.captionClearance));
     const footer=reserve+inset<=.39 ? reserve : 0;
     const scale=1-inset-footer;
     const x=footer ? (1-scale)/2 : b.x<.11 ? b.x : b.x+b.w>.89 ? 1-scale-(1-b.x-b.w) : (1-scale)/2;
@@ -98,7 +105,7 @@ function treatment(page,sample,options) {
   // A very small gap between a backing and the trim looks accidental.
   if (rect.x<.035) { rect.w+=rect.x; rect.x=0; }
   else if (rect.x+rect.w>.965) rect.w=1-rect.x;
-  if (rect.w*rect.h>.14 || boxes.some((box,i)=>groups[i]!==lead && hits(rect,box))) return;
+  if (rect.w*rect.h>rules.layout.maxBackingArea || boxes.some((box,i)=>groups[i]!==lead && hits(rect,box))) return;
   return {method:'局部遮挡',rect,fill:paper};
 }
 
@@ -149,7 +156,7 @@ export function finishLayout(page,sample,options={}) {
     const before=clarity(ink);
     let next=ink;
     const secondary=title && groupRole(g)==='zh' && !g.items.some(i=>/[¥￥$€£]|\d{1,2}[:：]\d{2}|\d+元/.test(i.value));
-    if (before<.68) {
+    if (before<rules.review.inkRetry) {
       const choices=['#171816','#FFFEF5'];
       // Retain the original hue if it can reach the same reading contrast.
       const channels=rgb(ink);
@@ -158,14 +165,14 @@ export function finishLayout(page,sample,options={}) {
         choices.unshift(hexColor(channels.map(c=>.38*c+.62*end)));
       }
       const best=choices.sort((a,b)=>clarity(b)-clarity(a))[0];
-      if (clarity(best)>before+.15) { next=best; methods.add('色彩'); }
+      if (clarity(best)>before+rules.review.minContrastGain) { next=best; methods.add('色彩'); }
     } else if (secondary && before>.94 &&
         g.items[0].fontSize>=.8*title.items[0].fontSize && g.items[0].fontSize>.045*w) {
       const paper=rgb(page.paper);
       const factor=g.items[0].fontSize>title.items[0].fontSize ? .44 : .28;
       for (const amount of [factor,factor/2]) {
         const soft=hexColor(rgb(ink).map((c,i)=>(1-amount)*c+amount*paper[i]));
-        if (soft!==ink && clarity(soft)>=.84 && Math.abs(paperLight(soft)-paperLight(page.paper))<Math.abs(paperLight(ink)-paperLight(page.paper))) {
+        if (soft!==ink && clarity(soft)>=rules.review.minSecondaryClarity && Math.abs(paperLight(soft)-paperLight(page.paper))<Math.abs(paperLight(ink)-paperLight(page.paper))) {
           next=soft; methods.add('文字虚实'); break;
         }
       }
@@ -187,19 +194,20 @@ export function finishLayout(page,sample,options={}) {
 
 // The desktop editor's plain text drafts have no raster plate. Return the rule
 // as a native object, so it can be moved, hidden or removed like any other layer.
-export function tunePlainDraft(groups,width,height,paper) {
+export function tunePlainDraft(groups,width,height,paper,focus='title') {
   if (!groups.length || !groups.every(live) || !/^#[a-f0-9]{6}$/i.test(paper)) return [];
   const title=groups.find(g=>groupRole(g)==='title');
   if (!title) return [];
-  const method=fitHeadings(groups,width,height,'native',title.items[0].columnAlign);
+  const method=fitHeadings(groups,width,height,'native',title.items[0].columnAlign,focus);
   const design={groups,stats:{layoutMethods:method?[method]:[]}};
   const color={hex:title.items[0].color || (paperLight(paper)>.2?'#181818':'#FFFFFF')};
-  const {plan}=finishLayout({width,height,paper,color,design},()=>paperLight(paper),{art:'type'});
+  const {plan}=finishLayout({width,height,paper,color,design},()=>paperLight(paper),{art:'type',focus});
   for (const b of plan?.marks || []) {
-    const box={x:b.x*width,y:b.y*height,w:b.w*width,h:b.h*height};
+    const box={x:b.x*width,y:b.y*height,w:plan.motif==='短线'?b.w*width:b.h*height,h:b.h*height};
     const {x,w,h}=box, y=box.y+h/2;
     groups.push({id:groups.length,name:plan.method,dx:0,dy:0,manual:false,locked:false,bounds:box,
-      items:[{kind:'rule',role:'decoration',x,y,x2:x+w,y2:y,length:w,strokeWidth:h,box,color:plan.fill}]});
+      items:[plan.motif==='短线' ? {kind:'rule',role:'decoration',x,y,x2:x+w,y2:y,length:w,strokeWidth:h,box,color:plan.fill} :
+        {kind:'enclosure',role:'decoration',shape:plan.motif==='圆点'?'ellipse':'box',fill:true,strokeWidth:0,x,y:box.y,box,color:plan.fill}]});
   }
   return design.stats.layoutMethods;
 }

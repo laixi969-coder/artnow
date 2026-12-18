@@ -1,5 +1,5 @@
 const { sizeOf, sizes, settings, hitTest, role } = require('../../layers')
-const { cards, compositionOptions } = require('../../shared')
+const { cards, compositionOptions, posterNotes } = require('../../shared')
 const { initial, width, height, source, paint, layout, nextDraw, proofs } = require('../../poster')
 const { styles, template, geometry, choosePhoto } = require('../../library')
 const {rowOf,textOf,release} = require('../../edition')
@@ -132,7 +132,7 @@ Page({
     if (this.canvas.height !== sizeOf(doc).height) this.canvas.height=sizeOf(doc).height
     paint(this.canvas, doc, image, candidate)
     this.groups = candidate.project.page.design.groups
-    return candidate.project.page.design.stats.layoutMethods
+    return candidate.project.page.design.stats
   },
   async commit(doc, mode = 'edit') {
     if (!this.canvas || this.loading || this.closed) return false
@@ -145,7 +145,7 @@ Page({
     try {
       const image = this.path === path ? this.image : await loadImage(this.canvas, path)
       if (this.closed) return false
-      const layoutMethods=this.render(doc, image)
+      const stats=this.render(doc, image),layoutMethods=stats.layoutMethods
       this.path = path
       this.image = image
       if (mode === 'reset') {
@@ -162,7 +162,7 @@ Page({
         if (this.history.length > 30) this.history.shift()
       }
       const dirty = this.saved !== signature
-      this.setData({ doc, layoutMethods, layoutNote:layoutMethods.join('、'), ...this.layerState(doc,this.freeId||this.data.selected), ...fit(doc), plate: path, styleName: cards[doc.style].name, problem: '',
+      this.setData({ doc, designNotes:posterNotes(stats), layoutMethods, layoutNote:layoutMethods.join('、'), ...this.layerState(doc,this.freeId||this.data.selected), ...fit(doc), plate: path, styleName: cards[doc.style].name, problem: '',
         canUndo: !!this.history.length, canRedo: !!this.future.length, dirty,
         saveState: dirty ? '未保存' : (mode === 'reset' ? '' : this.manual ? '已保存' : ''),
         target: 'style-' + doc.style })
@@ -192,7 +192,7 @@ Page({
     const { key, value } = e.currentTarget.dataset
     const doc = this.data.doc
     if (doc[key] === value && !(key === 'photo' && doc.artwork)) return
-    const patch = key === 'style' || key === 'composition' ? { draw: 0, autoLayout: true } : {}
+    const patch = key === 'style' || key === 'composition' ? { draw: 0, autoLayout: true, posterSkills:true } : {}
     if (key === 'photo') patch.artwork = ''
     if (['style','photo','composition'].includes(key)) patch.fullBleed=false
     const next={ ...(key==='style'?release(doc):doc), ...patch, [key]: value }
@@ -202,7 +202,7 @@ Page({
   draw() {
     try {
       const doc = this.data.doc
-      const next={ ...release(doc), autoLayout:true }
+      const next={ ...release(doc), autoLayout:true, posterSkills:true }
       this.commit({ ...next, draw: nextDraw(this.canvas.getContext('2d'), next) })
     } catch (error) { toast(error.message) }
   },
@@ -332,6 +332,9 @@ Page({
     this.setData({ pick, pickIndex: index })
   },
   selectPick(e) { this.previewPick(e.currentTarget.dataset.index) },
+  showDecisions() {
+    wx.showModal({title:'本稿的设计判断',content:this.data.designNotes.join('\n'),showCancel:false})
+  },
   holdOriginal() { this.render(this.data.doc); this.setData({ original: true,...fit(this.data.doc) }) },
   releaseOriginal() {
     if (this.data.plan) this.render(this.proposed||this.data.doc)

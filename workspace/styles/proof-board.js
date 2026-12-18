@@ -1,3 +1,4 @@
+import { reviewPoster } from './poster-review.js';
 import { prepareStyle } from './render.js';
 import { inspect, shortlist, compareHierarchy } from './ranking.js';
 import { compositionOptions } from './directions.js';
@@ -56,7 +57,7 @@ export function redraw(item, index, history) {
           [role]: { x: x / W, y: y / H, scale: ratio },
         };
         const changed = { ...page, design: next };
-        const quality = inspect(changed, item.sample);
+        const quality = reviewPoster(changed,item.sample,inspect(changed,item.sample));
         if (quality.error) continue;
         candidates.push({ ...item, quality, project: { ...item.project, page: changed } });
       }
@@ -185,7 +186,7 @@ export function proofBoard(root, { select, download, optimize }) {
     el('proof-warning').textContent =
       page.design.stats.peopleFit === 'unavailable'
         ? '人物识别不可用，请手动检查避让。'
-        : item.quality.warning;
+        : item.quality.warning || item.quality.advice || '';
     el('proof-pin').textContent = pinned ? '结束对比' : '固定为对照';
     el('proof-star').textContent = stars.has(item) ? '★ 已收藏' : '☆ 收藏';
     el('proof-star').setAttribute('aria-pressed', String(stars.has(item)));

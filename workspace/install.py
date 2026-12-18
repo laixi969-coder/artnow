@@ -3,6 +3,7 @@ import argparse
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import textwrap
 from title_fonts import install_title_fonts
 
@@ -424,6 +425,8 @@ def install(root):
                                      styles / 'material.js', root / 'tools/style_metrics.py')):
         raise SystemExit('请选择包含 server.py 和 site/styles 的排版工作台目录。')
 
+    rules = subprocess.check_output(['node', str(HERE / 'build-poster-rules.cjs')])
+    (styles / 'poster-rules.js').write_bytes(rules)
     integrate_image_copy(root)
     integrate_layer_actions(root)
     integrate_operations(root)
@@ -433,17 +436,28 @@ def install(root):
     # The host supplies the original portfolio frames alongside the shared layout engine.
     integrate_people(root)
     renderer = root / 'render-design.mjs'
-    if "import {tunePlainDraft}" not in renderer.read_text():
-        marker = "      const design={seed:serial,pageSeed:serial,"
-        if renderer.read_text().count(marker) != 1:
-            raise SystemExit('未找到工作台普通稿入口，请检查排版引擎版本。')
-        update(renderer, [
-            ("import {composeVisualStyle}", "import {tunePlainDraft} from './site/styles/visual-layout.js';\nimport {composeVisualStyle}"),
-            (marker, """      const layoutMethods=hasPhoto||ref||grid?.locked||zones.length||locked.length||sample
+    # Install into the base host or upgrade the earlier plain-draft-only hook.
+    source = renderer.read_text()
+    if "import {composeVisualStyle,planDraft,finishDraft}" not in source:
+        source = source.replace("import {tunePlainDraft} from './site/styles/visual-layout.js';\n", "")
+        source = source.replace("""      const layoutMethods=hasPhoto||ref||grid?.locked||zones.length||locked.length||sample
         ? [] : tunePlainDraft(groups,width,height,paper);
-""" + marker),
-            ("stats:{lockedGridTemplate:template,", "stats:{layoutMethods,lockedGridTemplate:template,"),
-        ])
+""", "").replace("stats:{layoutMethods,lockedGridTemplate:template,", "stats:{lockedGridTemplate:template,")
+        for marker, change in [
+            ("import {composeVisualStyle}", "import {composeVisualStyle,planDraft,finishDraft}"),
+            ("const font=inkFonts(e,fontSettings)", """const font=inkFonts(e,field?.role===fontSettings?.posterRole && fontSettings?.posterFace
+    ? {...fontSettings,zh:'bk-'+fontSettings.posterFace.face,zhW:fontSettings.posterFace.weight} : fontSettings)"""),
+            ("      const groups=layoutGroups(candidate.elements,links,settings.fonts,locked)", """      const plan=ref||grid?.locked||zones.length||locked.length||sample||settings.exact ? null : planDraft(copy,settings);
+      const fonts=plan?.profile ? {...settings.fonts,posterFace:plan.profile,posterRole:plan.role} : settings.fonts;
+      const groups=layoutGroups(candidate.elements,links,fonts,locked)"""),
+            ("      const design={seed:serial,pageSeed:serial,", """      const decisions=plan ? finishDraft(groups,copy,width,height,paper,plan,hasPhoto) : {layoutMethods:[]};
+      const design={seed:serial,pageSeed:serial,"""),
+            ("stats:{lockedGridTemplate:template,", "stats:{...decisions,lockedGridTemplate:template,"),
+        ]:
+            if source.count(marker) != 1:
+                raise SystemExit('普通起稿入口版本不匹配 ' + marker[:50])
+            source = source.replace(marker, change)
+        renderer.write_text(source)
     install_title_fonts(root)
     update(root / 'render-design.mjs', [
         ("  const lockBatch=request.count===4&&!settings.first;",

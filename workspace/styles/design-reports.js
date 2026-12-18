@@ -74,6 +74,7 @@ function hierarchy({ page, quality, target }, ai) {
   return [
     ...(page.design.stats?.layoutMethods?.length
       ? [note('本稿自动排版', page.design.stats.layoutMethods.join('、'))] : []),
+    ...(page.design.stats?.posterReview ? [note('本稿复查',page.design.stats.posterReview.result)] : []),
     note('目标路径', path([lead, ...ordered.filter((g) => g !== lead)])),
     note('推测路径 · 仅按可见字号', path(ordered)),
     table('位置与依据 · 源像素', ['文字组', '左', '上', '最大字号'], facts),

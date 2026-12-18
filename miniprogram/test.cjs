@@ -100,6 +100,21 @@ async function run() {
       const check = (value, msg) => { if (!value) throw Error(msg) }
       const event = dataset => ({currentTarget:{dataset}})
       const ctx = canvas.getContext('2d')
+      // A fresh poster uses the five local stages. A saved pre-feature doc keeps its geometry.
+      const eventDoc={...poster.initial(),style:'editorial',fields:{title:'海岸音乐节',date:'06.08',zh:'COAST LIVE'}}
+      check(await editor.commit(eventDoc,'reset'),'new event')
+      const eventPage=poster.preparePlate(canvas,eventDoc,editor.image).project.page
+      const oldPage=poster.preparePlate(canvas,{...eventDoc,posterSkills:undefined},editor.image).project.page
+      const dateSize=page=>page.design.groups.find(g=>g.roles[0]==='date').items[0].fontSize
+      check(eventPage.design.stats.posterPlan.focus==='event' && !oldPage.design.stats.posterPlan,'event route and legacy draft')
+      check(dateSize(eventPage)>dateSize(oldPage),'small date repaired after review')
+      check(editor.data.designNotes.length===5,'in-app explanation')
+      editor.showDecisions()
+      check(window.modal.content.includes('放大日期'),'actual repair in review')
+      const film={...eventDoc,fields:{title:'春日电影',date:'06.08'}}
+      const filmPage=poster.preparePlate(canvas,film,editor.image).project.page
+      check(filmPage.design.groups[0].items[0].family!==eventPage.design.groups[0].items[0].family,'title font changed')
+      check(filmPage.design.stats.posterPlan.focus==='cinema' && dateSize(filmPage)===dateSize(oldPage),'same date, different purpose')
       // Render the same busy crop as a flexible picture and a fixed full-bleed plate.
       const photo = wx.createOffscreenCanvas({type:'2d',width:1080,height:1440})
       const tiles=photo.getContext('2d')

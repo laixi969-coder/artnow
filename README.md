@@ -10,9 +10,17 @@ ARTNOW 是一个本地海报工作台。你可以编辑中英文案、导入参�
 
 [七组排版前后对照和组合示范](docs/visual-layout-series.jpg) · [小程序示范](docs/visual-layout.jpg) · [变体与校样联动实测](PRD.md#v114-排版变体与校样联动--2026-12-17)
 
-在新电脑上用 Codex 打开并信任本仓库，直接提出海报需求即可。仓库内的[视觉排版](.agents/skills/hiccai-layout/SKILL.md)按任务联动[海报创意](.agents/skills/hiccai-poster/SKILL.md)、[视觉审美](.agents/skills/hiccai-visual-taste/SKILL.md)、[中文字形](.agents/skills/hiccai-ziti/SKILL.md)和[海报评审](.agents/skills/hiccai-poster-taste/SKILL.md)。例如「按这份简报做一张手写片名的海报，参考这张图的配色，检查手机上能否读清日期」。只改日期时直接检查位置和反差，保留原稿风格。
+### 五个技能在 ArtNow 内自动协作
 
-五个技能、[七类排版变体](.agents/skills/hiccai-layout/references/variations.md)和[字形图鉴](.agents/skills/hiccai-ziti/docs/style-picker.html)随 Git 提供，无需安装个人技能。只有使用脚本重排原字部件、合成图片或重建图鉴图片时才需要 Python 和 Pillow。ArtNow 独立运行时使用内置排版引擎，桌面工作台的宿主要求见[接手指南](AGENTS.md#工程在哪里)。
+桌面工作台和小程序在本地完成五项判断，无需启动 Codex、安装个人技能或连接模型。桌面端在「视觉风格」预览下展开「查看本稿的设计判断」，小程序在「文案」点「设计判断」。[查看音乐节海报实测](docs/poster-skills.png)。
+
+1. [海报创意](.agents/skills/hiccai-poster/runtime.json)根据标题、文案关键词和构图确定重点。比如音乐节优先照顾活动名和日期。
+2. [视觉审美](.agents/skills/hiccai-visual-taste/runtime.json)按题材选择标题间距和对齐方式，取样判断背景是否杂乱。
+3. [中文字形](.agents/skills/hiccai-ziti/runtime.json)用现有可编辑字体试排中文标题，命中原字样时尝试案例分行。保留手选搭配，不自动生成手写字图片。
+4. [视觉排版](.agents/skills/hiccai-layout/runtime.json)按位置、反差和可用空间选择[七类手法及变体](.agents/skills/hiccai-layout/references/variations.md)。无需修改时保留原版。
+5. [海报评审](.agents/skills/hiccai-poster-taste/runtime.json)复查可读性，必要时尝试放大活动日期或收小副标题。通过边界、重叠与反差检查才应用，智能选稿优先展示风险更少的稿件。
+
+[构建脚本](workspace/build-poster-rules.cjs)从五份规则、创意参考表和字形案例生成两端共用的数据。运行时不用读取技能目录。更换电脑时，桌面端仍需[匹配的完整宿主](AGENTS.md#工程在哪里)，在仓库根目录用 `python3 -B workspace/install.py ../artnow-workbench/whole` 安装到该宿主。小程序已提交构建产物。修改规则后重新安装桌面端，并在 `miniprogram` 下执行 `npm ci && npm run build`。完整创意推演和[字形图鉴](.agents/skills/hiccai-ziti/docs/style-picker.html)可另行参考。
 
 ## 微信小程序
 

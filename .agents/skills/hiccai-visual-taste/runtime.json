@@ -1,0 +1,7 @@
+{
+  "axes": {"product":"图窗边线","event":"信息栏","cinema":"片名轴线","poetry":"疏朗留白","title":"标题轴线"},
+  "gapByFocus": {"product":0.023,"event":0.025,"cinema":0.035,"poetry":0.042,"title":0.03},
+  "round": ["clay","pop","deco"],
+  "square": ["industrial","digital","geometry"],
+  "busyBelow": 0.65
+}

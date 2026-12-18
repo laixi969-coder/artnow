@@ -59,9 +59,12 @@
         </view>
       </scroll-view>
       <view wx:elif="{{tab === 'copy'}}" class="tools">
-        <button class="copy-line bar" bindtap="editCopy">
-          <text class="flex truncate">{{doc.fields.title || doc.fields.zh}}</text><text class="link">编辑文案</text><image src="/icons/right.svg"/>
-        </button>
+        <view class="row">
+          <button class="copy-line bar flex" bindtap="editCopy">
+            <text class="flex truncate">{{doc.fields.title || doc.fields.zh}}</text><text class="link">编辑文案</text><image src="/icons/right.svg"/>
+          </button>
+          <button wx:if="{{designNotes.length}}" class="link" bindtap="showDecisions">设计判断</button>
+        </view>
         <view class="bar palette"><text>字色</text>
           <button wx:for="{{inks}}" wx:key="*this" data-key="ink" data-value="{{item}}" bindtap="change" class="swatch {{doc.ink === item ? 'picked' : ''}}" aria-label="{{item || '原配色'}}">
             <view class="pigment" style="background:{{item || '#faf9f5'}}">{{item ? '' : '原'}}</view>

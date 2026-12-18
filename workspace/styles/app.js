@@ -1,3 +1,4 @@
+import { posterNotes } from './poster-review.js';
 import {chooseStyleImage} from './style-image.js';
 import { autoCopy, trackCopy } from './copy-request.js';
 import { openImageCopy } from './editor-copy.js';
@@ -105,11 +106,14 @@ export function mountComposer(root, hooks) {
     message(brief.width + ' × ' + brief.height);
     const q=result.quality;
     const methods=result.project.page.design.stats.layoutMethods;
+    const notes=posterNotes(result.project.page.design.stats);
+    el('poster-notes').hidden=!notes.length;
+    el('poster-decisions').textContent=notes.join('\n');
     el('quality').hidden=false;
     el('quality').textContent=q.error?'排版提醒 · '+q.error:
       (result.score ? '选稿评分 '+result.score+' / 100' : '基础评分 '+q.base+' / 90')+
       (methods?.length?' · 自动排版 · '+methods.join('、'):'')+
-      ' · '+(q.warning || (result.score?'含方案差异分':'智能选稿会再比较方案差异'));
+      ' · '+(q.warning || q.advice || (result.score?'含方案差异分':'智能选稿会再比较方案差异'));
   }
   const review = el('design-review');
   function optimize(result,preset,valid=()=>result===current) {
@@ -174,6 +178,7 @@ export function mountComposer(root, hooks) {
     current = null;
     board.reset();
     el('quality').hidden=true;
+    el('poster-notes').hidden=true;
     for (const key of colorKeys) el('style-' + key).value = colors[key] || card[key];
     el('style-accent').closest('label').hidden = style === 'editorial';
     actions(false);
@@ -240,6 +245,7 @@ export function mountComposer(root, hooks) {
     actions(false);
     proof.setAttribute('aria-busy', 'false');
     el('quality').hidden=true;
+    el('poster-notes').hidden=true;
     message('内容已修改');
   });
   form.addEventListener('submit', (event) => {

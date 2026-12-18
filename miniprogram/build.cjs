@@ -22,6 +22,7 @@ async function build() {
         export { cards, defaultBrief } from '../workspace/styles/cards.js'
         export { analyzePixels } from '../workspace/styles/reference-style.js'
         export { stylePrompt } from '../workspace/styles/style-prompt.js'
+        export { reviewPoster, posterNotes } from '../workspace/styles/poster-review.js'
         export { finishLayout, paintTreatment } from '../workspace/styles/visual-layout.js'
         export { typeset, contents } from '../workspace/styles/typography.js'
         export { inspect, shortlist, luminance } from '../workspace/styles/ranking.js'
@@ -33,6 +34,10 @@ async function build() {
     plugins: [{
       name: 'shared-styles',
       setup(build) {
+        const rules = require('../workspace/build-poster-rules.cjs')()
+        build.onResolve({filter: /^\.\/poster-rules\.js$/}, () => ({path:'poster-rules',namespace:'artnow'}))
+        build.onLoad({filter: /.*/,namespace:'artnow'}, () => ({contents:rules}))
+
         build.onResolve({filter: /^\.\/(directions|draw-layouts|editorial)\.js$/},
           args => ({path: path.resolve(studio, args.path)}))
       }

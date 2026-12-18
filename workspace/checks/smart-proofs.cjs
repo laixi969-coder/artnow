@@ -56,6 +56,28 @@ async function run() {
     await p.request.post(origin + '/local/open');
     await p.goto(origin + '/workspace/#styles');
     await $('#proof-run:enabled').waitFor();
+    // Exercise the real offline renderer and font loader, including manual precedence.
+    const checks=await p.evaluate(async()=>{
+      const {renderStyle}=await import('/styles/render.js');
+      const render=async(title, typeStyle='')=>{
+        const fields={title,zh:'COAST LIVE',brand:'SEASIDE',note:'西岸仓库',date:'06.08'};
+        const r=await renderStyle({style:'editorial',brief:{fields},asset:'sample',typeStyle});
+        const {stats,groups}=r.project.page.design;
+        return {first:groups[0].items[0].family,date:groups.find(g=>g.roles[0]==='date').items[0].fontSize,
+          plan:stats.posterPlan,methods:stats.layoutMethods,review:stats.posterReview, error:r.quality.error};
+      };
+      return [await render('海岸音乐节'),await render('山水来信'),await render('海岸音乐节','brutal')];
+    });
+    const [concert,letter,manualType]=checks;
+    assert.ok(checks.every(c=>!c.error && c.review));
+    assert.ok(concert.date>letter.date && concert.methods.includes('放大日期'));
+    assert.notEqual(concert.first,letter.first);
+    assert.equal(manualType.plan.profile,null);
+    assert.match(manualType.first,/archivocond/);
+    await $('#poster-notes summary').click();
+    assert.equal((await $('#poster-decisions').innerText()).split('\n').length,5);
+    await $('#poster-notes summary').click();
+    console.log('PASS 离线活动与书信改变实测字号和字体，保留手选搭配，显示设计判断');
     if (process.env.ARTNOW_ALL_STYLES === '1') {
       const ids = await $('#styles [data-id]').evaluateAll((nodes) => nodes.map((n) => n.dataset.id));
       assert.equal(ids.length, 20);

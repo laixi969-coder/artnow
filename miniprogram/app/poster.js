@@ -1,7 +1,7 @@
 const { rowsOf, rowGroup, release } = require('./edition')
 const { sizeOf, arrange, role, settings } = require('./layers')
 const {
-  finishLayout, paintTreatment, cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
+  finishLayout, paintTreatment, reviewPoster, cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
   editorialLayout, editorialFrame, contents, typeset, inspect, luminance, shortlist,
   drawCycleLength, cycleDraw, defaultBrief
 } = require('./shared')
@@ -10,7 +10,7 @@ const { width, height } = defaultBrief
 const originals = new Set(['surreal', 'brutal', 'handmade', 'collage', 'type', 'tactile', 'retro'])
 
 function initial() {
-  return { autoLayout: true, style: 'surreal', fields: { ...defaultBrief.fields }, composition: 'native',
+  return { posterSkills: true, autoLayout: true, style: 'surreal', fields: { ...defaultBrief.fields }, composition: 'native',
     draw: 0, photo: '', ink: '', focus: 'center' }
 }
 
@@ -148,7 +148,7 @@ function layout(ctx, doc, sample) {
   const rows = rowsOf(doc), type = metrics(ctx)
   for (const row of rows) prepared.buckets[row.field]=[]
   const design = typeset(type, style, prepared, width, height, 1, undefined, draw, composition, undefined,
-    !!doc.autoLayout && !rows.length)
+    !!doc.autoLayout && !rows.length, !!doc.posterSkills && !!doc.autoLayout && !rows.length && !doc.layers?.title && !doc.layers?.zh)
   for (const row of rows) design.groups.push(rowGroup(type,doc,row))
   arrange(ctx, doc, design, cards[style])
   // Inspect copy in manuscript order even after an individual row was brought to front.
@@ -181,7 +181,10 @@ function finish(result,doc,sample) {
     result.plan=adjusted.plan
   }
   readable(design,doc,sample)
-  if(!rowsOf(doc).length)result.quality=inspect(page,sample)
+  if(!rowsOf(doc).length) {
+    const repair=!result.plan && !doc.free?.length && !Object.keys(doc.layers||{}).length
+    result.quality=reviewPoster(page,sample,inspect(page,sample),repair)
+  }
 }
 
 function preparePlate(canvas,doc,image,candidate) {
@@ -251,7 +254,7 @@ function proofs(canvas, doc, image) {
       if (!(error instanceof RangeError)) throw error
     }
   }
-  return shortlist(pool, 3).map(({ draw, score, quality }) => ({ draw, score, warning: quality.warning }))
+  return shortlist(pool, 3).map(({ draw, score, quality }) => ({ draw, score, warning: quality.warning || quality.advice }))
 }
 
 module.exports = { width, height, initial, source, paint, layout, nextDraw, proofs, metrics, background, backgroundLight, preparePlate }

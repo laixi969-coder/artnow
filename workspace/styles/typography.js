@@ -1,3 +1,4 @@
+import { posterPlan, plannedCard } from './poster-plan.js';
 import { fitHeadings } from './visual-layout.js';
 import { breakLines, columnWidth } from './line-break.js';
 import { cards, layoutCard } from './cards.js';
@@ -52,11 +53,20 @@ function wrap(ctx, text, width) {
 function fitSlot(ctx, slot, entries, W, H, id, role) {
   const family = fontStack(slot),
     box = { x: slot.x * W, y: slot.y * H, w: slot.w * W, h: slot.h * H };
+  if (slot.lines?.includes('\n') && entries.length===1 && entries[0].value===slot.lines.replace(/\n/g,'')) {
+    const plain={...slot,lines:undefined};
+    const normal=fitSlot(ctx,plain,entries,W,H,id,role);
+    try {
+      const source=fitSlot(ctx,plain,[{...entries[0],value:slot.lines}],W,H,id,role);
+      if (source.length===slot.lines.split('\n').length && source[0].fontSize>=normal[0].fontSize*.85) return source;
+    } catch (e) { if (!(e instanceof RangeError)) throw e; }
+    return normal;
+  }
   const twoLines = entries.length === 1 && entries[0].value.split(/\r?\n/);
   if (
     id === 'type' &&
     role === 'title' &&
-    !slot.lineStyle &&
+    !slot.lineStyle && !slot.natural &&
     twoLines?.length === 2 &&
     twoLines.every((v) => v.trim())
   ) {
@@ -115,7 +125,7 @@ function fitSlot(ctx, slot, entries, W, H, id, role) {
         const natural = Math.max(1, ls + rs),
           experimental = role === 'title' && id === 'type';
         const sx =
-          slot.lineStyle === 'outline'
+          slot.natural ? 1 : slot.lineStyle === 'outline'
             ? Math.min(0.86, (box.w * 0.72) / natural)
             : slot.lineStyle === 'wide'
               ? Math.min(2.2, box.w / natural)
@@ -208,7 +218,8 @@ function paired(card, typeStyle) {
   return result;
 }
 
-export function fontRequests(card, style, copy, buckets, composition = 'native', typeStyle) {
+export function fontRequests(card, style, copy, buckets, composition = 'native', typeStyle, adapt = true) {
+  const plan=adapt && posterPlan(copy,style,composition,!!typeStyle);
   const families = new Map();
   function request(slot, entries) {
     const family = fontStack(slot);
@@ -216,7 +227,7 @@ export function fontRequests(card, style, copy, buckets, composition = 'native',
     for (const entry of entries) families.get(family).text.add(entry.value);
   }
   for (const layout of [card, ...[0,1,2,3,4].map(draw => layoutCard(style,draw,copy,composition))]) {
-    const variant = paired(layout, typeStyle);
+    const variant = plannedCard(paired(layout, typeStyle),plan);
     for (const role of core) {
       if (!buckets[role].length) continue;
       request(variant[role], buckets[role]);
@@ -228,8 +239,9 @@ export function fontRequests(card, style, copy, buckets, composition = 'native',
   const requests = Array.from(families.values(), item => ({...item,text:[...item.text].join('\n')}));
   return requests;
 }
-export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle, autoLayout = !previous || previous.styleDraw !== draw) {
-  const card = paired(layoutCard(style, draw, prepared.copy, composition), typeStyle),
+export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = previous?.styleComposition || 'native', typeStyle = previous?.typeStyle, autoLayout = !previous || previous.styleDraw !== draw, adapt = autoLayout) {
+  const plan = adapt && posterPlan(prepared.copy,style,composition,!!typeStyle);
+  const card = plannedCard(paired(layoutCard(style, draw, prepared.copy, composition), typeStyle), plan),
     groups = [],
     roles = {};
   for (const role of core) {
@@ -265,7 +277,10 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
     groups.push(group);
     roles[role] = { key, slotKey, group };
   }
-  const method = autoLayout && fitHeadings(groups, W, H, composition, card.title.align);
+  const method = autoLayout && fitHeadings(groups, W, H, composition, card.title.align, plan?.focus);
+  const methods=method ? [method] : [];
+  if (plan?.profile?.lines?.includes('\n') && roles[plan.role]?.group.items.map(i=>i.value).join('\n')===plan.profile.lines)
+    methods.push('沿用字样分行');
   return {
     seed,
     label: card.name,
@@ -274,6 +289,7 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
     signature: {
       positions: groups.flatMap((g) => [g.bounds.x, g.bounds.y]),
       styleId: style,
+      ...(plan && {posterSkills:true}),
       styleDraw: draw,
       styleComposition: composition,
       ...(typeStyle && Object.hasOwn(cards, typeStyle) ? { typeStyle } : {}),
@@ -281,7 +297,7 @@ export function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, co
       height: H,
       styleRoles: roles,
     },
-    stats: { archetype: 'visual-' + style, layoutMethods: method ? [method] : [] },
+    stats: { ...(plan && {posterPlan:plan}), archetype: 'visual-' + style, layoutMethods: methods },
   };
 }
 export { core, contents };

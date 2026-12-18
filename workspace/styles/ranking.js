@@ -1,4 +1,5 @@
 // Scores are deterministic comparisons of one brief, not predictions of personal taste.
+import { rules } from './poster-rules.js';
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const area = (b) => b.w * b.h;
 const center = (b) => [b.x + b.w / 2, b.y + b.h / 2];
@@ -109,7 +110,9 @@ export function inspect(page, sample) {
     ? clamp((mean(large.map((r) => r.size)) / mean(small.map((r) => r.size)) - 1) / 2.5)
     : 1;
   const balance = clamp(1 - Math.hypot(cx - 0.5, cy - 0.5) * 1.35);
-  const type = mean(rows.map((r) => clamp(r.size / (r.group === lead ? 0.065 : 0.019))));
+  const event = design.stats?.posterPlan?.focus==='event';
+  const type = mean(rows.map((r) => clamp(r.size /
+    (r.group === lead ? 0.065 : event && r.role==='date' ? rules.review.minDateEm : 0.019))));
   const clarity = mean(rows.map((r) => r.contrast));
   const quiet = mean(rows.map((r) => r.quiet));
   const parts = {
@@ -124,7 +127,7 @@ export function inspect(page, sample) {
     parts,
     base: Object.values(parts).reduce((a, b) => a + b, 0),
     vector,
-    warning: rows.some((r) => r.contrast < 0.45) ? '局部反差偏低，建议检查字色' : '',
+    warning: rows.some((r) => r.contrast < rules.review.weakContrast) ? '局部反差偏低，建议检查字色' : '',
   };
 }
 
@@ -173,7 +176,10 @@ export function shortlist(pool, count = 6, anchors = []) {
       ).length;
       const novelty = Math.round((10 * clamp(delta * 1.65)) / (1 + 0.4 * similar));
       const score = q.base + novelty;
-      if (!best || score > best.score) best = { item, score, novelty };
+      // A novel composition should not hide a weak title or an unreadable date.
+      const risk = q.reviewRisk ?? 0;
+      if (!best || risk < best.risk || (risk === best.risk && score > best.score))
+        best = { item, score, novelty, risk };
     }
     if (!best) break;
     const { item, score, novelty } = best;

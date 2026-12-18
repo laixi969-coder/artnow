@@ -1,3 +1,4 @@
+import { reviewPoster } from './poster-review.js';
 import { finishLayout, paintTreatment } from './visual-layout.js';
 import { cards } from './cards.js';
 import { core, contents, fontRequests, typeset } from './typography.js';
@@ -172,7 +173,7 @@ export async function prepareStyle({
   const prepared = contents(brief.fields || brief),
     { copy, buckets } = prepared;
   fixed?.prepare(prepared, W, H);
-  const requests = fontRequests(card, style, copy, buckets, composition, typeStyle);
+  const requests = fontRequests(card, style, copy, buckets, composition, typeStyle, !fixed);
   const [, img] = await Promise.all([loadFonts(requests), decode(asset, style)]);
   const factor = Math.min(1, 1800 / Math.max(W, H)),
     pw = Math.max(1, Math.round(W * factor)),
@@ -194,7 +195,7 @@ export async function prepareStyle({
   const ctx = makeCanvas(1, 1).getContext('2d');
 
   function candidate(draw, placements) {
-    const design = typeset(ctx, style, prepared, W, H, seed, undefined, draw, composition, typeStyle, !fixed && !placements?.zh && !placements?.title);
+    const design = typeset(ctx, style, prepared, W, H, seed, undefined, draw, composition, typeStyle, !fixed && !placements?.zh && !placements?.title, !fixed);
     const grid = design.grid;
     for (const group of design.groups) {
       const pos = placements?.[group.roles[0]];
@@ -280,7 +281,8 @@ export async function prepareStyle({
       seriesIndex: -1,
       favorites: [],
     };
-    return { project, style, name, paint, sample: read, quality: inspect(page, read) };
+    const quality=reviewPoster(page,read,inspect(page,read),!fixed && !plan && !placements);
+    return { project, style, name, paint, sample: read, quality };
   }
   return candidate;
 }

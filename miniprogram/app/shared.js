@@ -29,7 +29,7 @@ __export(stdin_exports, {
   contents: () => contents,
   cycleDraw: () => cycleDraw,
   defaultBrief: () => defaultBrief,
-  directions: () => directions,
+  directions: () => directions3,
   drawCycleLength: () => drawCycleLength,
   drawDirection: () => drawDirection,
   drawSample: () => drawSample,
@@ -43,6 +43,8 @@ __export(stdin_exports, {
   methodNames: () => methodNames,
   paintTreatment: () => paintTreatment,
   photoWindow: () => photoWindow,
+  posterNotes: () => posterNotes,
+  reviewPoster: () => reviewPoster,
   samplePlates: () => samplePlates,
   shortlist: () => shortlist,
   stylePrompt: () => stylePrompt,
@@ -90,11 +92,11 @@ function cycleDraw(draw) {
 }
 function extendedLayout(card, draw, copy) {
   const index = cycleDraw(draw) - 5;
-  const layout = layouts[index];
-  if (!layout) return null;
+  const layout2 = layouts[index];
+  if (!layout2) return null;
   const result = { ...card };
   const band2 = card.title;
-  for (const [role, cell] of Object.entries(layout)) {
+  for (const [role, cell] of Object.entries(layout2)) {
     let [x, y, w, h, align] = cell;
     if (band2.w < 0.4 && (index === 2 || index === 7)) [x, y, w, h] = [y, x, h, w];
     result[role] = {
@@ -328,10 +330,10 @@ var layouts2 = [
 function editorialLayout(draw = 0) {
   return layouts2[Math.abs(Math.trunc(draw)) % layouts2.length] || layouts2[0];
 }
-function editorialFrame(layout, width, height, sourceWidth, sourceHeight, focus = "center") {
-  const [x, y, w, h] = layout.image;
+function editorialFrame(layout2, width, height, sourceWidth, sourceHeight, focus = "center") {
+  const [x, y, w, h] = layout2.image;
   const box = { x: x * width, y: y * height, w: w * width, h: h * height };
-  if (!layout.detail) {
+  if (!layout2.detail) {
     const scale2 = Math.min(box.w / sourceWidth, box.h / sourceHeight);
     const imageWidth = sourceWidth * scale2, imageHeight = sourceHeight * scale2;
     return [
@@ -484,9 +486,9 @@ function layoutCard(style, draw, copy, kind = "native") {
   const card = { ...compositionCard(cards[style], kind, slot, caption) };
   const native = kind === "native";
   if (native && style === "editorial") {
-    const layout = editorialLayout();
+    const layout2 = editorialLayout();
     for (const role of ["title", "zh", "brand", "note", "date"]) {
-      const [x, y, w, h] = layout[role];
+      const [x, y, w, h] = layout2[role];
       card[role] = { ...card[role], x, y, w, h };
     }
   }
@@ -561,6 +563,9 @@ function layoutCard(style, draw, copy, kind = "native") {
   };
 }
 
+// artnow:poster-rules
+var rules = { "directions": [{ "gene": "E", "focus": "product", "match": ["新品", "上市", "产品", "香水", "耳机", "护肤", "咖啡豆", "限量款", "容量", "规格", "系列灯"], "brief": "突出品名，保留单品轮廓", "art": "完整保留商品外缘与包装正面，一侧留出连续的低纹理区域。", "name": "极简商业视觉" }, { "gene": "D", "focus": "event", "match": ["展览", "摄影展", "个展", "讲座", "招募", "报名", "论坛", "开幕", "市集", "演出", "音乐节", "演唱会", "听音会", "活动", "发布会", "放映会"], "brief": "优先突出活动名与时间信息", "art": "以一个清晰的活动主体建立焦点，在信息区边缘留出平静的横带。", "name": "纪念型年报" }, { "gene": "K", "focus": "cinema", "match": ["电影", "影展", "片名", "剧场", "首映", "夜航", "放映"], "brief": "突出片名，保留场景气氛", "art": "用局部光线勾勒主体，保留一块明暗一致的片名留白。", "name": "黑暗舞台" }, { "gene": "M", "focus": "poetry", "match": ["诗集", "诗歌", "节气", "立春", "谷雨", "冬至", "清明", "书法", "茶道", "茶会", "水墨", "山水", "手写", "手记", "来信"], "brief": "保留一个意象，标题周围留白", "art": "只突出一个意象，保留连续留白，避免在留白中填充装饰。", "name": "诗意几何" }, { "gene": "J", "focus": "title", "match": [], "brief": "标题优先，说明退到第二层", "art": "用主体轮廓与空白形成清晰的对齐关系。", "name": "理性极简" }], "taste": { "axes": { "product": "图窗边线", "event": "信息栏", "cinema": "片名轴线", "poetry": "疏朗留白", "title": "标题轴线" }, "gapByFocus": { "product": 0.023, "event": 0.025, "cinema": 0.035, "poetry": 0.042, "title": 0.03 }, "round": ["clay", "pop", "deco"], "square": ["industrial", "digital", "geometry"], "busyBelow": 0.65 }, "type": { "profiles": { "soft": { "style": "S013-A", "face": "kuaile", "weight": 400, "label": "圆体", "example": "C027", "reference": "稚拙松弛圆头手绘体" }, "ink": { "style": "S016-A", "face": "kai", "weight": 400, "label": "楷体", "example": "C036", "reference": "润枯相间禅意茶道行书" }, "film": { "style": "S017-B", "face": "hanserif", "weight": 600, "label": "宋体", "example": "C040", "reference": "错高细线长尾片名体" }, "headline": { "style": "S012-A", "face": "hans", "weight": 900, "label": "重黑体", "example": "C025", "reference": "现代等线浪纹创意黑体" }, "precise": { "style": "S012-B", "face": "hans", "weight": 500, "label": "中黑体", "example": "C026", "reference": "极简扁宽等粗圆弧字标" } }, "byFocus": { "event": "headline", "product": "precise", "cinema": "film", "poetry": "ink" }, "byStyle": { "clay": "soft", "pop": "soft", "oriental": "ink", "handmade": "ink", "cinema": "film", "industrial": "precise", "digital": "precise", "brutal": "headline" }, "samples": { "把日子过成喜欢的样子": { "family": "soft", "style": "S009-A", "example": "C018", "reference": "小红书粗软头马克笔手账体", "lines": "把日子过成\n喜欢的样子" }, "慢一点，好花不怕晚": { "family": "film", "style": "S009-B", "example": "C019", "reference": "小红书盐系钢笔摘抄体", "lines": "慢一点，\n好花不怕晚" }, "别内耗！去吹晚风": { "family": "headline", "style": "S009-C", "example": "C020", "reference": "小红书情绪涂鸦高亮体", "lines": "别内耗！\n去吹晚风" }, "山河无恙人间皆安": { "family": "ink", "style": "S010-A", "example": "C021", "reference": "苍劲金石枯笔行楷", "lines": "山河无恙\n人间皆安" }, "破浪乘风": { "family": "headline", "style": "S010-B", "example": "C022", "reference": "沉雄豪放榜书大字", "lines": "破浪\n乘风" }, "剑指青云孤月照雪": { "family": "ink", "style": "S011-A", "example": "C023", "reference": "瘦金冷锋仙侠飘逸体", "lines": "剑指青云\n孤月照雪" }, "乘风入梦自在如云": { "family": "ink", "style": "S011-B", "example": "C024", "reference": "流云游丝大草飘逸体", "lines": "乘风入梦\n自在如云" }, "海与浪风与光我与你": { "family": "headline", "style": "S012-A", "example": "C025", "reference": "现代等线浪纹创意黑体", "lines": "海与浪\n风与光\n我与你" }, "观海": { "family": "precise", "style": "S012-B", "example": "C026", "reference": "极简扁宽等粗圆弧字标", "lines": "观海" }, "自然甜暖心": { "family": "soft", "style": "S013-A", "example": "C027", "reference": "稚拙松弛圆头手绘体", "lines": "自然甜暖心" }, "看到喜欢的字形到底应该怎么学": { "family": "ink", "style": "S013-B", "example": "C028", "reference": "炭笔颗粒手写笔记体", "lines": "看到喜欢的字形\n到底应该怎么学" }, "如鱼得水": { "family": "ink", "style": "S014-A", "example": "C029", "reference": "轻盈圆锋拖尾手写片名体", "lines": "如鱼得水" }, "自由像风一样": { "family": "ink", "style": "S014-B", "example": "C030", "reference": "干擦清风飞白行书体", "lines": "自由像风\n一样" }, "向往的生活": { "family": "soft", "style": "S014-C", "example": "C031", "reference": "松弛干刷田园综艺片名体", "lines": "向往的生活" }, "随风去野": { "family": "headline", "style": "S015-A", "example": "C032", "reference": "粗颗粒干刷山野大字体", "lines": "随风\n去野" }, "野蛮生长": { "family": "ink", "style": "S015-B", "example": "C033", "reference": "锐利悬针野性行草片名体", "lines": "野蛮生长" }, "去他的末日": { "family": "headline", "style": "S015-C", "example": "C034", "reference": "粗狂叛逆手刷电影片名体", "lines": "去他的末日" }, "寻梦环游记": { "family": "headline", "style": "S015-D", "example": "C035", "reference": "奇幻流畅厚刷片名体", "lines": "寻梦环游记" }, "東方茶道": { "family": "ink", "style": "S016-A", "example": "C036", "reference": "润枯相间禅意茶道行书", "lines": "東方茶道" }, "春生万物": { "family": "ink", "style": "S016-B", "example": "C037", "reference": "焦墨阔刷狂草大字书法", "lines": "春生\n万物" }, "风过无痕": { "family": "ink", "style": "S014-D", "example": "C038", "reference": "竖排清风干擦行书体", "lines": "风\n过\n无痕" }, "小城之春": { "family": "ink", "style": "S017-A", "example": "C039", "reference": "断笔湿墨抒情片名体", "lines": "小城\n之春" }, "春日迟": { "family": "film", "style": "S017-B", "example": "C040", "reference": "错高细线长尾片名体", "lines": "春日迟" }, "青木瓜之味": { "family": "headline", "style": "S017-C", "example": "C041", "reference": "长钩横展厚刷片名体", "lines": "青木瓜之味" } } }, "layout": { "markGap": 0.29, "longGap": 0.48, "maxInset": 0.295, "maxBackingArea": 0.14, "captionClearance": 0.014, "dateGrowthLimit": 1.35 }, "review": { "minDateEm": 0.025, "minLeadRatio": 1.18, "weakContrast": 0.45, "inkRetry": 0.68, "minContrastGain": 0.15, "minSecondaryClarity": 0.84 } };
+
 // ../workspace/styles/ranking.js
 var clamp = (v) => Math.min(1, Math.max(0, v));
 var area = (b) => b.w * b.h;
@@ -604,7 +609,7 @@ function legibility(box, ink, alpha, sample) {
   return [clear / 40, clamp(1 - texture / 10)];
 }
 function inspect(page, sample) {
-  var _a;
+  var _a, _b, _c;
   const { width: W, height: H, design, copy, color: color2 } = page;
   const rows = [], lines = /* @__PURE__ */ new Map(), owners = /* @__PURE__ */ new Map();
   for (const group of design.groups) {
@@ -652,13 +657,14 @@ function inspect(page, sample) {
   );
   const hierarchy = small.length ? clamp((mean(large.map((r) => r.size)) / mean(small.map((r) => r.size)) - 1) / 2.5) : 1;
   const balance = clamp(1 - Math.hypot(cx - 0.5, cy - 0.5) * 1.35);
-  const type = mean(rows.map((r) => clamp(r.size / (r.group === lead ? 0.065 : 0.019))));
+  const event = ((_c = (_b = design.stats) == null ? void 0 : _b.posterPlan) == null ? void 0 : _c.focus) === "event";
+  const type2 = mean(rows.map((r) => clamp(r.size / (r.group === lead ? 0.065 : event && r.role === "date" ? rules.review.minDateEm : 0.019))));
   const clarity = mean(rows.map((r) => r.contrast));
   const quiet = mean(rows.map((r) => r.quiet));
   const parts = {
     层级: Math.round(hierarchy * 25),
     平衡: Math.round(balance * 20),
-    字号: Math.round(type * 15),
+    字号: Math.round(type2 * 15),
     图文: Math.round(quiet * 15),
     对比: Math.round(clarity * 15)
   };
@@ -667,7 +673,7 @@ function inspect(page, sample) {
     parts,
     base: Object.values(parts).reduce((a, b) => a + b, 0),
     vector,
-    warning: rows.some((r) => r.contrast < 0.45) ? "局部反差偏低，建议检查字色" : ""
+    warning: rows.some((r) => r.contrast < rules.review.weakContrast) ? "局部反差偏低，建议检查字色" : ""
   };
 }
 function distance(a, b) {
@@ -681,6 +687,7 @@ function distance(a, b) {
   );
 }
 function shortlist(pool, count = 6, anchors = []) {
+  var _a;
   const chosen = [], rest = pool.filter((c) => !c.quality.error);
   while (rest.length && chosen.length < count) {
     let best = null;
@@ -695,7 +702,9 @@ function shortlist(pool, count = 6, anchors = []) {
       ).length;
       const novelty2 = Math.round(10 * clamp(delta * 1.65) / (1 + 0.4 * similar));
       const score2 = q.base + novelty2;
-      if (!best || score2 > best.score) best = { item: item2, score: score2, novelty: novelty2 };
+      const risk = (_a = q.reviewRisk) != null ? _a : 0;
+      if (!best || risk < best.risk || risk === best.risk && score2 > best.score)
+        best = { item: item2, score: score2, novelty: novelty2, risk };
     }
     if (!best) break;
     const { item, score, novelty } = best;
@@ -849,9 +858,9 @@ var escapeXml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>
 var overlaps = ([a, b, c, d], [x, y, w, h]) => x < a + c && a < x + w && y < b + d && b < y + h;
 var eps = 1e-6;
 var font = "PingFang SC, Noto Sans CJK SC, sans-serif";
-function estimated(text, size) {
+function estimated(text, size2) {
   const em = [...text].reduce((sum, c) => sum + (/[0-9]/.test(c) ? 0.7 : c === " " ? 0.4 : 1), 0);
-  return 1.05 * em * size;
+  return 1.05 * em * size2;
 }
 function bounds2(box, width, height) {
   if (!Array.isArray(box) || box.length !== 4 || !box.every(Number.isFinite))
@@ -875,16 +884,16 @@ function proof(doc, originals, measure) {
   if (!Array.isArray(layers) || !layers.length || layers.length > 24) throw Error("需要 1 至 24 层。");
   const used = [...avoid];
   let row = 0, content = "";
-  const svg = layers.map(({ text, x, y, w, size, color: ink }, i) => {
+  const svg = layers.map(({ text, x, y, w, size: size2, color: ink }, i) => {
     var _a;
     const id = "line-" + (i + 1);
-    if (!line(text) || !color(ink) || !Number.isFinite(size) || size <= 0)
+    if (!line(text) || !color(ink) || !Number.isFinite(size2) || size2 <= 0)
       throw Error("检查单行文案、字号与颜色 " + id);
-    const box = [x, y, w, 1.2 * size];
+    const box = [x, y, w, 1.2 * size2];
     bounds2(box, width, height);
     if (used.some((area2) => overlaps(area2, box))) throw Error("文字框相交或覆盖禁入框 " + id);
     used.push(box);
-    if (Math.max(estimated(text, size), (measure == null ? void 0 : measure(text, size)) || 0) > w + eps)
+    if (Math.max(estimated(text, size2), (measure == null ? void 0 : measure(text, size2)) || 0) > w + eps)
       throw Error("字宽超限 " + id);
     content += text;
     if (!((_a = originals[row]) == null ? void 0 : _a.startsWith(content))) throw Error("文案与逐条原文不符 " + id);
@@ -892,7 +901,7 @@ function proof(doc, originals, measure) {
       row++;
       content = "";
     } else if (splitsRun(originals[row], content.length)) throw Error("断行分开了金额、型号或标点 " + id);
-    return '<text id="' + id + '" xml:space="preserve" x="' + x + '" y="' + (y + size) + '" fill="' + ink + '" font-size="' + size + '" font-family="' + font + '" font-weight="600">' + escapeXml(text) + "</text>";
+    return '<text id="' + id + '" xml:space="preserve" x="' + x + '" y="' + (y + size2) + '" fill="' + ink + '" font-size="' + size2 + '" font-family="' + font + '" font-weight="600">' + escapeXml(text) + "</text>";
   });
   if (row !== originals.length || content) throw Error("文案与原文不符。");
   return [
@@ -937,28 +946,28 @@ function typesetLines({
   keep = [],
   measure,
   frame,
-  layout
+  layout: layout2
 }) {
   var _a, _b, _c, _d, _e;
   const page = { width, height, background, avoid };
   checkPage(page, originals);
   if (!color(ink) || !color(accent) || !Number.isInteger(lead) || !originals[lead] || !["左对齐", "居中", "右对齐"].includes(align))
     throw Error("请检查主行、对齐与文字颜色。");
-  const side = Math.min(width, height), inset = Math.round(side * ((_a = layout == null ? void 0 : layout.inset) != null ? _a : 0.06));
+  const side = Math.min(width, height), inset = Math.round(side * ((_a = layout2 == null ? void 0 : layout2.inset) != null ? _a : 0.06));
   const left = (_b = frame == null ? void 0 : frame.left) != null ? _b : inset, end = width - ((_c = frame == null ? void 0 : frame.right) != null ? _c : inset);
   const guides = frame && grid(width, frame);
   const span = guides == null ? void 0 : guides.spanWidth;
   const min = Math.max(8, Math.round(side * 0.018));
   const compact2 = !frame && originals.length <= 5;
-  for (let base = Math.max(min, Math.round(side * ((_d = layout == null ? void 0 : layout.base) != null ? _d : 0.05))); ; base = Math.max(min, Math.floor(base * 0.9))) {
+  for (let base = Math.max(min, Math.round(side * ((_d = layout2 == null ? void 0 : layout2.base) != null ? _d : 0.05))); ; base = Math.max(min, Math.floor(base * 0.9))) {
     let y = inset;
     const layers = [];
     const fits = originals.every((source, index) => {
       var _a2, _b2;
-      const factor = (_b2 = (_a2 = layout == null ? void 0 : layout.scales) == null ? void 0 : _a2[index]) != null ? _b2 : index === lead ? compact2 ? 2.15 : 1.75 : 1;
-      const size = Math.max(min, Math.round(base * factor));
-      const h = Math.ceil(1.2 * size);
-      const advance = (s) => Math.max(estimated(s, size), (measure == null ? void 0 : measure(s, size)) || 0);
+      const factor = (_b2 = (_a2 = layout2 == null ? void 0 : layout2.scales) == null ? void 0 : _a2[index]) != null ? _b2 : index === lead ? compact2 ? 2.15 : 1.75 : 1;
+      const size2 = Math.max(min, Math.round(base * factor));
+      const h = Math.ceil(1.2 * size2);
+      const advance = (s) => Math.max(estimated(s, size2), (measure == null ? void 0 : measure(s, size2)) || 0);
       let rest = source;
       while (rest) {
         if (layers.length === 24 || y + h > height - inset) return false;
@@ -973,7 +982,7 @@ function typesetLines({
           const w = Math.ceil(advance(text));
           if (!text.trim() || w > room) continue;
           const x = align === "居中" ? (l + r - w) / 2 : align === "右对齐" ? r - w : l;
-          layers.push({ text, x, y, w, size, color: index === lead ? ink : accent });
+          layers.push({ text, x, y, w, size: size2, color: index === lead ? ink : accent });
           rest = rest.slice(text.length);
           y += h + Math.ceil(base * (rest ? 0.12 : 0.5));
           placed = true;
@@ -990,9 +999,9 @@ function typesetLines({
       return true;
     });
     if (fits) {
-      if (layout || compact2) {
+      if (layout2 || compact2) {
         const last = layers[layers.length - 1];
-        const dy = Math.floor((height - last.y - last.size * 1.2 - inset) * ((_e = layout == null ? void 0 : layout.anchor) != null ? _e : 0.42));
+        const dy = Math.floor((height - last.y - last.size * 1.2 - inset) * ((_e = layout2 == null ? void 0 : layout2.anchor) != null ? _e : 0.42));
         if (dy > 0 && layers.every((l) => avoid.every((b) => !overlaps(b, [l.x, l.y + dy, l.w, l.size * 1.2]))))
           for (const layer of layers) layer.y += dy;
       }
@@ -1079,15 +1088,15 @@ function replaceManuscript(page, source, originals, lead) {
 }
 function nativeLayers(doc, lines, font2, metrics, lead) {
   let index = 0, offset = 0;
-  const groups = doc.layers.map(({ text, x, y, size, color: color2, w }, n) => {
+  const groups = doc.layers.map(({ text, x, y, size: size2, color: color2, w }, n) => {
     const { line: line2, field, extra, value, br } = lines[index];
     const role = extra == null ? field : "note";
-    const main = lead === index, m = metrics(text, size, main);
+    const main = lead === index, m = metrics(text, size2, main);
     const width = Math.max(1, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
     const height = Math.max(1, m.actualBoundingBoxAscent + m.actualBoundingBoxDescent);
-    if (width > w + 0.01 || height > size * 1.2 + 0.01)
+    if (width > w + 0.01 || height > size2 * 1.2 + 0.01)
       throw Error("当前字体越出文字框，请改用较短的一行。");
-    const box = { x, y: y + (size * 1.2 - height) / 2, w: width, h: height };
+    const box = { x, y: y + (size2 * 1.2 - height) / 2, w: width, h: height };
     const group = {
       name: text,
       dx: 0,
@@ -1105,7 +1114,7 @@ function nativeLayers(doc, lines, font2, metrics, lead) {
           value: text,
           x: x + m.actualBoundingBoxLeft,
           y: box.y + m.actualBoundingBoxAscent,
-          fontSize: size,
+          fontSize: size2,
           ...font2(main),
           tracking: 0,
           advance: m.width,
@@ -1199,10 +1208,10 @@ function canvasContext(page, image) {
 }
 function refine(context, method, ai, target) {
   const { page, source, bestInk, colors, score } = context;
-  const movable = page.design.groups.filter((g) => !source.keep.has(g) && g.bounds);
-  const lead = movable.find((g) => g.id === target) || movable.find((g) => g.items.some((i) => i.line === "f:title")) || movable[0];
+  const movable2 = page.design.groups.filter((g) => !source.keep.has(g) && g.bounds);
+  const lead = movable2.find((g) => g.id === target) || movable2.find((g) => g.items.some((i) => i.line === "f:title")) || movable2[0];
   if (!lead) throw Error("没有可调整的文字，请先解锁一组正文。");
-  const minor = movable.filter((g) => g !== lead).sort((a, b) => textSize(b) - textSize(a))[0];
+  const minor = movable2.filter((g) => g !== lead).sort((a, b) => textSize(b) - textSize(a))[0];
   const material = method === "material_guide";
   const shrink = !material && minor && textSize(minor) > textSize(lead) * 0.72 && ((ai == null ? void 0 : ai.单点改单) === "降低次级字号" || textSize(minor) >= textSize(lead));
   const groups = clone(page.design.groups);
@@ -1212,7 +1221,7 @@ function refine(context, method, ai, target) {
     move(groups[minor.id], { ...b, w: b.w * factor, h: b.h * factor });
     changed = 1;
   } else {
-    for (const g of material ? movable : [lead]) {
+    for (const g of material ? movable2 : [lead]) {
       const b = extent(g);
       const rule = ai == null ? void 0 : ai.适用边界;
       const accent = material && g !== lead && g.items.some((i) => ["date", "brand"].includes(i.field)) && rule !== "维持实色" && (rule !== "仅边缘细节" || b.y < page.height * 0.18 || b.y + b.h > page.height * 0.82) && (rule !== "仅背景暗部纹理" || score(b, "#FFFFFF")[0] > 0.8);
@@ -1266,14 +1275,14 @@ async function compose(context, method, options = {}, ai = {}) {
   };
   if (context.ensureFonts) await context.ensureFonts([true, false].map((main) => ({ ...font2(main), value: originals.join("\n") })));
   const ctx = context.metrics || canvasFactory.createElement("canvas").getContext("2d");
-  const metrics = (s, size, main) => {
+  const metrics = (s, size2, main) => {
     const f = font2(main);
-    ctx.font = f.weight + " " + size + "px " + f.family;
+    ctx.font = f.weight + " " + size2 + "px " + f.family;
     return ctx.measureText(s);
   };
-  const measure = (s, size) => Math.max(
+  const measure = (s, size2) => Math.max(
     ...[true, false].map((main) => {
-      const m = metrics(s, size, main);
+      const m = metrics(s, size2, main);
       return Math.max(m.width, m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
     })
   );
@@ -1310,13 +1319,13 @@ async function compose(context, method, options = {}, ai = {}) {
     let best = -Infinity;
     const anchors = lens === serif ? [ai.留白位置 === "下方" ? 0 : 1, 0.42, 0] : [0, 1, 0.42];
     for (const anchor of anchors) {
-      const layout = {
+      const layout2 = {
         scales,
         anchor,
         base: display ? 0.034 : 0.031,
         inset: lens === serif ? 0.085 : 0.06
       };
-      const candidate = typesetLines({ ...input, layout }).doc;
+      const candidate = typesetLines({ ...input, layout: layout2 }).doc;
       let rank = 0;
       for (const row of candidate.layers) {
         const box = { ...row, h: row.size * 1.2 };
@@ -1388,8 +1397,8 @@ function interfaceReview({ entry, action, goal, retain, screenCount }, ai) {
         "逐图可见线索",
         ["截图", "模型识别 · 待核对", "待测行为"],
         Array.from({ length: screenCount }, (_, i) => {
-          const type = ai["图" + (i + 1)];
-          return [i + 1, type, inspect2[type] || "请提供局部清晰截图。"];
+          const type2 = ai["图" + (i + 1)];
+          return [i + 1, type2, inspect2[type2] || "请提供局部清晰截图。"];
         })
       )
     ] : [],
@@ -1435,6 +1444,37 @@ function interfaceReview({ entry, action, goal, retain, screenCount }, ai) {
       "在 320 CSS px 宽、键盘展开时触发失败，确认提示和重试按钮无需横向滚动即可触达，关闭键盘后" + retain + "仍在。"
     )
   ];
+}
+
+// ../workspace/styles/poster-plan.js
+var { directions, type } = rules;
+var han = /[\u3400-\u9fff]/;
+function posterPlan(copy, style, composition, keepType = false) {
+  const subject = [copy.title, copy.zh, copy.note, copy.brand].filter(Boolean).join(" ");
+  const product = composition === "catalog" || composition === "detail";
+  const fallback = composition === "cover" || /\d[:：]\d/.test(copy.date) ? "event" : product ? "product" : "title";
+  const match = (text) => directions.find((r) => r.match.some((term) => text.includes(term)));
+  const concept = match(String(copy.title || "")) || match(subject) || directions.find((r) => r.focus === fallback);
+  const role = copy.title ? "title" : "zh";
+  const isHan = han.test(copy[role]);
+  const original = isHan && !keepType && type.samples[copy[role]];
+  const profile = !keepType && isHan && type.profiles[(original == null ? void 0 : original.family) || type.byStyle[style] || type.byFocus[concept.focus]];
+  return {
+    focus: concept.focus,
+    mechanism: concept.name,
+    role,
+    isHan,
+    profile: original ? { ...profile, ...original } : profile || null
+  };
+}
+function plannedCard(card, plan) {
+  if (!(plan == null ? void 0 : plan.profile)) return card;
+  const { role, profile: { face, weight, lines } } = plan;
+  return { ...card, [role]: { ...card[role], face, weight, natural: true, lines } };
+}
+function artDirection(fields, style, composition) {
+  const { focus } = posterPlan(fields, style, composition);
+  return directions.find((r) => r.focus === focus).art;
 }
 
 // ../workspace/styles/style-prompt.js
@@ -1510,6 +1550,7 @@ function stylePrompt(id, { colors = {}, summary = "", width, height, layoutStyle
     clue && "仅供辨认的画面线索「" + clue + "」，以原图可见内容为准。",
     "人物保留五官、年龄感、姿态与视线，物品保留比例、结构和特征色，场景保留地平线与前后关系。把最清晰的边缘和最强明暗对比留给焦点，简化周围杂物。",
     same ? "沿用原图风格，匹配媒介、笔触、色调和主光方向。只微调取景与光影层次，让亮部有过渡、暗部有细节。" : card.name + "。" + treatments[id],
+    artDirection(fields, style, composition),
     card ? placement(card, copy) : "顺着原图的视线或形态走向，在主体外侧留出一片连续、低细节的背景供后期排版。",
     style === layoutStyle && layoutMethods.some((m) => m === "局部遮挡" || m === "缩小图片") && "将边缘的高频纹理移出标题区，保留完整主体，后期再决定是否加底色。",
     style === layoutStyle && layoutMethods.includes("产品文字整合") && "沿产品外缘留出连续的同色空间，保持包装正面和产品边界清晰。",
@@ -1517,6 +1558,107 @@ function stylePrompt(id, { colors = {}, summary = "", width, height, layoutStyle
     card && (same ? "" : "环境底色参考 " + card.paper + "，用 " + card.accent + " 少量点睛，避免全图统一染色。") + "排版区保持" + backdrop(card.ink) + "，方便后期叠加 " + card.ink + " 色文字。",
     "画面铺满四边，不生成任何文字、数字、标志、水印或展示样机。"
   ].filter(Boolean).join("\n");
+}
+
+// ../workspace/styles/poster-review.js
+var { review, layout, taste, directions: directions2 } = rules;
+var size = (g) => Math.max(0, ...g.items.map((i) => i.fontSize || 0));
+var movable = (g) => !g.locked && !g.manual && !g.hidden && !g.placed && !g.rot && !g.dx && !g.dy && g.items.every((i) => {
+  var _a;
+  return i.kind === "text" && i.box && !i.hidden && !i.rotation && !((_a = i.spans) == null ? void 0 : _a.length) && !i.outline;
+});
+var overlaps2 = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+function reviewPoster(page, sample, quality, repair = false) {
+  var _a, _b, _c, _d, _e;
+  const { width: W, height: H, design } = page, { stats, signature } = design;
+  const plan = stats.posterPlan;
+  const concept = plan && directions2.find((r) => r.focus === plan.focus);
+  if (!concept) return quality;
+  const { focus, role, profile } = plan;
+  const visible = design.groups.filter((g) => !g.hidden);
+  const find = (key) => visible.find((g) => g.items.some((i) => i.role === key && !i.hidden));
+  const lead = find(role), sub2 = find("zh"), date = find("date");
+  const frame = compositionFrames[signature == null ? void 0 : signature.styleComposition];
+  const measure = (box) => ({ x: box.x / W, y: box.y / H, w: box.w / W, h: box.h / H });
+  const unit = Math.min(W, H), minDate = unit * review.minDateEm;
+  const context = lead && sample && legibility(measure(lead.bounds), lead.items[0].color || lead.color || page.color.hex, (_a = page.color.alpha) != null ? _a : 1, sample);
+  const weak = () => sub2 && sub2 !== lead && size(sub2) * review.minLeadRatio > size(lead) && !sub2.items.some((i) => i.autoInk) && (signature == null ? void 0 : signature.styleId) !== "type";
+  const smallDate = () => focus === "event" && date && size(date) < minDate - 0.1;
+  const methods = stats.layoutMethods;
+  if (lead && repair && sample && !quality.error && !((_b = page.zones) == null ? void 0 : _b.length) && !((_c = stats.placements) == null ? void 0 : _c.date) && !((_d = stats.placements) == null ? void 0 : _d.zh) && visible.every(movable)) {
+    let target, factor, action;
+    if (smallDate() && date.items.length === 1 && !methods.includes("放大日期")) {
+      target = date;
+      factor = Math.min(layout.dateGrowthLimit, minDate / size(date), 0.75 * size(lead) / size(date));
+      action = "放大日期";
+    } else if (weak() && !methods.includes("收小副标题") && !sub2.items.some((i) => /[¥￥$€£]|\d/.test(i.value))) {
+      target = sub2;
+      factor = Math.max(0.78, size(lead) / review.minLeadRatio / size(sub2));
+      action = "收小副标题";
+    }
+    if (target && target !== lead && (target === date ? factor > 1.01 : factor < 0.99)) {
+      const b = target.bounds, w = b.w * factor, h = b.h * factor;
+      const align = target.items[0].columnAlign || (Math.abs(b.x + b.w / 2 - W / 2) < 0.02 * W ? "center" : b.x + b.w / 2 > W / 2 ? "right" : "left");
+      const x = b.x + (b.w - w) * (align === "right" ? 1 : align === "center" ? 0.5 : 0);
+      const box = { x, y: b.y + (b.h - h) / 2, w, h };
+      const blocked = visible.some((g) => g !== target && overlaps2(box, g.bounds)) || frame && overlaps2(measure(box), { x: frame[0], y: frame[1], w: frame[2], h: frame[3] });
+      if (!blocked && box.x >= 0 && box.y >= 0 && box.x + w <= W && box.y + h <= H) {
+        const trial = { ...target, items: target.items.map((i) => ({ ...i })) };
+        move(trial, box);
+        const groups = design.groups.map((g) => g === target ? trial : g);
+        const q = inspect({ ...page, design: { ...design, groups } }, sample);
+        const contrast = (b2) => Math.min(...b2.items.map((i) => {
+          var _a2;
+          return legibility(
+            measure(i.box),
+            i.color || b2.color || page.color.hex,
+            (_a2 = page.color.alpha) != null ? _a2 : 1,
+            sample
+          )[0];
+        }));
+        const better = target === date ? size(trial) > size(target) && size(trial) * review.minLeadRatio < size(lead) : size(trial) < size(target) && size(trial) >= minDate && ((_e = q.parts) == null ? void 0 : _e.层级) >= quality.parts.层级;
+        if (!q.error && better && (!q.warning || quality.warning) && contrast(trial) >= contrast(target) - 0.02 && q.parts.对比 >= quality.parts.对比 && q.parts.图文 >= quality.parts.图文) {
+          Object.assign(target, trial);
+          if (stats.placements) stats.placements = {
+            ...stats.placements,
+            [target === date ? "date" : "zh"]: { x: box.x / W, y: box.y / H, scale: factor }
+          };
+          methods.push(action);
+          if (signature == null ? void 0 : signature.styleRoles) signature.positions = design.groups.flatMap((g) => [g.bounds.x, g.bounds.y]);
+          quality = q;
+        }
+      }
+    }
+  }
+  const risks = [];
+  if (quality.error) risks.push(quality.error);
+  else if (!lead) risks.push("主标题不可见");
+  else {
+    if (context && context[0] < review.weakContrast) risks.push("标题反差低");
+    else if (quality.warning) risks.push("局部反差低");
+    if (weak()) risks.push("副标题可能抢读");
+    if (smallDate()) risks.push("日期偏小");
+  }
+  const texture = context ? context[1] < taste.busyBelow ? "标题区纹理密集" : "标题区较平静" : "仅检查几何";
+  const type2 = profile ? profile.label + "方向 · " + profile.reference + " " + profile.example : plan.isHan ? "沿用当前中文字形" : "沿用当前字体搭配";
+  stats.posterReview = {
+    concept: concept.brief,
+    visual: taste.axes[focus] + " · " + texture,
+    type: type2,
+    result: risks.join("、") || (sample ? "文字未重叠，反差检查通过" : "未发现层级提醒"),
+    risks
+  };
+  return { ...quality, reviewRisk: risks.length, advice: risks.join("、") };
+}
+function posterNotes(stats) {
+  const r = stats.posterReview;
+  return r ? [
+    "创意　" + r.concept,
+    "构图　" + r.visual,
+    "字形　" + r.type,
+    "排版　" + (stats.layoutMethods.join("、") || "保留原版"),
+    "复查　" + r.result
+  ] : [];
 }
 
 // ../workspace/styles/visual-layout.js
@@ -1530,7 +1672,7 @@ var groupRole = (g) => {
 };
 var live = (g) => !g.manual && !g.hidden && !g.locked && !g.rot && !g.dx && !g.dy && g.items.length && g.items.every((i) => i.kind === "text" && i.box && !i.hidden && !i.rotation);
 var unitBox = (b, w, h) => ({ x: b.x / w, y: b.y / h, w: b.w / w, h: b.h / h });
-function fitHeadings(groups, W, H, composition, align = "left") {
+function fitHeadings(groups, W, H, composition, align = "left", focus = "title") {
   const get = (key) => groups.find((g) => live(g) && g.items.every((i) => i.role === key));
   const title = get("title"), sub2 = get("zh");
   if (!title || !sub2) return;
@@ -1544,7 +1686,10 @@ function fitHeadings(groups, W, H, composition, align = "left") {
   const target = { ...b };
   const stagger = Math.abs(b.x - axis);
   if (stagger > 9e-3 * W && (product || gap > 0.08 * H && stagger < 0.04 * W)) target.x = axis;
-  if (gap > Math.max(0.055 * H, 1.2 * b.h)) target.y = a.y + a.h + Math.min(0.03 * unit, 0.55 * b.h);
+  if (gap > Math.max(0.055 * H, 1.2 * b.h)) {
+    const spacing = rules.taste.gapByFocus;
+    target.y = a.y + a.h + spacing[focus] * Math.min(unit, 0.55 * b.h / spacing.title);
+  }
   if (target.x === b.x && target.y === b.y) return;
   if (target.x < 0.025 * unit || target.x + b.w > W - 0.025 * unit || groups.some((g) => g !== sub2 && !g.hidden && hits(target, g.bounds, 9e-3 * unit))) return;
   if (frame && hits(unitBox(target, W, H), { x: frame[0], y: frame[1], w: frame[2], h: frame[3] })) return;
@@ -1568,13 +1713,13 @@ function treatment(page, sample, options) {
   const boxes = groups.map((g) => unitBox(g.bounds, w, h));
   if (options.art === "type") {
     const next = boxes.filter((box) => box.y > b.y + b.h).sort((a, b2) => a.y - b2.y)[0];
-    if (!next || next.y - b.y - b.h < 0.29 || Math.abs(next.x - b.x) < 0.16) return;
+    if (!next || next.y - b.y - b.h < rules.layout.markGap || Math.abs(next.x - b.x) < 0.16) return;
     const face = ((_b = design.signature) == null ? void 0 : _b.typeStyle) || ((_c = design.signature) == null ? void 0 : _c.styleId);
-    const motif = ["clay", "pop", "deco"].includes(face) ? "圆点" : ["industrial", "digital", "geometry"].includes(face) ? "方块" : "短线";
+    const motif = rules.taste.round.includes(face) ? "圆点" : rules.taste.square.includes(face) ? "方块" : !face && options.focus === "event" ? "圆点" : !face && options.focus === "product" ? "方块" : "短线";
     const rect3 = { x: b.x, y: (b.y + b.h + next.y) / 2, w: Math.min(0.09, b.w), h: (motif === "短线" ? 3e-3 : 0.014) * w / h };
     if (rect3.w < 0.05 || rect3.y + rect3.h >= next.y) return;
     const gap = next.y - b.y - b.h;
-    const far = gap > 0.48 && Math.abs(next.x - b.x) > 0.38;
+    const far = gap > rules.layout.longGap && Math.abs(next.x - b.x) > 0.38;
     const marks = far ? [0, 0.5, 1].map((t) => ({
       x: b.x + (next.x - b.x) * t,
       y: b.y + b.h + gap * (0.22 + 0.56 * t),
@@ -1590,13 +1735,13 @@ function treatment(page, sample, options) {
   }
   const best = Math.max(...["#111111", "#FFFFFF"].map((c) => legibility(b, c, 1, sample)[0]));
   const quiet = legibility(b, page.color.hex, 1, sample)[1];
-  if (best > 0.79 || quiet > 0.65) return;
+  if (best > 0.79 || quiet > rules.taste.busyBelow) return;
   const top = b.y + b.h < 0.32, bottom = b.y > 0.68;
   if (!top && !bottom) return;
   const inset = (top ? b.y + b.h : 1 - b.y) + 0.024;
-  if (options.art === "photo" && inset <= 0.295) {
+  if (options.art === "photo" && inset <= rules.layout.maxInset) {
     const opposite = boxes.filter((box) => top ? box.y > 0.88 : box.y + box.h < 0.12);
-    const reserve = Math.max(0, ...opposite.map((box) => (top ? 1 - box.y : box.y + box.h) + 0.014));
+    const reserve = Math.max(0, ...opposite.map((box) => (top ? 1 - box.y : box.y + box.h) + rules.layout.captionClearance));
     const footer = reserve + inset <= 0.39 ? reserve : 0;
     const scale = 1 - inset - footer;
     const x = footer ? (1 - scale) / 2 : b.x < 0.11 ? b.x : b.x + b.w > 0.89 ? 1 - scale - (1 - b.x - b.w) : (1 - scale) / 2;
@@ -1610,7 +1755,7 @@ function treatment(page, sample, options) {
     rect2.w += rect2.x;
     rect2.x = 0;
   } else if (rect2.x + rect2.w > 0.965) rect2.w = 1 - rect2.x;
-  if (rect2.w * rect2.h > 0.14 || boxes.some((box, i) => groups[i] !== lead && hits(rect2, box))) return;
+  if (rect2.w * rect2.h > rules.layout.maxBackingArea || boxes.some((box, i) => groups[i] !== lead && hits(rect2, box))) return;
   return { method: "局部遮挡", rect: rect2, fill: paper };
 }
 function paintTreatment(ctx, source, plan, w, h) {
@@ -1662,7 +1807,7 @@ function finishLayout(page, sample, options = {}) {
     const before = clarity(ink);
     let next = ink;
     const secondary = title && groupRole(g) === "zh" && !g.items.some((i) => /[¥￥$€£]|\d{1,2}[:：]\d{2}|\d+元/.test(i.value));
-    if (before < 0.68) {
+    if (before < rules.review.inkRetry) {
       const choices = ["#171816", "#FFFEF5"];
       const channels = rgb2(ink);
       if (Math.max(...channels) - Math.min(...channels) > 45) {
@@ -1670,7 +1815,7 @@ function finishLayout(page, sample, options = {}) {
         choices.unshift(hexColor(channels.map((c) => 0.38 * c + 0.62 * end)));
       }
       const best = choices.sort((a, b2) => clarity(b2) - clarity(a))[0];
-      if (clarity(best) > before + 0.15) {
+      if (clarity(best) > before + rules.review.minContrastGain) {
         next = best;
         methods.add("色彩");
       }
@@ -1679,7 +1824,7 @@ function finishLayout(page, sample, options = {}) {
       const factor = g.items[0].fontSize > title.items[0].fontSize ? 0.44 : 0.28;
       for (const amount of [factor, factor / 2]) {
         const soft = hexColor(rgb2(ink).map((c, i) => (1 - amount) * c + amount * paper[i]));
-        if (soft !== ink && clarity(soft) >= 0.84 && Math.abs(paperLight(soft) - paperLight(page.paper)) < Math.abs(paperLight(ink) - paperLight(page.paper))) {
+        if (soft !== ink && clarity(soft) >= rules.review.minSecondaryClarity && Math.abs(paperLight(soft) - paperLight(page.paper)) < Math.abs(paperLight(ink) - paperLight(page.paper))) {
           next = soft;
           methods.add("文字虚实");
           break;
@@ -1753,9 +1898,21 @@ function wrap(ctx, text, width) {
   );
 }
 function fitSlot(ctx, slot2, entries, W, H, id, role) {
+  var _a;
   const family = fontStack(slot2), box = { x: slot2.x * W, y: slot2.y * H, w: slot2.w * W, h: slot2.h * H };
+  if (((_a = slot2.lines) == null ? void 0 : _a.includes("\n")) && entries.length === 1 && entries[0].value === slot2.lines.replace(/\n/g, "")) {
+    const plain = { ...slot2, lines: void 0 };
+    const normal = fitSlot(ctx, plain, entries, W, H, id, role);
+    try {
+      const source = fitSlot(ctx, plain, [{ ...entries[0], value: slot2.lines }], W, H, id, role);
+      if (source.length === slot2.lines.split("\n").length && source[0].fontSize >= normal[0].fontSize * 0.85) return source;
+    } catch (e) {
+      if (!(e instanceof RangeError)) throw e;
+    }
+    return normal;
+  }
   const twoLines = entries.length === 1 && entries[0].value.split(/\r?\n/);
-  if (id === "type" && role === "title" && !slot2.lineStyle && (twoLines == null ? void 0 : twoLines.length) === 2 && twoLines.every((v) => v.trim())) {
+  if (id === "type" && role === "title" && !slot2.lineStyle && !slot2.natural && (twoLines == null ? void 0 : twoLines.length) === 2 && twoLines.every((v) => v.trim())) {
     const variants = [
       {
         ...slot2,
@@ -1784,15 +1941,15 @@ function fitSlot(ctx, slot2, entries, W, H, id, role) {
     );
   }
   const side = Math.min(W, H), limit = side * slot2.em, min = Math.max(1, Math.min(limit, side * (role === "title" ? 0.031 : 0.011)));
-  let size = Math.max(limit, min);
-  while (size >= min - 0.01) {
-    ctx.font = slot2.weight + " " + size + "px " + family;
+  let size2 = Math.max(limit, min);
+  while (size2 >= min - 0.01) {
+    ctx.font = slot2.weight + " " + size2 + "px " + family;
     const rows = entries.flatMap((entry) => {
       const lines = role === "date" ? entry.value.split(/\r?\n/) : wrap(ctx, entry.value, box.w);
       return lines.map((value) => ({ entry, value }));
     });
     const measurements = rows.map(({ value }) => ctx.measureText(value || "M"));
-    const step = size * (role === "title" ? id === "type" ? 0.91 : 0.99 : 1.2);
+    const step = size2 * (role === "title" ? id === "type" ? 0.91 : 0.99 : 1.2);
     const asc = Math.max(1, ...measurements.map((m) => m.actualBoundingBoxAscent));
     const desc = Math.max(0, ...measurements.map((m) => m.actualBoundingBoxDescent));
     if (rows.length && step * (rows.length - 1) + asc + desc <= box.h + 0.5 && measurements.every((m) => m.width <= box.w + 0.5)) {
@@ -1801,7 +1958,7 @@ function fitSlot(ctx, slot2, entries, W, H, id, role) {
         if (!value) return;
         const m = measurements[index], ls = m.actualBoundingBoxLeft, rs = m.actualBoundingBoxRight;
         const natural = Math.max(1, ls + rs), experimental = role === "title" && id === "type";
-        const sx = slot2.lineStyle === "outline" ? Math.min(0.86, box.w * 0.72 / natural) : slot2.lineStyle === "wide" ? Math.min(2.2, box.w / natural) : experimental ? Math.min(index % 2 ? 1.72 : 1.22, box.w * (index % 2 ? 0.99 : 0.76) / natural) : 1;
+        const sx = slot2.natural ? 1 : slot2.lineStyle === "outline" ? Math.min(0.86, box.w * 0.72 / natural) : slot2.lineStyle === "wide" ? Math.min(2.2, box.w / natural) : experimental ? Math.min(index % 2 ? 1.72 : 1.22, box.w * (index % 2 ? 0.99 : 0.76) / natural) : 1;
         const alignment = experimental && !slot2.lineStyle ? index % 2 ? "left" : "right" : slot2.align;
         const lineW = natural * sx, offset = alignment === "right" ? box.w - lineW : alignment === "center" ? (box.w - lineW) / 2 : 0;
         const x = box.x + offset + ls * sx, y = box.y + asc + index * step;
@@ -1820,7 +1977,7 @@ function fitSlot(ctx, slot2, entries, W, H, id, role) {
           value,
           x,
           y,
-          fontSize: size,
+          fontSize: size2,
           weight: slot2.weight,
           family,
           tracking: 0,
@@ -1832,8 +1989,8 @@ function fitSlot(ctx, slot2, entries, W, H, id, role) {
       });
       return items;
     }
-    if (size === min) break;
-    size = Math.max(min, size * 0.96);
+    if (size2 === min) break;
+    size2 = Math.max(min, size2 * 0.96);
   }
   throw new RangeError("「" + fieldNames[role] + "」超出这张风格卡的可读区域，请增加画幅空间或精简该字段。");
 }
@@ -1876,9 +2033,10 @@ function paired(card, typeStyle) {
   }
   return result;
 }
-function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = (previous == null ? void 0 : previous.styleComposition) || "native", typeStyle = previous == null ? void 0 : previous.typeStyle, autoLayout = !previous || previous.styleDraw !== draw) {
-  var _a;
-  const card = paired(layoutCard(style, draw, prepared.copy, composition), typeStyle), groups = [], roles = {};
+function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, composition = (previous == null ? void 0 : previous.styleComposition) || "native", typeStyle = previous == null ? void 0 : previous.typeStyle, autoLayout = !previous || previous.styleDraw !== draw, adapt = autoLayout) {
+  var _a, _b, _c, _d;
+  const plan = adapt && posterPlan(prepared.copy, style, composition, !!typeStyle);
+  const card = plannedCard(paired(layoutCard(style, draw, prepared.copy, composition), typeStyle), plan), groups = [], roles = {};
   for (const role of core) {
     const entries = prepared.buckets[role];
     if (!entries.length) continue;
@@ -1906,7 +2064,10 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
     groups.push(group);
     roles[role] = { key, slotKey, group };
   }
-  const method = autoLayout && fitHeadings(groups, W, H, composition, card.title.align);
+  const method = autoLayout && fitHeadings(groups, W, H, composition, card.title.align, plan == null ? void 0 : plan.focus);
+  const methods = method ? [method] : [];
+  if (((_c = (_b = plan == null ? void 0 : plan.profile) == null ? void 0 : _b.lines) == null ? void 0 : _c.includes("\n")) && ((_d = roles[plan.role]) == null ? void 0 : _d.group.items.map((i) => i.value).join("\n")) === plan.profile.lines)
+    methods.push("沿用字样分行");
   return {
     seed,
     label: card.name,
@@ -1915,6 +2076,7 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
     signature: {
       positions: groups.flatMap((g) => [g.bounds.x, g.bounds.y]),
       styleId: style,
+      ...plan && { posterSkills: true },
       styleDraw: draw,
       styleComposition: composition,
       ...typeStyle && Object.hasOwn(cards, typeStyle) ? { typeStyle } : {},
@@ -1922,7 +2084,7 @@ function typeset(ctx, style, prepared, W, H, seed, previous, draw = 0, compositi
       height: H,
       styleRoles: roles
     },
-    stats: { archetype: "visual-" + style, layoutMethods: method ? [method] : [] }
+    stats: { ...plan && { posterPlan: plan }, archetype: "visual-" + style, layoutMethods: methods }
   };
 }
 
@@ -2205,4 +2367,4 @@ function frameDirection(canvas, source, frame, kind, card, draw, focus, paintPap
 
 // <stdin>
 var methodNames = { "visual_hierarchy": "视觉层级与单点精修", "cjk_typesetting": "中文排版与字阶校样", "grid_reflow": "网格间距与跨幅重排", "aesthetic_direction": "审美定向三视角", "material_guide": "视觉规范与材质转译", "interface_states": "界面质感与状态审查", "editable_type": "可编辑文字层排样" };
-var directions = ["结构秩序", "情绪色彩", "东方留白"];
+var directions3 = ["结构秩序", "情绪色彩", "东方留白"];

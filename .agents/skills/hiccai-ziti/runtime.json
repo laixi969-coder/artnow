@@ -1,0 +1,18 @@
+{
+  "profiles": {
+    "soft":{"style":"S013-A","face":"kuaile","weight":400,"label":"圆体"},
+    "ink":{"style":"S016-A","face":"kai","weight":400,"label":"楷体"},
+    "film":{"style":"S017-B","face":"hanserif","weight":600,"label":"宋体"},
+    "headline":{"style":"S012-A","face":"hans","weight":900,"label":"重黑体"},
+    "precise":{"style":"S012-B","face":"hans","weight":500,"label":"中黑体"}
+  },
+  "styleFamilies": {
+    "S009-A":"soft","S009-B":"film","S009-C":"headline","S010-A":"ink","S010-B":"headline",
+    "S011-A":"ink","S011-B":"ink","S012-A":"headline","S012-B":"precise","S013-A":"soft",
+    "S013-B":"ink","S014-A":"ink","S014-B":"ink","S014-C":"soft","S014-D":"ink",
+    "S015-A":"headline","S015-B":"ink","S015-C":"headline","S015-D":"headline",
+    "S016-A":"ink","S016-B":"ink","S017-A":"ink","S017-B":"film","S017-C":"headline"
+  },
+  "byFocus":{"event":"headline","product":"precise","cinema":"film","poetry":"ink"},
+  "byStyle":{"clay":"soft","pop":"soft","oriental":"ink","handmade":"ink","cinema":"film","industrial":"precise","digital":"precise","brutal":"headline"}
+}

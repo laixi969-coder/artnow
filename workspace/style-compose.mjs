@@ -2,8 +2,28 @@ import { protectStyle } from './site/styles/people.js';
 import { footprint, overlaps } from '../studio/engine/geometry.js';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { posterPlan } from './site/styles/poster-plan.js';
+import { reviewPoster } from './site/styles/poster-review.js';
+import { tunePlainDraft } from './site/styles/visual-layout.js';
+import { inspect, luminance } from './site/styles/ranking.js';
 import { cards } from './site/styles/cards.js';
 import { contents, fontRequests, typeset } from './site/styles/typography.js';
+
+// Ordinary editor drafts share the brief and review, but use the host's
+// own photo crop and protected layers. Never infer picture contrast from paper.
+export function planDraft(copy, settings) {
+  return posterPlan(copy, null, 'native', !!(settings.fonts?.zh || settings.fonts?.zhW));
+}
+export function finishDraft(groups, copy, width, height, paper, plan, photo) {
+  const design={groups,stats:{layoutMethods:[],posterPlan:plan}};
+  if (!photo) design.stats.layoutMethods=tunePlainDraft(groups,width,height,paper,plan.focus);
+  const flat=!photo && /^#[a-f0-9]{6}$/i.test(paper) && !groups.some(g=>g.items.some(i=>i.kind==='image'||i.kind==='enclosure'));
+  const light=flat ? luminance(...[1,3,5].map(i=>parseInt(paper.slice(i,i+2),16))) : null;
+  const sample=flat ? ()=>light : null;
+  const page={design,width,height,paper,color:{hex:light>.2?'#181818':'#FFFFFF'},copy:{...copy,extras:copy.extras||[]}};
+  reviewPoster(page,sample,flat ? inspect(page,sample) : {},flat);
+  return design.stats;
+}
 
 function measuringContext(requests) {
   const script = fileURLToPath(new URL('./tools/style_metrics.py', import.meta.url));
@@ -73,7 +93,8 @@ export function composeVisualStyle({
   if (!Object.hasOwn(cards, style)) return null;
   const prepared = contents(copy);
   const previous = (request.recent || []).findLast((s) => s.styleId === style);
-  const ctx = measuringContext(fontRequests(cards[style], style, prepared.copy, prepared.buckets, previous?.styleComposition, previous?.typeStyle));
+  const adapt=shuffle ? !request.lockedGroups?.length : previous?.posterSkills===true;
+  const ctx = measuringContext(fontRequests(cards[style], style, prepared.copy, prepared.buckets, previous?.styleComposition, previous?.typeStyle, adapt));
   const lastDraw = Number.isSafeInteger(previous?.styleDraw) ? previous.styleDraw : 0;
   // The registered plate can be a smaller raster than the editable document.
   const W = previous?.width || width,
@@ -85,7 +106,7 @@ export function composeVisualStyle({
     const draw = shuffle ? lastDraw + index + 1 : lastDraw;
     let design;
     try {
-      design = typeset(ctx, style, prepared, W, H, (seed ?? request.seed ?? 1) + index, previous, draw);
+      design = typeset(ctx, style, prepared, W, H, (seed ?? request.seed ?? 1) + index, previous, draw, previous?.styleComposition, previous?.typeStyle, shuffle, adapt);
     } catch (error) {
       if (shuffle && error instanceof RangeError) continue;
       throw error;
@@ -115,6 +136,7 @@ export function composeVisualStyle({
         movable.some((g) => g.items.some((item) => obstacles.some((box) => overlaps(item.box, box))))
       )) continue;
     }
+    if (adapt) reviewPoster({design,width:W,height:H},null,{});
     drafts.push({ design });
   }
   return { copy, drafts };

@@ -1,3 +1,4 @@
+import {artDirection} from './poster-plan.js';
 import {layoutCard} from './cards.js';
 
 // Only describe the artwork. ArtNow adds the editable type after generation.
@@ -82,6 +83,7 @@ export function stylePrompt(id, {colors={}, summary='', width, height, layoutSty
     '人物保留五官、年龄感、姿态与视线，物品保留比例、结构和特征色，场景保留地平线与前后关系。把最清晰的边缘和最强明暗对比留给焦点，简化周围杂物。',
     same ? '沿用原图风格，匹配媒介、笔触、色调和主光方向。只微调取景与光影层次，让亮部有过渡、暗部有细节。' :
       card.name+'。'+treatments[id],
+    artDirection(fields,style,composition),
     card ? placement(card,copy) : '顺着原图的视线或形态走向，在主体外侧留出一片连续、低细节的背景供后期排版。',
     style===layoutStyle && layoutMethods.some(m=>m==='局部遮挡'||m==='缩小图片') &&
       '将边缘的高频纹理移出标题区，保留完整主体，后期再决定是否加底色。',
