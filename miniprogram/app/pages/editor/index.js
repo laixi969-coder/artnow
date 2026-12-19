@@ -19,14 +19,15 @@ function loadImage(canvas, path) {
   })
 }
 function fit(doc, keyboard = 0, editing = false) {
-  const { top, nav, inset, windowWidth, windowHeight } = geometry()
+  const { top, nav, menuInset, inset, windowWidth, windowHeight } = geometry()
   const room = windowHeight - top - nav - (keyboard || inset)
   const small = room < 650 || windowWidth < 360
   const panel = editing ? 176 : small ? 215 : 257
   const format = sizeOf(doc)
   const available = room - panel - (editing ? 20 : 62)
   const sheetWidth = Math.floor(Math.min(windowWidth - 38, Math.max(56, available * width/format.height)))
-  return { top, nav, small, inset, keyboard, format, sheetWidth, sheetHeight:sheetWidth*format.height/width }
+  return { top, nav, menuInset, tightNav: windowWidth - menuInset < 284,
+    small, inset, keyboard, format, sheetWidth, sheetHeight:sheetWidth*format.height/width }
 }
 
 Page({
@@ -465,9 +466,10 @@ Page({
   saveAlbum() {
     if (this.data.saving || !this.data.output) return
     if (this.data.exported) return this.closeExport()
+    const filePath = this.data.output
     this.setData({ saving: true, albumError: '' })
     wx.saveImageToPhotosAlbum({
-      filePath: this.data.output,
+      filePath,
       success: () => {
         this.record(wx.artnow?'download':'success')
         this.setData({ exported: true, saving: false })
@@ -479,7 +481,15 @@ Page({
         if (/auth|deny|denied/i.test(error.errMsg)) {
           this.setData({ albumError: '尚未保存，请授权后重试。' })
           wx.showModal({ title: '需要相册写入权限', content: '请在设置中允许保存到相册，再点击保存。',
-            confirmText: '去设置', success: res => { if (res.confirm) wx.openSetting({}) } })
+            confirmText: '去设置', success: res => {
+              if (res.confirm) wx.openSetting({
+                success: ({ authSetting }) => {
+                  if (!this.closed && this.data.output === filePath && authSetting?.['scope.writePhotosAlbum']) {
+                    this.setData({ albumError: '' })
+                  }
+                }
+              })
+            } })
         } else this.setData({ albumError: '保存失败，请重试，或长按上图保存。' })
       }
     })

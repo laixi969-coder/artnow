@@ -44,17 +44,21 @@ module.exports = async (page, compiler) => {
   },styles)
   const output = process.env.ARTNOW_PREVIEW
   if (output) fs.mkdirSync(output, {recursive:true})
+  let checked=0
   for(const [width,height] of [[390,844],[320,630],[430,932]]){
     await page.setViewportSize({width,height})
-    for(const state of ['home','style','layout','photo','layers','planning','audit','ai','palette','caption','size','copy','editing','keyboard','compare','export','fold','shelf']){
+    for(const state of ['home','style','layout','photo','layers','planning','tools','audit','ai','palette','caption','size','copy','editing','keyboard','compare','export','fold','shelf']){
       const bounds = await page.evaluate(async state => {
         home.onResize()
         editor.onResize()
         if(state==='planning'){
           await editor.openPlan({currentTarget:{dataset:{method:'aesthetic_direction'}}})
           if(!editor.data.plan.ready)throw Error(editor.data.plan.error)
-        }else if(state==='audit'){
+        }else if(state==='tools'){
           editor.closeCompare()
+          await editor.openTools()
+        }else if(state==='audit'){
+          editor.closeTools()
           await window.view('editor')
           const nodes=[...document.querySelectorAll('.audit-target')].map(n=>({
             id:n.id,width:n.offsetWidth,height:n.offsetHeight,disabled:n.disabled
@@ -90,6 +94,16 @@ module.exports = async (page, compiler) => {
           home.openShelf()
         } else editor.setData({tab:state})
         await window.view(['home','shelf'].includes(state)?'home':'editor')
+        if(document.querySelector('.delivery') && canvas.getClientRects().length)throw Error(state+' covered by poster')
+        if(state==='tools'||state==='style'){
+          const bar=document.querySelector(state==='tools'?'.tools-nav':'.nav')
+          const limit=wx.getMenuButtonBoundingClientRect().left
+          for(const child of bar.children){
+            const box=child.getBoundingClientRect()
+            if(box.right>limit || box.width===0 || child.scrollWidth>child.clientWidth+1)
+              throw Error(state+' clipped nav at '+innerWidth+': '+child.textContent)
+          }
+        }
         if(state==='palette'||state==='caption'){
           const proof=document.querySelector('#aiPoster')
           proof.width=1080
@@ -115,6 +129,7 @@ module.exports = async (page, compiler) => {
         return [canvas.getBoundingClientRect().bottom,footer.getBoundingClientRect().bottom + (editor.data.keyboard||0),document.body.scrollWidth]
       },state)
       assert(bounds[0]<=height && bounds[1]<=height && bounds[2]<=width && bounds[2]>0, [state,width,...bounds].join('/'))
+      checked++
       if(output)await page.screenshot({path:path.join(output,state+width+'.png')})
     }
     await page.evaluate(()=>{
@@ -125,5 +140,5 @@ module.exports = async (page, compiler) => {
       editor.setData({saveState:''})
     })
   }
-  console.log('WXML/WXSS compiled. Checked 54 mobile layouts.')
+  console.log('WXML/WXSS compiled. Checked '+checked+' mobile layouts.')
 }

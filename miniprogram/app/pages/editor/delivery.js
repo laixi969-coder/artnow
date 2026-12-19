@@ -6,6 +6,9 @@ const {release}=require('../../edition')
 const drafts=require('../../drafts')
 const key='artnow.brand.v1', log='artnow.journeys.v1'
 const say=title=>wx.showToast({title,icon:'none'})
+function snapshotCard({id,name,date,thumbnail,doc}){
+  return {id,name,date,thumbnail:thumbnail||'',ratio:sizeOf(doc).ratio}
+}
 function proof(canvas){
   return new Promise((resolve,reject)=>wx.canvasToTempFilePath({
     canvas,width:canvas.width,height:canvas.height,destWidth:270,destHeight:Math.round(canvas.height/4),
@@ -50,22 +53,25 @@ module.exports={
   async openTools(){
     if(this.data.busy)return
     try{
-      this.savedDocs=drafts.list().filter(d=>!d.auto)
-      const snapshots=this.savedDocs.map(({id,name,date,thumbnail,doc})=>({id,name,date,thumbnail:thumbnail||'',ratio:sizeOf(doc).ratio}))
+      const snapshots=drafts.list().filter(d=>!d.auto).map(snapshotCard)
       this.setData({tools:true,kit:wx.getStorageSync(key)||null,counts:stats(),snapshots,pair:[],outputs:[]})
     }catch(_){say('无法读取本机数据')}
   },
   closeTools(){if(!this.data.working)this.setData({tools:false})},
   auditTools(){this.closeTools();this.openAudit()},
   chooseSnapshot(e){
-    const i=e.currentTarget.dataset.index
-    const pair=this.data.pair.filter(x=>x.index!==i)
-    if(pair.length===this.data.pair.length)pair.push({...this.data.snapshots[i],index:i})
+    const {id}=e.currentTarget.dataset
+    const card=this.data.snapshots.find(x=>x.id===id)
+    if(!card)return
+    const pair=this.data.pair.filter(x=>x.id!==id)
+    if(pair.length===this.data.pair.length)pair.push(card)
     this.setData({pair:pair.slice(-2)})
   },
   async restoreSnapshot(e){
-    const item=this.savedDocs[e.currentTarget.dataset.index]
-    if(!item)return
+    let item
+    try{item=drafts.list().find(x=>x.id===e.currentTarget.dataset.id)}
+    catch(_){return say('无法读取本机数据')}
+    if(!item)return say('找不到这份草稿')
     // Use a copy so deleting the saved draft cannot orphan the current photo.
     let doc={...item.doc,journey:this.data.doc.journey}
     if(doc.photo){
@@ -125,9 +131,9 @@ module.exports={
     const outputs=this.data.outputs.slice()
     if(!outputs[i]?.thumbnail||outputs[i].saved)return
     try{
-      drafts.save(this.copies[i],{thumbnail:outputs[i].thumbnail})
+      const entry=drafts.save(this.copies[i],{thumbnail:outputs[i].thumbnail})
       outputs[i]={...outputs[i],saved:true}
-      this.setData({outputs})
+      this.setData({outputs,snapshots:[snapshotCard(entry),...this.data.snapshots]})
     }catch(_){say('保存失败，请检查本机空间')}
   },
   async changeScale(){

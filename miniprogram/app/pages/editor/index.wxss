@@ -4,7 +4,7 @@
 .nav { padding-left:4px; }
 .square, .square[disabled] { width:44px; height:44px; }
 .name { font-size:17px; font-weight:650; }
-.state { margin-left:12px; font-size:12px; color:#636672; }
+.state { margin-left:6px; font-size:12px; color:#636672; }
 .stage { flex:1; min-height:0; display:flex; justify-content:center; align-items:center; padding-top:14px; position:relative; }
 #poster { box-shadow:0 3px 13px rgba(22,25,34,.15); }
 .notice, .loading { position:absolute; background:#fff; padding:16px; border-radius:12px; }
@@ -172,7 +172,10 @@
 .small .source-note button { height:30px; }
 .audit-block { margin:4px 0 16px; }
 .audit-block .option-detail { line-height:1.5; }
-.nav-option{font-size:13px;padding:0 8px;height:42px}
+.nav-option{font-size:13px;padding:0 8px;min-width:44px;height:44px}
+.nav.tight .nav-option{padding:0 5px}
+.nav.tight .state{margin-left:4px}
+.tools-nav button{height:44px}
 .step-thumb{width:40px;height:38px}.version .truncate,.rank{font-size:11px}
 .extras{z-index:8}.tool-feed{height:0;flex:1}.extras .bar{min-height:48px}
 .formats{display:flex;flex-wrap:wrap;justify-content:space-between;margin:12px 0}

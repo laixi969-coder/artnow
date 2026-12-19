@@ -1,5 +1,6 @@
 const { features, styles, geometry, choosePhoto } = require('../../library')
 const drafts = require('../../drafts')
+const { sizeOf, sizes } = require('../../layers')
 const favoriteKey = 'artnow.favoriteStyles.v1'
 const groups = [
   { title: '全部', ids: '' },
@@ -35,7 +36,7 @@ Page({
     try {
       const entries = drafts.list().map(({ id, name, date, doc, thumbnail, auto }) => ({
         id, name, date, titles:[doc.fields.title,doc.fields.zh].join(' '), auto: !!auto, style: doc.style, thumbnail: thumbnail || '',
-        label: styles.find(item => item.id === doc.style).label
+        label: styles.find(item => item.id === doc.style).label, ratio: sizeOf(doc).ratio
       }))
       this.setData({ entries })
       this.search()
@@ -44,8 +45,9 @@ Page({
   search(e) {
     const query = e ? e.detail.value : this.data.query
     const needle = query.trim().toLowerCase()
-    const list = this.data.entries.filter(entry =>
-      [entry.name, entry.titles, entry.date, entry.label].join(' ').toLowerCase().includes(needle))
+    const format = sizes.find(item => item.ratio === needle.replace('：', ':'))
+    const list = this.data.entries.filter(entry => format ? entry.ratio === format.ratio :
+      [entry.name, entry.titles, entry.date, entry.label, entry.ratio].join(' ').toLowerCase().includes(needle))
     this.setData({ query, list })
   },
   missingThumbnail(e) {
@@ -60,7 +62,7 @@ Page({
     const id = e.currentTarget.dataset.id
     const entry = this.data.entries.find(d => d.id === id)
     if (!entry) return
-    const result = await wx.showModal({ title: '删除本机草稿？', content: '「' + entry.name + '」及其底图副本会一起删除，无法恢复。',
+    const result = await wx.showModal({ title: '删除本机草稿？', content: '「' + entry.name + '」' + entry.ratio + ' 版本及其底图副本会一起删除，无法恢复。',
       confirmText: '删除', confirmColor: '#bd3131' })
     if (!result.confirm) return
     try { drafts.remove(id); this.refreshDrafts() } catch (_) { message('删除失败，请重试') }

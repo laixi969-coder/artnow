@@ -37,10 +37,11 @@ function template(id) {
 function geometry() {
   const { windowWidth, windowHeight, statusBarHeight, safeArea, screenHeight } = wx.getWindowInfo()
   const top = statusBarHeight || 0
-  const menu = wx.getMenuButtonBoundingClientRect()
+  const menu = wx.getMenuButtonBoundingClientRect() || {}
   const nav = Math.max(44, menu.height + 2 * (menu.top - top) || 0)
+  const menuInset = wx.artnow ? 0 : menu.left > 0 && menu.left < windowWidth ? windowWidth - menu.left + 8 : 104
   const inset = safeArea ? Math.max(0, screenHeight - safeArea.bottom) : 0
-  return { top, nav, inset, windowWidth, windowHeight }
+  return { top, nav, menuInset, inset, windowWidth, windowHeight }
 }
 function choosePhoto(selected) {
   wx.chooseMedia({

@@ -59,7 +59,7 @@ async function run() {
         env: { USER_DATA_PATH: '/private' },
         getWindowInfo: () => ({ windowWidth: innerWidth, windowHeight: innerHeight, statusBarHeight: 47,
           screenHeight: innerHeight, safeArea: { bottom: innerHeight - 34 } }),
-        getMenuButtonBoundingClientRect: () => ({ top: 53, height: 32 }),
+        getMenuButtonBoundingClientRect: () => ({ top: 53, height: 32, left: innerWidth - 96 }),
         createOffscreenCanvas: opts => new OffscreenCanvas(opts.width, opts.height),
         showModal: opts => { window.modal = opts; return Promise.resolve({confirm:true}) },
         showToast: opts => { window.toast = opts.title },
@@ -280,6 +280,14 @@ async function run() {
       wx.saveImageToPhotosAlbum = opts => opts.fail({errMsg:'auth denied'})
       editor.saveAlbum()
       check(!editor.data.exported && !!editor.data.albumError, 'permission denied')
+      let granted = false
+      wx.openSetting = opts => opts.success({authSetting:{'scope.writePhotosAlbum': granted}})
+      window.modal.success({confirm:true})
+      check(!!editor.data.albumError && !editor.data.exported, 'still denied after settings')
+      granted = true
+      editor.saveAlbum()
+      window.modal.success({confirm:true})
+      check(!editor.data.albumError && !editor.data.exported && editor.data.output, 'permission is not a save')
       wx.saveImageToPhotosAlbum = album
       editor.saveAlbum()
       check(editor.data.exported, 'save')

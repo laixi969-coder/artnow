@@ -1,7 +1,7 @@
 <view class="desk {{small ? 'small' : ''}} {{busy ? 'locked' : ''}} {{problem ? 'failed' : ''}}">
-  <view class="row nav" style="padding-top:{{top}}px;height:{{nav}}px">
+  <view class="row nav {{tightNav ? 'tight' : ''}}" style="padding-top:{{top}}px;height:{{nav}}px;padding-right:{{menuInset}}px">
     <button class="square" bindtap="back" aria-label="返回"><image src="/icons/back.svg"/></button>
-    <view class="name">海报编辑</view>
+    <view wx:if="{{!tightNav || editing || comparing || reviewing}}" class="name">海报编辑</view>
     <button wx:if="{{!editing && !comparing && !reviewing}}" class="link nav-option" bindtap="compare">智能选稿</button>
     <button wx:if="{{!editing && !comparing && !reviewing}}" class="link nav-option" bindtap="openTools">更多</button>
     <text class="state {{saveState === '保存失败' ? 'warning' : ''}}">{{saveState || '点字可改'}}</text>
@@ -9,7 +9,7 @@
   <view class="stage">
     <view class="paper" style="width:{{sheetWidth}}px;height:{{sheetHeight}}px">
     <canvas id="poster" bindtouchmove="touchMove" bindtouchcancel="touchCancel" type="2d" aria-label="点字编辑，左滑抽卡，右滑撤销" bindtouchstart="touchStart" bindtouchend="touchEnd"
-      style="width:100%;height:100%"></canvas>
+      style="width:100%;height:100%;display:{{tools || audit || ai || output ? 'none' : 'block'}}"></canvas>
     <block wx:if="{{tab==='layers' && !editing && !reviewing && !comparing}}">
       <view wx:if="{{selection}}" class="selection" style="{{selection}}"></view>
       <view class="axis-x" wx:if="{{snapX}}"></view><view class="axis-y" wx:if="{{snapY}}"></view>
@@ -277,7 +277,7 @@
   </scroll-view>
 </view>
 <view wx:if="{{tools}}" class="delivery entrance extras" style="padding-top:{{top}}px;padding-bottom:{{inset+14}}px">
-  <view class="bar" style="height:{{nav}}px"><button class="link" bindtap="closeTools">返回编辑</button><text class="name">作品工具</text><button class="link" bindtap="auditTools" disabled="{{working}}">状态审查</button></view>
+  <view class="bar tools-nav" style="height:{{nav}}px;margin-right:{{menuInset > 18 ? menuInset - 18 : 0}}px"><button class="link" bindtap="closeTools">返回编辑</button><text class="name">作品工具</text><button class="link" bindtap="auditTools" disabled="{{working}}">状态审查</button></view>
   <scroll-view scroll-y="{{true}}" class="tool-feed">
     <view class="bar"><text class="name">系列画幅</text><button class="link" bindtap="resizeCopies">{{working?'正在排版…':'预览四种尺寸'}}</button></view>
     <view class="muted">逐张复核文字与裁切，存为独立草稿。原稿保留。</view>
@@ -296,10 +296,10 @@
     <view wx:if="{{!snapshots.length}}" class="muted">回到编辑页，点「存草稿」收藏当前版本。</view>
     <view class="formats">
       <view class="output-card" wx:for="{{pair}}" wx:key="id"><image src="{{item.thumbnail}}" mode="aspectFit"/>
-        <text class="truncate">{{item.name}}</text><button class="link" data-index="{{item.index}}" bindtap="restoreSnapshot">恢复此稿</button>
+        <view class="truncate">{{item.name}} · {{item.ratio}}</view><button class="link" data-id="{{item.id}}" bindtap="restoreSnapshot">恢复此稿</button>
       </view>
     </view>
-    <button class="bar snap" wx:for="{{snapshots}}" wx:key="id" data-index="{{index}}" bindtap="chooseSnapshot">
+    <button class="bar snap" wx:for="{{snapshots}}" wx:key="id" data-id="{{item.id}}" bindtap="chooseSnapshot">
       <image src="{{item.thumbnail}}" mode="aspectFit"/><text class="truncate flex">{{item.name}}</text><text class="muted">{{item.ratio}} · {{item.date}}</text>
     </button>
     <view class="counts muted">{{counts}}</view>

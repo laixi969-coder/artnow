@@ -32,7 +32,7 @@
       <view class="pages row"><view wx:for="{{features}}" wx:key="id" class="dash {{slide === index ? 'current' : ''}}"></view></view>
 
       <button wx:if="{{entries.length}}" class="resume" data-draft="{{entries[0].id}}" bindtap="launch">
-        <image class="mini" src="{{entries[0].thumbnail || '/assets/' + entries[0].style + '-preview.jpg'}}" data-id="{{entries[0].id}}" binderror="missingThumbnail"/>
+        <image class="mini" mode="aspectFit" src="{{entries[0].thumbnail || '/assets/' + entries[0].style + '-preview.jpg'}}" data-id="{{entries[0].id}}" binderror="missingThumbnail"/>
         <view class="flex truncate">继续编辑　{{entries[0].name}}</view><image src="/icons/right.svg"/>
       </button>
       <view class="bar section">
@@ -61,20 +61,20 @@
 </view>
 <view wx:if="{{shelf}}" class="shelf entrance" style="padding-top:{{top}}px">
   <view class="row" style="height:{{nav}}px"><button class="back" bindtap="closeShelf" aria-label="返回首页"><image src="/icons/back.svg"/></button><text class="shelf-name">本机草稿</text></view>
-  <view wx:if="{{entries.length}}" class="search row"><image src="/icons/find.svg"/><input class="flex" placeholder="搜索名称、风格或日期" value="{{query}}" bindinput="search" confirm-type="search"/></view>
+  <view wx:if="{{entries.length}}" class="search row"><image src="/icons/find.svg"/><input class="flex" placeholder="搜索名称、画幅、风格或日期" value="{{query}}" bindinput="search" confirm-type="search"/></view>
   <scroll-view class="feed" scroll-y="{{true}}">
     <view class="content" style="padding-bottom:{{inset + 20}}px">
       <view wx:if="{{!list.length}}" class="empty">{{entries.length ? '没找到匹配的草稿' : '还没有草稿，选一张照片或模板开始创作。'}}<button wx:if="{{!entries.length}}" class="link" bindtap="closeShelf">去创作</button></view>
       <view wx:for="{{list}}" wx:key="id" class="bar entry">
         <button class="flex draft" bindtap="launch" data-draft="{{item.id}}">
-          <image class="thumb" src="{{item.thumbnail || '/assets/' + item.style + '-preview.jpg'}}" binderror="missingThumbnail" data-id="{{item.id}}"/>
+          <image class="thumb" mode="aspectFit" src="{{item.thumbnail || '/assets/' + item.style + '-preview.jpg'}}" binderror="missingThumbnail" data-id="{{item.id}}"/>
           <view class="flex">
             <view class="truncate">{{item.name}}</view>
-            <view class="muted">{{item.label}} · {{item.auto ? '自动暂存' : '已保存'}}</view>
+            <view class="muted">{{item.label}} · {{item.ratio}} · {{item.auto ? '自动暂存' : '已保存'}}</view>
             <view class="muted">{{item.date}}</view>
           </view>
         </button>
-        <button class="back" bindtap="deleteDraft" data-id="{{item.id}}" aria-label="删除{{item.name}}"><image src="/icons/trash.svg"/></button>
+        <button class="back" bindtap="deleteDraft" data-id="{{item.id}}" aria-label="删除{{item.name}} {{item.ratio}}"><image src="/icons/trash.svg"/></button>
       </view>
       <view wx:if="{{entries.length}}" class="muted local">仅保存在本机，清理微信数据可能移除草稿。</view>
     </view>
