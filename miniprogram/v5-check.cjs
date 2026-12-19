@@ -121,6 +121,7 @@ async function test(){
     assert.equal(initial.edition.rows.length,5)
     if(out)await comparison(browser,before,after)
     await shot('layers')
+    await click('更多')
     await click('状态审查')
     await el('.delivery').getByText('存草稿',{exact:true}).click()
     await el('.audit-block').first().waitFor()

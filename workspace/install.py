@@ -263,8 +263,7 @@ def integrate_operations(root):
         # idempotency, invitations and ownership checks even when the price is zero.
         ('storage.py', 'def export(self, owner, fmt, photo_id, ref=None):',
          'def export(self, owner, fmt, photo_id, ref=None, *, unlimited=False):'),
-        ('storage.py', '            if action:\n                self.debit(db, owner, action, ref)',
-         '            if action and not unlimited:\n                self.debit(db, owner, action, ref)'),
+        ('storage.py', '            if action:\n', '            if action and not unlimited:\n'),
         ('storage.py', 'def shares(self, owner, work_id, method, body, origin, ref=None):',
          'def shares(self, owner, work_id, method, body, origin, ref=None, *, unlimited=False):'),
         ('storage.py', '            self.debit(db, owner, "share", ref)',
@@ -417,6 +416,53 @@ export function renderDesign(input={}) {
 function renderWithZones(input) {""")])
 
 
+def integrate_delivery(root):
+    """Wire document identity and actual file delivery into the pinned host once."""
+    script = root / 'site/assets/app-BLONGLGC.js'
+    source = script.read_text()
+    hook = 'import * as artDelivery from "/styles/delivery.js";'
+    if hook not in source:
+        for old, new in [
+            ('function be(){return{format:', 'function be(){return{journey:artDelivery.journey(),format:'),
+            ('Pe("project-name").value=String(T.title', 'artDelivery.resumeJourney(T.journey),Pe("project-name").value=String(T.title'),
+            ('Math.min(2,4096/Math.max(h,m))', 'artDelivery.pngScale(h,m)'),
+            ('Math.min(2,4096/Math.max(b.width,b.height))', 'artDelivery.pngScale(b.width,b.height)'),
+            ('c=await o(s)}catch(n){r(n?.message||"保存失败', 'c=await o(s);artDelivery.delivered("png",c)}catch(n){r(n?.message||"保存失败'),
+            ('p=await ml(u,i,{download:e.download,offer:e.offer});', 'p=await ml(u,i,{download:e.download,offer:e.offer});artDelivery.delivered(r,p);'),
+            ('S=await ml(b,ue("svg"),{download:Ka,offer:Ya});', 'S=await ml(b,ue("svg"),{download:Ka,offer:Ya});artDelivery.delivered("svg",S);'),
+        ]:
+            if source.count(old) != 1:
+                raise SystemExit('编辑器版本不符，无法接入作品交付 ' + old)
+            source = source.replace(old, new)
+        script.write_text(hook + '\n' + source)
+    # Allow retries of the already generated file without invoking the paid permit twice.
+    if 'artDelivery.permit(' not in source:
+        update(script, [
+            ('Mc=(e,t="png")=>Po(vn("/v1/exports",{format:t,...e?{photoId:e}:{}}))',
+             'Mc=(e,t="png")=>artDelivery.permit(t,Po(vn("/v1/exports",{format:t,...e?{photoId:e}:{}})))'),
+            ('async function ml(e,t,o){const r=o.nav??navigator',
+             'async function ml(e,t,o){artDelivery.retain(e,t,o.download);const r=o.nav??navigator'),
+            ('return o.download(e,t),"downloaded"', 'return artDelivery.initiate(e,t,o.download),"downloaded"'),
+        ])
+    storage = root / 'storage.py'
+    if 'result["receipt"]' not in storage.read_text():
+        update(storage, [
+            ('history=[dict(at=stamp(r["at"]), kind=r["kind"]', 'history=[dict(receipt=r["id"], at=stamp(r["at"]), kind=r["kind"]'),
+            ('                self.debit(db, owner, action, ref)\n            result = {"ok": True}',
+             '                charge = self.debit(db, owner, action, ref)\n'
+             '            result = {"ok": True}\n'
+             '            if action and not unlimited and charge is not None:\n'
+             '                result["receipt"] = charge\n'
+             '            elif action and ref and not unlimited:\n'
+             '                row = db.execute("SELECT id FROM ledger WHERE owner=? AND ref=? AND refunded=0", (owner,ref)).fetchone()\n'
+             '                if row:\n                    result["receipt"] = row[0]'),
+        ])
+    server = root / 'server.py'
+    event = '            name = str(body.get("name",""))'
+    if 'if name == "artnow_flow"' not in server.read_text():
+        update(server, [(event, event + '\n            if name == "artnow_flow" and self.unlimited():\n                return self.json({"ok": True})')])
+
+
 def install(root):
     site = root / 'site'
     styles = site / 'styles'
@@ -431,6 +477,7 @@ def install(root):
     integrate_layer_actions(root)
     integrate_operations(root)
     integrate_workspace_entry(root)
+    integrate_delivery(root)
     for name in ('layout.js', 'strategies.js', 'reference.js'):
         shutil.copy2(STUDIO / 'engine' / name, root.parent / 'studio/engine' / name)
     # The host supplies the original portfolio frames alongside the shared layout engine.

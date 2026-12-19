@@ -2,6 +2,20 @@
 <header>
   <strong>视觉风格</strong><button type="button" id="design-open" aria-haspopup="dialog">设计校样</button><button type="button" id="close" aria-label="关闭视觉风格">×</button>
 </header>
+  <section class="proof" aria-live="polite" aria-busy="true">
+    <div class="proof-title">
+      <h2 id="style-name">极简编辑美学</h2>
+      <span id="status" role="status">正在排版</span>
+    </div>
+    <p id="quality" hidden></p>
+    <div id="stage" aria-label="样稿预览"></div>
+    <details class="read-score"><summary>排版说明与评分</summary><p id="score-details"></p><p id="direction"></p></details>
+    <details id="poster-notes" hidden>
+      <summary>查看本稿的设计判断</summary>
+      <p id="poster-decisions"></p>
+    </details>
+    <button id="restore" type="button" hidden>恢复套用前的版面</button>
+  </section>
 <div class="style-scroll">
 <div class="studio-shortcuts">
   <button type="button" id="proof-run" disabled aria-haspopup="dialog">智能选稿</button>
@@ -33,10 +47,25 @@
     <input id="preset-name" maxlength="32" aria-label="我的风格名称" placeholder="输入风格名称">
     <button type="button" id="preset-save" disabled>保存风格</button>
   </div>
+  <label><input type="checkbox" id="kit-sign"> 保存栏题和标志到品牌预设</label>
+  <div class="library-row"><label>右上角标志<input type="file" id="kit-logo" accept="image/jpeg,image/png,image/webp"></label>
+    <button type="button" id="kit-clear">移除</button></div>
   <div id="presets"></div>
   <p id="library-status" role="status">风格仅保存在当前浏览器和账号下。</p>
 </section>
+<div class="quick-brief">
+  <label>主标题<input id="quick-title" placeholder="输入海报标题"/></label>
+  <button type="button" id="edit-brief">图片与文案 ↓</button>
+</div>
+<div class="quick-format"><label for="purpose">用途</label>
+  <select id="purpose">
+    <option value="">当前画幅</option>
+    <option value="portrait">活动海报 · 3:4</option><option value="square">朋友圈 · 1:1</option>
+    <option value="wall">手机壁纸 · 9:16</option><option value="print">印刷竖版 · 4:5</option>
+  </select>
+</div>
 <section aria-label="选择排版风格">
+  <button type="button" id="show-all" aria-expanded="false">全部 20 种风格 ↓</button>
   <div id="styles" role="group" aria-label="视觉风格列表"></div>
 </section>
 <div class="workspace">
@@ -99,25 +128,13 @@
       <button class="primary" type="submit">生成样稿</button>
     </form>
   </details>
-  <section class="proof" aria-live="polite" aria-busy="true">
-    <div class="proof-title">
-      <h2 id="style-name">极简编辑美学</h2>
-      <span id="status" role="status">正在排版</span>
-    </div>
-    <p id="quality" hidden></p>
-    <div id="stage" aria-label="样稿预览"></div>
-    <p id="direction"></p>
-    <details id="poster-notes" hidden>
-      <summary>查看本稿的设计判断</summary>
-      <p id="poster-decisions"></p>
-    </details>
-    <button id="restore" type="button" hidden>恢复套用前的版面</button>
-  </section>
+
 </div>
 </div>
 <footer class="actions">
       <button class="primary" type="button" id="open" disabled>应用风格</button
       ><button type="button" id="dismiss">取消</button>
+      <button type="button" id="formats" disabled>多尺寸</button>
       <details class="downloads">
         <summary>导出</summary>
         <div class="download-list"><button type="button" id="png" disabled>下载 PNG</button
@@ -125,6 +142,12 @@
       </details>
 </footer>
 
+<dialog id="size-sheet">
+  <header><h2>系列画幅</h2><button type="button" id="sizes-close">返回原稿</button></header>
+  <p>逐张检查裁切和文字。保存为独立工程，不会覆盖原稿。</p>
+  <div id="size-list"></div>
+  <button id="save-series" class="primary" disabled>下载系列工程</button>
+</dialog>
 <dialog id="proof-board" aria-labelledby="proof-heading">
   <div class="proof-head">
     <strong id="proof-heading">智能选稿</strong>
@@ -134,19 +157,21 @@
   <div id="proof-controls" hidden>
     <div id="proof-view"></div>
     <div class="proof-eval">
+      <b id="proof-reason"></b><details><summary>评分依据</summary>
       <b id="proof-score"></b>
       <span id="proof-parts"></span>
+      <small>本机评分 · 满分 100，含 10 分方案差异。</small></details>
       <span id="proof-warning" role="status"></span>
     </div>
     <details id="proof-compare"><summary>比较两稿的阅读层级</summary><p></p></details>
     <div id="proof-list" role="group" aria-label="推荐方案"></div>
-    <small>本机规则评分 · 满分 100，依次为 25 / 20 / 15 / 15 / 15 / 10。收藏仅限本轮，可导出多页工程。</small>
+    <button id="proof-more" aria-expanded="false" type="button"></button> <small>暂存仅限本轮，可导出为多页工程。</small>
   </div>
   <div id="proof-tools" hidden>
     <div>
       <button id="proof-pin" type="button">固定为对照</button>
-      <button id="proof-star" type="button">☆ 收藏</button>
-      <button id="proof-series" type="button" disabled>导出收藏工程</button>
+      <button id="proof-star" type="button">☆ 本轮暂存</button>
+      <button id="proof-series" type="button" disabled>导出暂存工程</button>
     </div>
     <div>
       <select id="proof-role" aria-label="局部重抽文字组"></select>
@@ -154,7 +179,8 @@
       <button id="proof-undo" type="button">撤销</button>
     </div>
     <button id="proof-optimize" type="button" aria-haspopup="dialog">优化本稿</button>
-    <button id="proof-select" type="button">放入样稿</button>
+    <button id="proof-select" type="button">仅放入样稿</button>
+    <button id="proof-apply" class="primary" type="button">采用并编辑</button>
   </div>
 </dialog>
 

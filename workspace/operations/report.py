@@ -2,6 +2,7 @@
 from collections import Counter, defaultdict
 from datetime import date, timedelta, datetime
 import hashlib
+import json
 import math
 import time
 
@@ -16,6 +17,51 @@ def day_of(timestamp):
 
 def user_id(uid):
     return 'U-' + hashlib.sha256(uid.encode()).hexdigest()[:8].upper() if uid else '已注销用户'
+
+
+def journeys(db, start, now):
+    # Attribute reopened projects to their first start, even across calendar boundaries.
+    rows = {}
+    for uid, at, raw in db.execute("""SELECT owner,at,props FROM events
+            WHERE name='artnow_flow' AND owner IS NOT NULL AND at<=? AND json_valid(props)
+            ORDER BY at""",(now,)):
+        p = json.loads(raw)
+        if not isinstance(p, dict) or not isinstance(p.get('creation'), str) or not p['creation'] or p.get('test'):
+            continue
+        key = (uid, p['creation'])
+        stage = p.get('stage')
+        if stage == 'entry' and key not in rows:
+            if p.get('entry') not in ('photo','text','reference','blank','template') or p.get('device') not in ('desktop','mini'):
+                continue
+            rows[key] = dict(entry=p['entry'], device=p['device'], first=at, draws=0)
+        row = rows.get(key)
+        if not row or row['first'] < start:
+            continue
+        if stage == 'draw':
+            row['draws'] += 1
+        if stage in ('canvas','adopt','style','export_request','generated','download','success','failed'):
+            if stage in ('export_request','generated','download','success','failed') and p.get('format') not in ('png','pdf','psd','svg','video'):
+                continue
+            row.setdefault(stage, at)
+            if stage == 'adopt' and isinstance(p.get('style'),str):
+                row['choice'] = p['style'][:32]
+    groups = defaultdict(Counter)
+    choices = Counter()
+    for row in rows.values():
+        if row['first'] < start:
+            continue
+        for name in ('全部', row['device']+' / '+row['entry']):
+            group = groups[name]
+            group['starts'] += 1
+            group['draws'] += row['draws']
+            for stage in ('canvas','adopt','style','export_request','generated','download','failed'):
+                group[stage] += int(stage in row)
+            if row['first'] + 86400 <= now:
+                group['mature'] += 1
+                group['confirmed'] += int(row.get('success',now+1) <= row['first']+86400)
+        if 'choice' in row:
+            choices[row['choice']] += 1
+    return {'groups':[dict(name=name,**counts) for name,counts in groups.items()], 'choices':dict(choices)}
 
 
 def report(store, days):
@@ -48,6 +94,7 @@ def report(store, days):
 
     with store.connect() as db:
         db.execute("BEGIN")
+        flow = journeys(db,start,time.time())
         totals['accounts'] = db.execute('SELECT count(*) FROM accounts').fetchone()[0]
         totals['monthCost'],totals['monthUnknown'] = db.execute(
             "SELECT sum(cost),count(*)-count(cost) FROM model_usage WHERE at>=? AND provider!='system'",
@@ -149,4 +196,4 @@ def report(store, days):
     users.sort(key=lambda x:x['last'],reverse=True)
     return dict(days=calendar,series=list(daily.values()),totals=totals,
                 tasks=tasks,retention=retention,users=users[:500],models=models,features=features,credits=credits,logs=table,
-                languages=languages,contexts=contexts,audit=audit,generated=time.time())
+                flow=flow,languages=languages,contexts=contexts,audit=audit,generated=time.time())

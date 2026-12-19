@@ -12,7 +12,7 @@ const message = title => wx.showToast({ title, icon: 'none' })
 
 Page({
   data: {
-    features, groups, category: 0, favorites: [], likedOnly: false, slide: 0,
+    examples:require("../../shared").examples, features, groups, category: 0, favorites: [], likedOnly: false, slide: 0,
     entries: [], visible: [], shelf: false, query: '', list: [], top: 0, nav: 44, inset: 0
   },
   onLoad() {
@@ -34,7 +34,7 @@ Page({
   refreshDrafts() {
     try {
       const entries = drafts.list().map(({ id, name, date, doc, thumbnail, auto }) => ({
-        id, name, date, auto: !!auto, style: doc.style, thumbnail: thumbnail || '',
+        id, name, date, titles:[doc.fields.title,doc.fields.zh].join(' '), auto: !!auto, style: doc.style, thumbnail: thumbnail || '',
         label: styles.find(item => item.id === doc.style).label
       }))
       this.setData({ entries })
@@ -45,7 +45,7 @@ Page({
     const query = e ? e.detail.value : this.data.query
     const needle = query.trim().toLowerCase()
     const list = this.data.entries.filter(entry =>
-      [entry.name, entry.date, entry.label].join(' ').toLowerCase().includes(needle))
+      [entry.name, entry.titles, entry.date, entry.label].join(' ').toLowerCase().includes(needle))
     this.setData({ query, list })
   },
   missingThumbnail(e) {
@@ -90,6 +90,8 @@ Page({
       this.filterStyles()
     } catch (_) { message('收藏未保存，请检查本机空间') }
   },
+  reference() { choosePhoto(path => { getApp().reference = path; this.navigate({compose:'reference'}) }) },
+  reveal(e) { const id=e.currentTarget.dataset.id; this.setData({original:this.data.original===id?'':id}) },
   slide(e) { this.setData({ slide: e.detail.current }) },
   launch(e) { this.navigate(e.currentTarget.dataset) },
   photo() { choosePhoto(path => { getApp().nextPhoto = path; this.navigate({ compose: 'photo' }) }) },

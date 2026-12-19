@@ -3,7 +3,7 @@ const { sizeOf, arrange, role, settings } = require('./layers')
 const {
   finishLayout, paintTreatment, paintComposition, reviewPoster, cards, compositionFrames, samplePlates, drawDirection, drawSample, frameDirection,
   editorialLayout, editorialFrame, contents, typeset, inspect, luminance, shortlist,
-  drawCycleLength, cycleDraw, defaultBrief
+  drawCycleLength, cycleDraw, defaultBrief, describeProof
 } = require('./shared')
 
 const { width, height } = defaultBrief
@@ -73,7 +73,8 @@ function background(canvas, doc, image, frame) {
   const {width,height} = sizeOf(doc)
   const card = { ...cards[style], ...doc.palette }
   const ctx = context(canvas)
-  if (frame) return paintComposition(ctx,image,style,card,frame)
+  if(doc.blank){ctx.fillStyle=card.paper;ctx.fillRect(0,0,width,height);return}
+  if (frame) return paintComposition(ctx,image,style,card,frame,{width,height})
   ctx.fillStyle = card.paper
   ctx.fillRect(0, 0, width, height)
   if (doc.fullBleed && doc.photo) {
@@ -102,7 +103,7 @@ function background(canvas, doc, image, frame) {
 // Reuse a small luminance map while the user moves text over the same photo.
 const lightMaps=new WeakMap()
 function backgroundLight(ctx,doc,image,frame) {
-  const key=[frame?.kind,frame?.window,doc.style,doc.composition,doc.focus,doc.size,!!doc.fullBleed,doc.palette?.paper,doc.palette?.accent,doc.palette?.ink].join('/')
+  const key=[doc.blank,frame?.kind,frame?.window,doc.style,doc.composition,doc.focus,doc.size,!!doc.fullBleed,doc.palette?.paper,doc.palette?.accent,doc.palette?.ink].join('/')
   const last=lightMaps.get(ctx)
   if(last?.image===image&&last.key===key)return last.sample
   const {width,height}=ctx.canvas
@@ -149,10 +150,11 @@ function layout(ctx, doc, sample, compose=doc.artDirection) {
   const rows = rowsOf(doc), type = metrics(ctx)
   for (const row of rows) prepared.buckets[row.field]=[]
   const auto=!!doc.autoLayout && !rows.length
-  const source=compose && auto && !doc.fullBleed && !doc.artwork && (doc.photo?'photo':'sample')
+  const source=!doc.blank && compose && auto && !doc.fullBleed &&
+    (doc.photo?'photo':doc.artwork ? doc.subject : 'sample')
   let design
   try {
-    design=typeset(type, style, prepared, width, height, 1, undefined, draw, composition, undefined,
+    design=typeset(type, style, prepared, width, height, 1, undefined, draw, composition, doc.typeStyle,
       auto, !!doc.posterSkills && auto && (!!source || (!doc.layers?.title && !doc.layers?.zh)), source)
   } catch(error) {
     if (!source || !(error instanceof RangeError)) throw error
@@ -237,6 +239,11 @@ function paint(canvas, doc, image, candidate) {
     } else ctx.fillText(item.value, 0, 0)
     ctx.restore()
   }
+  if (doc.logo && image.artnowLogo) {
+    const logo=image.artnowLogo
+    const factor=Math.min(150/logo.width,78/logo.height)
+    ctx.drawImage(logo, width-44-logo.width*factor,40,logo.width*factor,logo.height*factor)
+  }
   return result
 }
 
@@ -273,7 +280,7 @@ function proofs(canvas, doc, image) {
       if (!(error instanceof RangeError)) throw error
     }
   }
-  return shortlist(pool, 3).map(({ draw, score, quality }) => ({ draw, score, warning: quality.warning || quality.advice }))
+  return shortlist(pool, 3).map(({ draw, score, quality, project }) => ({ draw, score, reason:describeProof(project.page), warning: quality.warning || quality.advice }))
 }
 
 module.exports = { width, height, initial, source, paint, layout, nextDraw, proofs, metrics, background, backgroundLight, preparePlate }

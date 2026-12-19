@@ -14,7 +14,7 @@ export function mountEditingDesk(bar) {
     layers: ['panel-layers'],
     appearance: ['panel-ground','panel-content','panel-works'],
   };
-  const labels = {layout:'版式编排', layers:'对象列表', appearance:'画面外观'};
+  const labels = {layout:'版式', layers:'图层', appearance:'素材与外观'};
   const tabs = document.createElement('div');
   tabs.className = 'desk-panel-tabs';
   tabs.setAttribute('role','tablist');
@@ -80,6 +80,17 @@ export function mountEditingDesk(bar) {
   rename('#panel-layout .copy-tools h2','文案','稿件文案');
   rename('#font-section .section-heading h2','字体','字体搭配');
   rename('#sheet-toggle .sheet-title','颜色与文字','编辑面板');
+  rename('#shuffle','再次抽卡','换个排法');
+  rename('#reference-pick','摘抄版式','参考转稿');
+  rename('#export-pdf','导出 PDF','PDF 印刷');
+  rename('#export-psd','导出 PSD','PSD 分层');
+  rename('#export-svg','导出矢量','SVG 矢量');
+  const words=document.createElement('button');
+  words.textContent='文案';
+  words.type='button';
+  words.id='desk-words';
+  words.onclick=()=>{show('layout');get('edit-photo-words').click()};
+  tabs.prepend(words);
   const delivery = document.createElement('h2');
   delivery.className = 'desk-delivery-title';
   delivery.textContent = '作品交付';

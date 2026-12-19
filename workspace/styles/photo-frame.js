@@ -95,8 +95,8 @@ export function photoFrame(source, aspect, composition, draw, focus) {
   return {kind,name,focus,source:'photo',variant,...placement,...(intent && {intent})};
 }
 
-export function drawPhoto(ctx,image,card,frame) {
-  const {width:W,height:H}=ctx.canvas;
+export function drawPhoto(ctx,image,card,frame,size=ctx.canvas) {
+  const {width:W,height:H}=size;
   const pixels=([x,y,w,h],W,H)=>[x*W,y*H,w*W,h*H];
   ctx.fillStyle=card.paper;
   ctx.fillRect(0,0,W,H);

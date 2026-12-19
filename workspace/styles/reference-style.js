@@ -107,7 +107,7 @@ function valid(p) {
   );
 }
 
-// No reference pixels, artwork, manuscript, API key or model output is stored.
+// Brand presets additionally retain the explicitly selected signature and small logo.
 export function library(owner) {
   const key = 'artnow:styles:v1:' + owner;
   const read = () => {

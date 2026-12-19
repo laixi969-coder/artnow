@@ -254,10 +254,10 @@ export function joinFrame(frame, roles, W, H, frozen, keepPosition) {
   return {...frame,window,name:names[kind]};
 }
 
-export function paintComposition(ctx, image, style, card, frame) {
-  if (frame.photo) return drawPhoto(ctx,image,card,frame);
+export function paintComposition(ctx, image, style, card, frame,size=ctx.canvas) {
+  if (frame.photo) return drawPhoto(ctx,image,card,frame,size);
   const {kind,window,source}=frame, {ink,accent,paper}=card;
-  const W=ctx.canvas.width,H=ctx.canvas.height;
+  const W=size.width,H=size.height;
   const [x,y,w,h]=window.map((v,i)=>v*(i%2?1333:1000));
   const rect=(color,...box)=>{ctx.fillStyle=color;ctx.fillRect(...box);};
   function oval(cx,cy,r,color,stroke=0) {

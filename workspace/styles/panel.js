@@ -1,3 +1,4 @@
+import {mountDelivery,track} from './delivery.js';
 import { mountLayerActions } from './layer-actions.js';
 import { mountFontSamples } from './font-samples.js';
 import { mountEditorCopy } from './editor-copy.js';
@@ -87,6 +88,7 @@ export function mountStylePanel(editor) {
       beforeApply = restore ? null : prior;
       appliedPhoto = editor.current()?.photoId;
       appliedWork = editor.identity();
+      if(!restore)track('adopt',{style:page.design?.signature?.styleId,pick:page.design?.stats?.adopted||0});
       dialog.close();
     } finally {
       applying = false;
@@ -166,8 +168,9 @@ export function mountStylePanel(editor) {
         source?.photoId !== appliedPhoto;
       root.querySelector('.style-scroll').scrollTop = 0;
       root.querySelector('.options').open = false;
-      composer.start(source, button?.dataset.style);
-      root.getElementById('close').focus({ preventScroll: true });
+      await composer.start(source, button?.dataset.style, button?.dataset);
+      if (!dialog.open || ticket!==generation) return;
+      if(!button?.hasAttribute('data-words')) root.getElementById('close').focus({ preventScroll: true });
       if (button?.hasAttribute('data-restyle') && !await composer.restyle() && ticket===generation)
         dialog.close();
     } catch (e) {
@@ -177,7 +180,7 @@ export function mountStylePanel(editor) {
   }
   for (const [location, label] of [
     [document.querySelector('#panel-layout .editor-panel'), '视觉风格'],
-    [document.querySelector('#scene-pick'), '视觉风格打样'],
+    [document.querySelector('#scene-pick'), '浏览 20 种风格'],
   ]) {
     if (!location) continue;
     const button = document.createElement('button');
@@ -191,6 +194,7 @@ export function mountStylePanel(editor) {
   }
   if (/^\/workspace\/?$/.test(location.pathname)) {
     if (editor.studio) {
+      mountDelivery(editor);
       mountEditorCopy(editor);
       mountLayerActions(editor.studio);
       mountFontSamples(editor.studio);
@@ -232,7 +236,7 @@ export function mountStylePanel(editor) {
     document.querySelector('#panel-layout .editor-panel')?.prepend(shelf);
   }
   document.addEventListener('click', (event) => {
-    const btn = event.target.closest('[data-open-styles]');
+    const btn = event.target.closest('[data-open-styles],[data-words],[data-example]');
     if (btn) {
       event.preventDefault();
       open(btn);

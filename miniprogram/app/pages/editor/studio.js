@@ -174,12 +174,14 @@ module.exports = {
     const doc=this.history[this.history.length-1-index]
     this.setData({busy:true,status:'载入版本'})
     try {
-      const img=source(doc)===this.path?this.image:await this.imageFor(source(doc))
+      const img=await this.withLogo(doc,await this.imageFor(source(doc)))
       if(this.closed) return
       this.render(doc,img)
       this.reviewDoc=doc
       this.reviewImage=img
-      this.setData({version:index,...this.geometryFor(doc)})
+      const versions=this.data.versions.slice()
+      versions[index]={...versions[index],thumbnail:await this.snapshot(true).catch(()=>null)}
+      this.setData({versions,version:index,...this.geometryFor(doc)})
     } catch (_) { this.closeReview();say('该版本已无法载入') }
     finally { if(!this.closed)this.setData({busy:false}) }
   },

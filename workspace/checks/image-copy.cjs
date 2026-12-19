@@ -70,6 +70,8 @@ async function run() {
       await $('[data-lang='+language+']').click();
       const result = p.waitForResponse(r=>r.url().endsWith('/v1/copy/from-image'),{timeout:105000});
       await $('#caption-file').setInputFiles(path.join(root,photo));
+      await $('#caption-form [name=title]').waitFor();
+      await $('#caption-retry').click();
       const data = await (await result).json();
       console.log(language, data.source, data.summary, data.candidates?.map(x=>x.zh), data.message || '');
       if (process.env.REQUIRE_QWEN) assert.equal(data.source, 'qwen');

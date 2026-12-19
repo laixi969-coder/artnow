@@ -11,6 +11,7 @@ window.Page = page => { pages[page.onReady ? 'editor' : 'home'] = page }
 const file = src => src?.startsWith('/browser/') ? localStorage.getItem(src) : src
 function buffer(w,h) {
   const el = document.createElement('canvas')
+  el.getContext("2d",{willReadFrequently:true})
   el.width = w
   el.height = h
   return el
@@ -120,6 +121,8 @@ function update(parent,children,page) {
     if(a.ariaLabel)el.setAttribute('aria-label',a.ariaLabel)
     if(tag==='image'&&el.getAttribute('src')!==file(a.src))el.src=file(a.src)||''
     if(['button','textarea','input'].includes(tag))el.disabled=!!a.disabled
+    // The ranking loop reads pixels repeatedly. Keep Chrome on the same renderer across undo.
+    if(tag==='canvas'&&fresh)el.getContext('2d',{willReadFrequently:true})
     if(tag==='canvas'&&fresh)el.requestAnimationFrame=fn=>window.requestAnimationFrame(fn)
     if(tag==='canvas'&&fresh)el.createImage=()=>{
       const img=new Image()

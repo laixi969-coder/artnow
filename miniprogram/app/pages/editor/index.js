@@ -31,12 +31,13 @@ function fit(doc, keyboard = 0, editing = false) {
 
 Page({
   ...require('./studio'),
+  ...require('./delivery'),
   ...require('./design'),
   ...require('./assistant'),
   geometryFor: fit,
   imageFor(path) { return loadImage(this.canvas,path) },
   data: {
-    sizes, format:sizes[0], reviewing:false, selected:'title',
+    browser:!!wx.artnow, scale:1, sizes, format:sizes[0], reviewing:false, selected:'title',
     doc: initial(), styles, fields, compositions: compositionOptions,
     styleName: styles[0].name, tab: 'style',
     tabs: [['style', '风格'], ['copy', '文案'], ['layout', '构图'], ['photo', '底图'], ['layers','图层'], ['ai','AI']],
@@ -69,7 +70,13 @@ Page({
   async start() {
     const { draft, style, feature, compose } = this.options
     let doc = template(feature)
-    if (draft) {
+    const example = require('../../shared').examples.find(item=>item.id===this.options.example)
+    if (example) {
+      const {fields,style,photo,draw,subject}=example
+      doc={...initial(),fields:{...fields},style,draw,subject,artwork:'case-'+photo}
+    } else if (compose==='blank') {
+      doc={...initial(),style:'type',blank:true,fields:{title:'我的标题',zh:'',brand:'',date:'',note:''}}
+    } else if (draft) {
       try {
         doc = drafts.list().find(item => item.id === draft).doc
       } catch (_) {
@@ -89,7 +96,18 @@ Page({
       delete getApp().nextPhoto
       if (this.startPhoto) doc = { ...doc, photo: this.startPhoto, style: 'editorial' }
     } else if (styles.some(item => item.id === style)) doc.style = style
+    if (!doc.journey && !draft) {
+      doc.journey={id:Date.now()+'-'+Math.random().toString(36).slice(2),entry:example?'example':compose||'template'}
+      this.record('entry',doc)
+    }
     if (!await this.commit(doc, 'reset')) return
+    this.record('canvas')
+    if (compose==='reference' && getApp().reference) {
+      const ref=getApp().reference
+      delete getApp().reference
+      this.startAI('reference',ref)
+    }
+    if(compose==='blank')this.editCopy(null,true)
     if (compose === 'text') this.editCopy(null, true)
     if (compose === 'photo' && doc.photo) {
       this.saved = ''
@@ -108,6 +126,7 @@ Page({
   },
   retry() { this.initCanvas() },
   async back() {
+    if(this.data.tools)return this.closeTools()
     if(this.data.audit)return this.closeAudit()
     if(this.data.ai) return this.closeAI()
     if (this.data.reviewing) return this.closeReview()
@@ -143,7 +162,7 @@ Page({
     const path = source(doc)
     if (path !== this.path) this.setData({ busy: true, status: '正在载入底图' })
     try {
-      const image = this.path === path ? this.image : await loadImage(this.canvas, path)
+      const image = this.path===path && doc.logo===prev.logo ? this.image : await this.withLogo(doc,await loadImage(this.canvas,path))
       if (this.closed) return false
       const stats=this.render(doc, image),layoutMethods=stats.layoutMethods
       this.path = path
@@ -162,7 +181,7 @@ Page({
         if (this.history.length > 30) this.history.shift()
       }
       const dirty = this.saved !== signature
-      this.setData({ doc, designNotes:posterNotes(stats), layoutMethods, layoutNote:layoutMethods.join('、'), ...this.layerState(doc,this.freeId||this.data.selected), ...fit(doc), plate: path, styleName: cards[doc.style].name, problem: '',
+      this.setData({ steps:this.history.length, doc, designNotes:posterNotes(stats), layoutMethods, layoutNote:layoutMethods.join('、'), ...this.layerState(doc,this.freeId||this.data.selected), ...fit(doc), plate: path, styleName: cards[doc.style].name, problem: '',
         canUndo: !!this.history.length, canRedo: !!this.future.length, dirty,
         saveState: dirty ? '未保存' : (mode === 'reset' ? '' : this.manual ? '已保存' : ''),
         target: 'style-' + doc.style })
@@ -193,17 +212,18 @@ Page({
     const doc = this.data.doc
     if (doc[key] === value && !(key === 'photo' && doc.artwork)) return
     const patch = key === 'style' || key === 'composition' ? { draw: 0, autoLayout: true, posterSkills:true, artDirection:true } : {}
-    if (key === 'photo') patch.artwork = ''
+    if (key === 'photo') {patch.artwork = '';patch.blank=false}
+    if(key==='style'){patch.adopted=0; this.record('style',{...doc,style:value})}
     if (['style','photo','composition'].includes(key)) patch.fullBleed=false
     const next={ ...(key==='style'?release(doc):doc), ...patch, [key]: value }
     if(next.edition && (key==='size'||key==='composition'))return this.reflow(next)
     this.commit(next)
   },
-  draw() {
+  async draw() {
     try {
       const doc = this.data.doc
       const next={ ...release(doc), autoLayout:true, posterSkills:true, artDirection:true }
-      this.commit({ ...next, draw: nextDraw(this.canvas.getContext('2d'), next) })
+      if(await this.commit({ ...next, adopted:0, draw: nextDraw(this.canvas.getContext('2d'), next) }))this.record('draw')
     } catch (error) { toast(error.message) }
   },
   touchStart(e) {
@@ -295,7 +315,7 @@ Page({
     if (await this.commit(this.pendingDoc())) this.closeCopy()
   },
   choosePhoto() {
-    choosePhoto(photo => this.commit({ ...this.data.doc, photo, fullBleed:false }))
+    choosePhoto(photo => this.commit({ ...this.data.doc, photo, blank:false, fullBleed:false }))
   },
   async compare() {
     if (this.data.busy) return
@@ -352,7 +372,10 @@ Page({
     this.scheduleSave()
   },
   async applyPick() {
-    if (await this.commit({ ...release(this.data.doc), draw: this.data.pick.draw })) this.closeCompare()
+    if (await this.commit({ ...release(this.data.doc), draw: this.data.pick.draw, adopted:this.data.pickIndex+1 })) {
+      this.record('adopt')
+      this.closeCompare()
+    }
   },
 
   scheduleSave() {
@@ -379,6 +402,7 @@ Page({
       if (!auto) {
         this.saved = signature
         this.manual = true
+        this.record("save")
         toast('已保存到本机草稿箱')
       }
       this.setData({ dirty: auto, saveState: auto ? '已暂存' : '已保存' })
@@ -407,10 +431,11 @@ Page({
     if (!auto) this.setData({ busy: false })
   },
   snapshot(thumb = false) {
-    const height=this.canvas.height
+    const canvas = !thumb && this.data.scale===2 ? this.proofCanvas(this.data.doc,this.image,2) : this.canvas
+    const height=canvas.height
     return new Promise((resolve, reject) => {
       wx.canvasToTempFilePath({
-        canvas: this.canvas, x: 0, y: 0, width, height, destWidth: thumb ? 180 : width,
+        canvas, x: 0, y: 0, width:canvas.width, height, destWidth: thumb ? 180 : canvas.width,
         destHeight: thumb ? Math.round(height/6) : height, fileType: thumb ? 'jpg' : 'png', quality: thumb ? .85 : 1,
         success: result => resolve(result.tempFilePath), fail: reject
       }, this)
@@ -419,13 +444,17 @@ Page({
   async exportImage(e) {
     if (this.data.busy || !this.image || this.data.plan?.working) return
     const preview = e?.currentTarget?.dataset?.preview
+    if(!preview)this.record('export_request')
     this.setData({ busy: true, status: '正在生成高清图片' })
     try {
       const file = await this.snapshot()
       if (this.closed) return
       if (preview) wx.previewImage({ urls: [file] })
-      else this.setData({ output: file, exported: false, albumError: '' })
-    } catch (_) { toast('图片生成失败，请重试') }
+      else {
+        this.record('generated')
+        this.setData({ output: file, exported: false, albumError: '' })
+      }
+    } catch (_) { if(!preview)this.record('failed');toast('图片生成失败，请重试') }
     finally { if (!this.closed) this.setData({ busy: false }) }
   },
   preview() {
@@ -439,10 +468,14 @@ Page({
     this.setData({ saving: true, albumError: '' })
     wx.saveImageToPhotosAlbum({
       filePath: this.data.output,
-      success: () => this.setData({ exported: true, saving: false }),
+      success: () => {
+        this.record(wx.artnow?'download':'success')
+        this.setData({ exported: true, saving: false })
+      },
       fail: error => {
         this.setData({ saving: false })
         if (/cancel/i.test(error.errMsg)) return
+        this.record('failed')
         if (/auth|deny|denied/i.test(error.errMsg)) {
           this.setData({ albumError: '尚未保存，请授权后重试。' })
           wx.showModal({ title: '需要相册写入权限', content: '请在设置中允许保存到相册，再点击保存。',

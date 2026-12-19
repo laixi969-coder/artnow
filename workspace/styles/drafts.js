@@ -222,7 +222,7 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
         <b>上传图片</b><span>也可以拖到这里，或直接粘贴</span>
         <small>JPG、PNG、WebP、AVIF · 最大 40 MB</small>
       </button>
-      <button type="button" id="caption-demo">用示例图试试 →</button>
+      <p class="photo-terms"></p><button type="button" id="caption-demo">免费试用示例图 →</button>
     </div>
     <div class="caption-tools" hidden>
       <span id="caption-name"></span>
@@ -239,6 +239,7 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
         <label>主标题<input name="title" required maxlength="60"></label>
         <label>中文标题<input name="zh" maxlength="8"></label>
         <label>短句<input name="note" maxlength="100" placeholder="可选"></label>
+        <label>日期<input name="date" maxlength="32" placeholder="可选"></label>
       </div>
       <button type="submit" id="caption-go"><span>用这组文案排版</span><span>→</span></button>
     </div>`;
@@ -284,7 +285,8 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
       options.append(btn);
     }
     const current = values(file ? candidates[selected] || manual : example);
-    title.maxLength = language === 'zh' ? 8 : 60;
+    title.maxLength = 60;
+    zh.maxLength = 60;
     title.value = current.title;
     zh.value = current.zh;
     note.value = current.note;
@@ -334,16 +336,19 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
   }
   async function analyze(reuse = false) {
     const signal = begin();
-    const prior = candidates.length ? snapshot() : null;
+    const prior = candidates.length || title.value || zh.value || note.value ? snapshot() : null;
+    const draft = !!(prior && !candidates.length);
+    if (draft) prior.candidates = [{...manual}];
     stylize.disabled = restore.disabled = previous.disabled = true;
     status.textContent = '正在看图，写三组文案…';
     status.setAttribute('aria-busy','true');
     retry.disabled = true;
-    results.hidden = true;
+    if(editor.context)results.hidden = true;
     try {
       const data = await captionRequest(jpeg,signal,reuse,alternate);
       if (signal.aborted) return;
-      candidates = data.candidates;
+      const keep=draft || (!editor.context && !candidates.length && (title.value.trim() || note.value.trim() || zh.value.trim()));
+      candidates = keep ? [manual, ...data.candidates] : data.candidates;
       selected = 0;
       summary = status.textContent = data.summary;
       if (prior) {
@@ -417,7 +422,13 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
       empty.hidden = true;
       tools.hidden = false;
       refresh();
-      await analyze(true);
+      if (!editor.context) {
+        retry.textContent = '帮我想标题';
+        retry.disabled = false;
+        results.hidden = false;
+        status.textContent = '直接填标题，或点「帮我想标题」获取候选。';
+        title.focus({preventScroll:true});
+      } else await analyze(true);
     } catch (e) {
       if (signal.aborted) return;
       previous.disabled = retry.disabled = false;
@@ -436,7 +447,12 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
     fileInput.value = '';
   };
   $('#caption-pick').onclick = $('#caption-replace').onclick = () => fileInput.click();
-  $('#caption-demo').onclick = () => load(demo);
+  $('#caption-demo').onclick = () => {
+    if (editor.context) return load(demo);
+    const button = $('#caption-demo');
+    button.dataset.example = 'wave';
+    button.dataset.openStyles = '';
+  };
   retry.onclick = () => analyze();
   dialog.addEventListener('cancel', event => {
     if (dialog.dataset.draft && dialog.classList.contains('home')) {
@@ -470,7 +486,7 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
     };
     if (!owner.context) {
       track();
-      owner.start(file,{...values,brand:'',date:'',extras:[],emphasis:'auto',structure:'auto'});
+      owner.start(file,{...values,brand:'',date:form.elements.date.value.trim(),extras:[],emphasis:'auto',structure:'auto'});
       return;
     }
     const signal = begin();
@@ -497,15 +513,26 @@ function mountCaption({dialog,context,openContext,inner,returnButton,enter,label
   dialog.addEventListener('artnow:caption', event => {
     editor = event.detail;
     fee.textContent = !editor.source && cost && !cost.hidden ? cost.textContent.trim() + ' 积分' : '';
-    if (editor.context) openContext();
-    else enter('caption', '看图写文案');
-    go.firstElementChild.textContent = editor.action || '用这组文案排版';
-    $('.draft-hint').textContent = editor.hint || '从画面里找灵感，选一组文案放到原图上。';
+    $('.photo-terms').textContent = fee.textContent ? '用自有照片开始排版时扣 '+fee.textContent+'，选图和试写文案免费。' : '选图和试写文案免费。';
+    const exampleButton=$('#caption-demo');
+    if (editor.context) {
+      delete exampleButton.dataset.openStyles;
+      delete exampleButton.dataset.example;
+      exampleButton.textContent='用示例图试试 →';
+      openContext();
+    } else {
+      exampleButton.textContent='免费试用示例图 →';
+      enter('caption', '照片起稿');
+    }
+    go.firstElementChild.textContent = editor.action || '开始排版';
+    $('.draft-hint').textContent = editor.hint || '先选照片，标题可以自己写，也可以看图生成。';
     returnButton.textContent = '← 返回' + (editor.context || '新建作品');
     returnButton.onclick = editor.context ? () => context.close() : () => editor.back();
     stylize.hidden = !!editor.source;
     $('#caption-replace').hidden = !!editor.source;
-    language = languageForPhoto();
+    form.elements.date.value='';
+    form.elements.date.parentElement.hidden=!!editor.context;
+    language = editor.context ? languageForPhoto() : 'zh';
     clearCopy();
     tools.hidden = true;
     empty.hidden = form.hidden = false;

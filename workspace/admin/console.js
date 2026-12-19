@@ -306,6 +306,12 @@ function users(t) {
   return stats([['累计用户',num(t.accounts),'当前本机账号','users'],['新增用户',num(t.new),'首次创建账号','arrow-up-right'],
     ['多日活跃',num(t.returning),'占活跃用户 '+percent(t.returning,t.active),'activity'],
     ['模型用户',num(t.aiUsers),'占活跃用户 '+percent(t.aiUsers,t.active),'cpu']])+
+    table('创作与交付',['设备 / 入口','起稿','进入画布','到达率','选用','重排次数','尝试导出','生成','发起下载','失败','满 24h','首日确认','首日确认率'],
+      (data.flow?.groups||[]).map(r=>[esc(r.name),num(r.starts),num(r.canvas),percent(r.canvas,r.starts),
+        num(r.adopt),num(r.draws),num(r.export_request),num(r.generated),num(r.download),num(r.failed),num(r.mature||0),num(r.confirmed||0),
+        r.mature?percent(r.confirmed||0,r.mature):'—']),
+      '按起稿时间和作品去重，重排按次数。首日确认率以全部满 24 小时的起稿为分母，含中途退出。浏览器需用户确认收件。示例、工程下载与管理员不计。小程序本机统计另存。')+
+    table('最后采用的风格',['风格','作品'],Object.entries(data.flow?.choices||{}).map(([key,n])=>[esc(key),num(n)]))+
     card('用户增长与活跃',chart([['活跃用户',metric('active')],['新增用户',metric('new')]]),'wide')+
     card('功能覆盖人数',bars(items(t,{active:'活跃',uploaders:'上传底图',aiUsers:'使用模型',appliedUsers:'写入看图文案',makers:'保存作品'})),'narrow','独立用户','各项独立统计，不代表严格先后顺序。')+
     table('新用户留存',['注册后','可统计用户','当日回访','留存率','回访占比'],

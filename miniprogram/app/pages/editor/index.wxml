@@ -2,6 +2,8 @@
   <view class="row nav" style="padding-top:{{top}}px;height:{{nav}}px">
     <button class="square" bindtap="back" aria-label="返回"><image src="/icons/back.svg"/></button>
     <view class="name">海报编辑</view>
+    <button wx:if="{{!editing && !comparing && !reviewing}}" class="link nav-option" bindtap="compare">智能选稿</button>
+    <button wx:if="{{!editing && !comparing && !reviewing}}" class="link nav-option" bindtap="openTools">更多</button>
     <text class="state {{saveState === '保存失败' ? 'warning' : ''}}">{{saveState || '点字可改'}}</text>
   </view>
   <view class="stage">
@@ -18,7 +20,7 @@
   </view>
 
   <view class="caption row" wx:if="{{!editing}}">
-    <view class="flex truncate" wx:if="{{!comparing && !reviewing}}">{{styleName}}<text class="edition">{{doc.edition ? '已分层' : doc.draw ? '第 ' + doc.draw + ' 稿' : '初稿'}}</text></view>
+    <view class="flex truncate" wx:if="{{!comparing && !reviewing}}">{{doc.adopted ? '已采用方案 '+doc.adopted : styleName}}<text class="edition">{{steps ? ' · '+steps+' 步' : '初稿'}}</text></view>
     <button wx:if="{{!comparing && !reviewing}}" class="format" bindtap="showSizes" aria-label="选择画幅">{{format.ratio}}</button>
     <button wx:if="{{!comparing && !reviewing}}" class="square" bindtap="showHistory" aria-label="编辑历史"><image src="/icons/history.svg"/></button>
     <button wx:if="{{!comparing && !reviewing}}" class="square audit-target" id="act-undo" disabled="{{!canUndo}}" aria-label="撤销" bindtap="undo"><image src="/icons/undo.svg"/></button>
@@ -63,7 +65,8 @@
           <button class="copy-line bar flex" bindtap="editCopy">
             <text class="flex truncate">{{doc.fields.title || doc.fields.zh}}</text><text class="link">编辑文案</text><image src="/icons/right.svg"/>
           </button>
-          <button wx:if="{{designNotes.length}}" class="link" bindtap="showDecisions">设计判断</button>
+          <button wx:if="{{doc.photo}}" class="link" bindtap="openAI" data-mode="caption">帮我想标题</button>
+          <button wx:elif="{{designNotes.length}}" class="link" bindtap="showDecisions">设计判断</button>
         </view>
         <view class="bar palette"><text>字色</text>
           <button wx:for="{{inks}}" wx:key="*this" data-key="ink" data-value="{{item}}" bindtap="change" class="swatch {{doc.ink === item ? 'picked' : ''}}" aria-label="{{item || '原配色'}}">
@@ -79,7 +82,7 @@
             {{item[1]}}
           </button>
         </view>
-        <view class="bar"><button class="link" bindtap="openAudit">界面状态审查</button><button class="link" bindtap="compare"><image src="/icons/sparkle.svg"/>智能选稿</button></view>
+        <view class="bar"><text class="muted">切换构图后可撤销</text></view>
       </view>
       <view wx:elif="{{tab==='size'}}" class="tools">
         <view class="row layouts">
@@ -105,7 +108,7 @@
           <button data-action="lock" bindtap="layerAction">{{activeLayer.locked ? '解锁' : '锁定'}}</button>
         </view>
         <view class="bar layer-bar">
-          <button bindtap="openAudit" aria-label="界面状态审查" class="muted">状态审查</button>
+
           <button disabled="{{activeLayer.locked}}" data-action="front" bindtap="layerAction">置顶</button><button disabled="{{activeLayer.locked}}" data-action="back" bindtap="layerAction">置底</button>
           <button disabled="{{activeLayer.locked}}" data-action="reset" bindtap="layerAction">复位</button>
           <button wx:if="{{manual}}" disabled="{{activeLayer.locked}}" data-action="delete" bindtap="layerAction" class="warning">删除</button>
@@ -158,10 +161,9 @@
       <scroll-view scroll-x="{{true}}" class="layer-scroll">
         <view class="layer-row">
           <button class="version {{version===index ? 'focus-layer' : ''}}" wx:for="{{versions}}" wx:key="index" data-index="{{index}}" bindtap="chooseVersion">
-            <text>{{index + 1}} 步前　{{item.ratio}}</text>
+            <image wx:if="{{item.thumbnail}}" class="step-thumb" mode="aspectFit" src="{{item.thumbnail}}"/><text>{{index + 1}} 步前　{{item.ratio}}</text>
             <text class="truncate">{{item.change}}</text>
-            <text>{{item.label}}</text>
-          </button>
+            </button>
         </view>
       </scroll-view>
     </view>
@@ -169,16 +171,16 @@
       <view class="bar picks">
         <button wx:for="{{picks}}" wx:key="draw" class="flex candidate {{pickIndex === index ? 'best' : ''}}" bindtap="selectPick" data-index="{{index}}">
           <canvas type="2d" class="proof" style="width:{{(small ? 68 : 88) * 1080 / format.height}}px" id="proof-{{index}}"></canvas>
-          <view class="rank">{{item.score}} 分</view>
+          <view class="rank">{{item.reason}}</view>
         </button>
       </view>
-      <view class="bar"><text class="muted">{{pick.warning || '已综合比较文字层级与对比'}}</text><button class="link" bindtap="openPlan">优化本稿</button></view>
+      <view class="bar"><button class="link" bindtap="showScore">查看评分依据</button><button class="link" bindtap="openPlan">优化本稿</button></view>
     </view>
     <view class="footer row">
       <block wx:if="{{!comparing && !reviewing}}">
         <button bindtap="save" class="save audit-target" id="act-save"><image src="/icons/save.svg"/>存草稿</button>
         <button wx:if="{{tab==='copy' || tab==='layout' || tab==='layers' || tab==='size'}}" id="act-plan" class="flex secondary audit-target" bindtap="openPlan"><image src="/icons/sparkle.svg"/>优化排版</button>
-        <button wx:else bindtap="draw" class="flex secondary"><image src="/icons/draw.svg"/>抽一张</button>
+        <button wx:else bindtap="draw" class="flex secondary"><image src="/icons/draw.svg"/>换个排法</button>
         <button bindtap="exportImage" class="flex primary audit-target" id="act-export"><image src="/icons/export.svg"/>导出</button>
       </block>
       <block wx:elif="{{plan}}">
@@ -193,11 +195,11 @@
   </view>
 </view>
 <view wx:if="{{output}}" class="delivery entrance" style="padding-top:{{top}}px;padding-bottom:{{inset+14}}px">
-  <view class="row" style="height:{{nav}}px"><button class="square" bindtap="closeExport" aria-label="关闭"><image src="/icons/close.svg"/></button><text class="name">{{exported ? '已保存到相册' : '导出预览'}}</text></view>
+  <view class="row" style="height:{{nav}}px"><button class="square" bindtap="closeExport" aria-label="关闭"><image src="/icons/close.svg"/></button><text class="name">{{exported ? (browser?'已发起下载':'已保存到相册') : '导出预览'}}</text></view>
   <image class="result" src="{{output}}" mode="aspectFit" show-menu-by-longpress="{{true}}" bindtap="preview"/>
-  <view class="summary">{{albumError || 'PNG　·　1080 × ' + format.height + ' px'}}</view>
-  <view class="row"><button class="flex secondary" bindtap="closeExport" disabled="{{saving}}">继续编辑</button>
-    <button class="flex primary" bindtap="{{exported ? 'back' : 'saveAlbum'}}" disabled="{{saving}}">{{exported ? '返回首页' : saving ? '保存中…' : '保存到相册'}}</button></view>
+  <view class="summary">{{albumError || '免费 PNG · ' + (1080*scale) + ' × ' + (format.height*scale) + ' px'}}<button class="link" bindtap="changeScale" disabled="{{busy||saving}}">{{busy?'生成中…':scale===2?'切换原尺寸':'切换 2× 高清'}}</button></view>
+  <view class="row"><button class="flex secondary" bindtap="closeExport" disabled="{{saving||busy}}">继续编辑</button>
+    <button class="flex primary" bindtap="{{exported ? 'back' : 'saveAlbum'}}" disabled="{{saving||busy}}">{{exported ? '返回首页' : saving ? '保存中…' : browser?'下载 PNG':'保存到相册'}}</button></view>
 </view>
 <canvas type="2d" id="analysis" class="analysis"></canvas>
 <view class="delivery assistant entrance {{small ? 'compact' : ''}}" wx:if="{{ai}}" style="padding-top:{{top}}px;padding-bottom:{{inset+14}}px">
@@ -272,5 +274,34 @@
         <view wx:for="{{row}}" wx:key="index" wx:for-item="cell" class="{{index===0 ? 'link' : 'option-detail'}}">{{item.headers[index]}} · {{cell}}</view>
       </view>
     </view>
+  </scroll-view>
+</view>
+<view wx:if="{{tools}}" class="delivery entrance extras" style="padding-top:{{top}}px;padding-bottom:{{inset+14}}px">
+  <view class="bar" style="height:{{nav}}px"><button class="link" bindtap="closeTools">返回编辑</button><text class="name">作品工具</text><button class="link" bindtap="auditTools" disabled="{{working}}">状态审查</button></view>
+  <scroll-view scroll-y="{{true}}" class="tool-feed">
+    <view class="bar"><text class="name">系列画幅</text><button class="link" bindtap="resizeCopies">{{working?'正在排版…':'预览四种尺寸'}}</button></view>
+    <view class="muted">逐张复核文字与裁切，存为独立草稿。原稿保留。</view>
+    <view class="formats">
+      <view class="output-card" wx:for="{{outputs}}" wx:key="id">
+        <image wx:if="{{item.thumbnail}}" src="{{item.thumbnail}}" mode="aspectFit"/><view wx:else>{{item.error}}</view>
+        <text>{{item.label}} · {{item.ratio}}</text>
+        <button class="link" data-index="{{index}}" disabled="{{!item.thumbnail||item.saved}}" bindtap="saveCopy">{{item.saved?'已存草稿':'存为副本'}}</button>
+      </view>
+    </view>
+    <view class="bar"><text class="name">品牌预设</text><button class="link" bindtap="saveKit">记住当前搭配</button></view>
+    <view class="muted">沿用字体搭配、配色、栏题和右上角标志</view>
+    <view class="bar"><button class="link" bindtap="setLogo">{{doc.logo?'更换标志':'添加标志'}}</button><button wx:if="{{doc.logo}}" bindtap="removeLogo">移除</button>
+      <button wx:if="{{kit}}" class="link" bindtap="useKit">套用预设</button></view>
+    <view class="bar"><text class="name">版本对比</text><text class="muted">点选两份已存草稿</text></view>
+    <view wx:if="{{!snapshots.length}}" class="muted">回到编辑页，点「存草稿」收藏当前版本。</view>
+    <view class="formats">
+      <view class="output-card" wx:for="{{pair}}" wx:key="id"><image src="{{item.thumbnail}}" mode="aspectFit"/>
+        <text class="truncate">{{item.name}}</text><button class="link" data-index="{{item.index}}" bindtap="restoreSnapshot">恢复此稿</button>
+      </view>
+    </view>
+    <button class="bar snap" wx:for="{{snapshots}}" wx:key="id" data-index="{{index}}" bindtap="chooseSnapshot">
+      <image src="{{item.thumbnail}}" mode="aspectFit"/><text class="truncate flex">{{item.name}}</text><text class="muted">{{item.ratio}} · {{item.date}}</text>
+    </button>
+    <view class="counts muted">{{counts}}</view>
   </scroll-view>
 </view>

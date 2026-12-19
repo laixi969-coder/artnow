@@ -1,3 +1,7 @@
+import {track} from './delivery.js';
+import {formats} from './choices.js';
+import { mountSeries } from './series.js';
+import { examples } from './examples.js';
 import { posterNotes } from './poster-review.js';
 import {chooseStyleImage} from './style-image.js';
 import { autoCopy, trackCopy } from './copy-request.js';
@@ -13,6 +17,48 @@ import { renderStyle } from './render.js';
 export function mountComposer(root, hooks) {
   const el = (id) => root.getElementById(id),
     fields = ['title', 'zh', 'brand', 'note', 'date'];
+  let refreshTimer, logo;
+  mountSeries(root,async()=>settings(await protectedLayers),download);
+  el('kit-logo').onchange=async e=>{
+    const file=e.target.files[0];
+    if(!file)return;
+    try{
+      const image=await createImageBitmap(file);
+      const scale=Math.min(1,300/image.width,160/image.height);
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,image.width*scale);
+      canvas.height=Math.max(1,image.height*scale);
+      canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
+      image.close();
+      logo=canvas.toDataURL();
+      el('kit-sign').checked=true;
+      generate();
+    }catch{message('无法读取标志图片，请重选。',true)}
+  };
+  el('kit-clear').onclick=()=>{logo=null;el('kit-logo').value='';generate()};
+  const quick=el('quick-title');
+  let originalFormat;
+  el('purpose').onchange=()=>{
+    const size=formats.find(f=>f.id===el('purpose').value)||originalFormat;
+    el('width').value=size.width;
+    el('height').value=size.height;
+    generate();
+  };
+  quick.oninput=()=>{
+    el('title').value=quick.value;
+    el('title').dispatchEvent(new Event('input',{bubbles:true}));
+  };
+  el('title').addEventListener('input',()=>{quick.value=el('title').value});
+  el('edit-brief').onclick=()=>{
+    root.querySelector('.options').open=true;
+    el('title').focus();
+    el('title').scrollIntoView({block:'center'});
+  };
+  el('show-all').onclick=()=>{
+    const expanded=el('styles').classList.toggle('expanded');
+    el('show-all').setAttribute('aria-expanded',expanded);
+    el('show-all').textContent=expanded?'收起风格 ↑':'全部 20 种风格 ↓';
+  };
   const params = new URLSearchParams(location.search);
   let style = Object.hasOwn(cards, params.get('style')) ? params.get('style') : 'editorial';
   let generation = 0,
@@ -64,14 +110,14 @@ export function mountComposer(root, hooks) {
     el('status').dataset.error = String(error);
   }
   function actions(enabled) {
-    for (const id of ['open', 'project', 'png','proof-run','design-compose']) el(id).disabled = !enabled;
+    for (const id of ['open', 'project', 'png','formats','proof-run','design-compose']) el(id).disabled = !enabled;
   }
   function readBrief() {
     const f = Object.fromEntries(fields.map((field) => [field, el(field).value]));
     f.extras = additional;
     return {
       fields: f,
-      name: f.zh || projectName || f.title,
+      name: projectName || f.title || f.zh,
       width: Number(el('width').value),
       height: Number(el('height').value),
     };
@@ -83,7 +129,7 @@ export function mountComposer(root, hooks) {
     const asset=el('asset').value;
     if (asset==='upload' && !upload) throw Error('请先选择一张图片。');
     return {
-      style,brief:readBrief(),colors,textColor,sourceGroups,fixed,typeStyle:typeStyle.value,
+      style,brief:readBrief(),logo,colors,textColor,sourceGroups,fixed,typeStyle:typeStyle.value,
       composition:composition.value,draw:styleDraw(),plateDraw:plateDraw??styleDraw(),placements,
       effect:el('image-effect').value,focus:el('effect-focus').value,
       avoidPeople:avoid.checked,generatedPlate:generated && asset==='upload',
@@ -111,10 +157,9 @@ export function mountComposer(root, hooks) {
     el('poster-notes').hidden=!notes.length;
     el('poster-decisions').textContent=notes.join('\n');
     el('quality').hidden=false;
+    el('score-details').textContent=result.score ? '选稿评分 '+result.score+' / 100（含方案差异）' : '基础评分 '+q.base+' / 90（未计方案差异）';
     el('quality').textContent=q.error?'排版提醒 · '+q.error:
-      (result.score ? '选稿评分 '+result.score+' / 100' : '基础评分 '+q.base+' / 90')+
-      (methods?.length?' · 自动排版 · '+methods.join('、'):'')+
-      ' · '+(q.warning || q.advice || (result.score?'含方案差异分':'智能选稿会再比较方案差异'));
+      [methods?.join('、') || '可直接编辑',q.warning || q.advice].filter(Boolean).join(' · ');
   }
   const review = el('design-review');
   function optimize(result,preset,valid=()=>result===current) {
@@ -133,7 +178,7 @@ export function mountComposer(root, hooks) {
       message(e.message, true);
     }
   };
-  const board=proofBoard(root,{download,optimize,select(result) {
+  const board=proofBoard(root,{download,optimize,apply:hooks.apply,select(result) {
     const {signature,stats}=result.project.page.design;
     composition.value=signature.styleComposition;
     chosenDraw=signature.styleDraw;
@@ -148,7 +193,7 @@ export function mountComposer(root, hooks) {
     if (version===generation && current) board.open(settings(fixed),current);
   };
   const resetLibrary=mountLibrary(root,{
-    read:()=>({style,typeStyle:typeStyle.value,composition:composition.value,colors:palette({...cards[style],...colors}),
+    read:()=>({style,...(el('kit-sign').checked?{brand:el('brand').value,logo}:{}),typeStyle:typeStyle.value,composition:composition.value,colors:palette({...cards[style],...colors}),
       effect:el('image-effect').value,focus:el('effect-focus').value,draw:styleDraw(),
       plateDraw:plateDraw??styleDraw(),placements:placements||{}}),
     apply(preset) {
@@ -166,12 +211,19 @@ export function mountComposer(root, hooks) {
         el('focus-row').hidden=preset.effect!=='diffusion';
         el('effect-focus').value=preset.focus;
       }
+      if(typeof preset.brand==='string'){
+        el('brand').value=preset.brand;
+        logo=preset.logo?.startsWith('data:image/png;base64,')?preset.logo:null;
+        el('kit-sign').checked=true;
+      }
       colors=palette(preset.colors);
       textColor=null;
       generate();
     },
   });
   async function generate() {
+    clearTimeout(refreshTimer);
+    quick.value=el('title').value;
     el('people-control').hidden = !upload || el('asset').value!=='upload';
     note.textContent = avoid.checked ? '正在识别主体…' : '已关闭';
     note.dataset.warn = 'false';
@@ -220,6 +272,7 @@ export function mountComposer(root, hooks) {
     button.append(thumb, caption);
     button.addEventListener('click', () => {
       style = id;
+      track('style',{style:id});
       resetDraw();
       generate();
     });
@@ -248,6 +301,8 @@ export function mountComposer(root, hooks) {
     el('quality').hidden=true;
     el('poster-notes').hidden=true;
     message('内容已修改');
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(()=>{ if(form.checkValidity() && !submit.disabled) generate(); },350);
   });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -359,7 +414,7 @@ export function mountComposer(root, hooks) {
     syncWrite();
     el('photo').hidden = el('asset').value !== 'upload';
     if (el('asset').value !== 'upload' || upload) generate();
-    else message('请选择图片');
+    else { generation++; current=null; actions(false); message('请选择图片'); }
   };
   function asData(file) {
     return new Promise((resolve, reject) => {
@@ -514,7 +569,7 @@ export function mountComposer(root, hooks) {
   };
   return {
     restyle: () => restyle(sourceLayout?.styleId),
-    start(page, requestedStyle) {
+    async start(page, requestedStyle, entry={}) {
       cancelRead();
       stopCopy();
       editedCopy = false;
@@ -526,7 +581,11 @@ export function mountComposer(root, hooks) {
       el('effect-focus').value = page?.design?.stats?.effectFocus || 'auto';
       el('focus-row').hidden = el('image-effect').value !== 'diffusion';
       resetLibrary();
-      protectedLayers=fixedLayers(page);
+      el('kit-sign').checked=false;
+      el('kit-logo').value='';
+      const mark=page?.design?.groups.find(g=>g.brandMark&&g.locked&&!g.hidden);
+      logo=mark?.items[0]?.src||null;
+      protectedLayers=fixedLayers(logo ? {...page,design:{...page.design,groups:page.design.groups.filter(g=>g!==mark)}} : page);
       resetDraw();
       sourceLayout = page?.design?.signature;
       typeStyle.value=sourceLayout?.typeStyle||'';
@@ -560,13 +619,54 @@ export function mountComposer(root, hooks) {
         upload = null;
         el('asset').value = 'sample';
       }
+      const example=examples.find(x=>x.id===entry.example);
+      if (!page && example) {
+        const version=++generation;
+        actions(false);
+        message('正在打开示例…');
+        const response=await fetch('/scene-art/'+example.photo+'.jpg');
+        if(!response.ok) throw Error('示例图片未载入');
+        const data=await asData(await response.blob());
+        if(version!==generation) return;
+        fill({fields:example.fields});
+        style=example.style;
+        chosenDraw=example.draw;
+        plateDraw=0;
+        upload=data;
+        editedCopy=true;
+        el('asset').value='upload';
+      } else if(!page && entry.example==='wave'){
+        style='retro';
+        fill({fields:{title:'INTO THE SWELL',zh:'乘风破浪',note:'越过浪尖，海天之间又多了一条航线。'}});
+      } else if(!page && entry.words!==undefined){
+        style='editorial';
+        el('asset').value='none';
+        fill({fields:{title:''}});
+        root.querySelector('.options').open=true;
+        quick.focus();
+      }
       if (Object.hasOwn(cards, requestedStyle)) style = requestedStyle;
       el('photo').hidden = el('asset').value !== 'upload';
       el('photo').value = '';
       syncWrite();
+      originalFormat=readBrief();
+      el('purpose').value='';
+      if(!page && entry.words!==undefined) {
+        quick.value='';
+        actions(false);
+        hooks.clear();
+        current=null;
+        proof.setAttribute('aria-busy','false');
+        el('style-name').textContent='文字起稿';
+        el('status').textContent='输入标题后自动排版';
+        el('stage').textContent='在右侧填写标题，预览会出现在这里';
+        el('quality').hidden=el('poster-notes').hidden=true;
+        return;
+      }
       generate();
     },
     cancel() {
+      clearTimeout(refreshTimer);
       if (review.open) review.close();
       board.reset();
       resetLibrary();

@@ -1,3 +1,4 @@
+import { describeProof } from './choices.js';
 import { reviewPoster } from './poster-review.js';
 import { prepareStyle } from './render.js';
 import { inspect, shortlist, compareHierarchy } from './ranking.js';
@@ -65,13 +66,13 @@ export function redraw(item, index, history) {
   return shortlist(candidates, 1, [item])[0];
 }
 
-export function proofBoard(root, { select, download, optimize }) {
+export function proofBoard(root, { select, download, optimize, apply }) {
   const el = (id) => root.getElementById(id);
   const dialog = el('proof-board'),
     list = el('proof-list'),
     info = el('proof-info'),
     role = el('proof-role');
-  let ticket = 0,
+  let expanded=false, ticket = 0,
     items = [],
     selected = 0,
     pinned = null,
@@ -105,6 +106,7 @@ export function proofBoard(root, { select, download, optimize }) {
   async function open(options, current) {
     reset();
     const job = ticket;
+    expanded=false;
     selected = 0;
     el('proof-controls').hidden = el('proof-tools').hidden = true;
     dialog.showModal();
@@ -181,6 +183,7 @@ export function proofBoard(root, { select, download, optimize }) {
     compare.hidden = !pinned || pinned === item;
     if (compare.hidden) compare.open = false;
     describePair();
+    el('proof-reason').textContent=describeProof(page)+'　'+(page.design.stats.layoutMethods||[]).slice(0,2).join(' · ');
     el('proof-score').textContent = item.score + ' 分';
     el('proof-parts').textContent = Object.entries(item.parts)
       .map(([k, v]) => k + ' ' + v)
@@ -190,10 +193,10 @@ export function proofBoard(root, { select, download, optimize }) {
         ? '人物识别不可用，请手动检查避让。'
         : item.quality.warning || item.quality.advice || '';
     el('proof-pin').textContent = pinned ? '结束对比' : '固定为对照';
-    el('proof-star').textContent = stars.has(item) ? '★ 已收藏' : '☆ 收藏';
+    el('proof-star').textContent = stars.has(item) ? '★ 已暂存' : '☆ 本轮暂存';
     el('proof-star').setAttribute('aria-pressed', String(stars.has(item)));
     el('proof-series').disabled = !stars.size;
-    el('proof-series').textContent = '导出收藏工程 (' + stars.size + ')';
+    el('proof-series').textContent = '导出暂存工程 (' + stars.size + ')';
     el('proof-pin').disabled = !pinned && items.length < 2;
     el('proof-undo').disabled = !undo.some((step) => step.index === selected);
     const previous = role.value;
@@ -204,13 +207,20 @@ export function proofBoard(root, { select, download, optimize }) {
     if ([...role.options].some((o) => o.value === previous)) role.value = previous;
     el('proof-redraw').disabled = !role.options.length;
     list.replaceChildren();
+    const more=el('proof-more');
+    more.hidden=items.length<=3;
+    more.textContent=expanded?'收起方案':'再看 '+(items.length-3)+' 稿 ↓';
+    more.setAttribute('aria-expanded',String(expanded));
+    list.dataset.expanded=String(expanded);
     items.forEach((proof, index) => {
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.setAttribute('aria-pressed', String(index === selected));
       const caption = document.createElement('span');
       caption.textContent =
-        (stars.has(proof) ? '★ ' : '') + '0' + (index + 1) + '　' + proof.score + ' 分';
+        (stars.has(proof) ? '★ ' : '') + '0' + (index + 1) + '　' + describeProof(proof.project.page);
+      tile.hidden=!expanded && index>=3;
+      tile.title=proof.score+' 分 · '+(proof.project.page.design.stats.layoutMethods||[]).join('、');
       tile.append(proof.paint(proof.project.page, 300), caption);
       tile.onclick = () => {
         selected = index;
@@ -220,9 +230,27 @@ export function proofBoard(root, { select, download, optimize }) {
       list.append(tile);
     });
   }
+  el('proof-more').onclick=()=>{
+    expanded=!expanded;
+    if(!expanded && selected>=3) selected=0;
+    render();
+  };
+  el('proof-apply').onclick=async()=>{
+    const item=items[selected];
+    if(!item || dialog.inert)return;
+    dialog.inert=true;
+    try{
+      const page=item.project.page;
+      await apply({...page,design:{...page.design,stats:{...page.design.stats,adopted:selected+1}}});
+      reset();
+    } catch(error) {
+      show(error.message || '无法采用，原稿已保留。');
+    } finally { dialog.inert=false; }
+  };
   el('proof-pin').onclick = () => {
     pinned = pinned ? null : items[selected];
     if (pinned && items.length > 1) selected = (selected + 1) % items.length;
+    if(selected>=3) expanded=true;
     render();
   };
   el('proof-star').onclick = () => {
@@ -237,7 +265,7 @@ export function proofBoard(root, { select, download, optimize }) {
     const doc = { ...items[selected].project, page: series[0], series, seriesIndex: 0 };
     download(
       new Blob([JSON.stringify(doc)], { type: 'application/json' }),
-      'ArtNow · 收藏方案.pianke.json',
+      'ArtNow · 暂存方案.pianke.json',
     );
   };
   el('proof-redraw').onclick = () => {

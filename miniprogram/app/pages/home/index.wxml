@@ -5,6 +5,19 @@
   </view>
   <scroll-view scroll-y="{{true}}" class="feed" enhanced="{{true}}" show-scrollbar="{{false}}">
     <view class="content" style="padding-bottom:{{inset + 22}}px">
+      <view class="actions row">
+        <button class="primary flex" bindtap="photo"><image class="white" src="/icons/photo.svg"/>照片起稿</button>
+        <button class="flex secondary" bindtap="launch" data-compose="text">文字起稿</button>
+        <button class="flex secondary" bindtap="reference">参考图转稿</button>
+      </view>
+      <view class="bar section"><text class="heading">一张照片，几种讲法</text><button class="link" bindtap="launch" data-compose="blank">空白起稿</button></view>
+      <scroll-view scroll-x="{{true}}" class="stories"><view class="story-row">
+        <view class="story" wx:for="{{examples}}" wx:key="id">
+          <button data-example="{{item.id}}" bindtap="launch"><image mode="aspectFit" src="/assets/case-{{original===item.id?item.photo:item.id+'-cover'}}.jpg"/></button>
+          <view class="bar"><text>{{item.name}}</text><button class="link" data-id="{{item.id}}" bindtap="reveal">{{original===item.id?'看成稿':'看原图'}}</button></view>
+          <button class="secondary" bindtap="launch" data-example="{{item.id}}">免费试这稿</button>
+        </view>
+      </view></scroll-view>
       <swiper class="hero" style="height:{{heroHeight}}px" circular="{{true}}" duration="320" bindchange="slide">
         <swiper-item wx:for="{{features}}" wx:key="id">
           <button class="cover" bindtap="launch" data-feature="{{item.id}}" aria-label="打开{{item.title}}模板">
@@ -17,10 +30,7 @@
         </swiper-item>
       </swiper>
       <view class="pages row"><view wx:for="{{features}}" wx:key="id" class="dash {{slide === index ? 'current' : ''}}"></view></view>
-      <view class="actions row">
-        <button class="primary flex" bindtap="photo"><image class="white" src="/icons/photo.svg"/>照片起稿</button>
-        <button class="flex secondary" bindtap="launch" data-compose="text"><image src="/icons/pen.svg"/>文字起稿</button>
-      </view>
+
       <button wx:if="{{entries.length}}" class="resume" data-draft="{{entries[0].id}}" bindtap="launch">
         <image class="mini" src="{{entries[0].thumbnail || '/assets/' + entries[0].style + '-preview.jpg'}}" data-id="{{entries[0].id}}" binderror="missingThumbnail"/>
         <view class="flex truncate">继续编辑　{{entries[0].name}}</view><image src="/icons/right.svg"/>

@@ -161,6 +161,7 @@ export async function prepareStyle({
   textColor = null,
   sourceGroups = null,
   plateDraw = draw,
+  logo = null,
   fixed = null,
   analysis = {},
   typeStyle,
@@ -175,7 +176,8 @@ export async function prepareStyle({
     { copy, buckets } = prepared;
   fixed?.prepare(prepared, W, H);
   const requests = fontRequests(card, style, copy, buckets, composition, typeStyle, !fixed);
-  const [, img] = await Promise.all([loadFonts(requests), decode(asset, style)]);
+  const [, img, mark] = await Promise.all([loadFonts(requests), decode(asset, style),
+    logo ? decode(logo,style) : null]);
   const factor = Math.min(1, 1800 / Math.max(W, H)),
     pw = Math.max(1, Math.round(W * factor)),
     ph = Math.max(1, Math.round(H * factor));
@@ -311,7 +313,14 @@ export async function prepareStyle({
       page.image = surface.toDataURL('image/webp', 0.96);
       read = sampleBackground(surface, card.paper);
     }
-    const paint = (page, limit) => paintPage(page, surface, fixed, limit);
+    if(mark) {
+      const k=Math.min(.15*W/mark.width,.055*H/mark.height);
+      const box={x:.96*W-mark.width*k,y:.03*H,w:mark.width*k,h:mark.height*k};
+      const item={kind:'image',role:'decoration',src:logo,x:box.x,y:box.y,box:{...box}};
+      design.groups.push({id:design.groups.length,name:'品牌标志',manual:true,locked:true,dx:0,dy:0,
+        bounds:box,roles:['decoration'],items:[item],brandMark:true});
+    }
+    const paint = (page, limit) => paintPage(page, surface, fixed, limit,mark);
     const name = (brief.name || copy.zh || copy.title).replace(/\s+/g, ' ').trim();
     const project = {
       format: 'pianke-studio',
@@ -330,7 +339,7 @@ export async function prepareStyle({
   return candidate;
 }
 
-function paintPage(page, plate, fixed, limit = Infinity) {
+function paintPage(page, plate, fixed, limit = Infinity, mark) {
   const { width: W, height: H } = page;
   const scale = Math.min(1, limit / Math.max(W, H));
   const preview = makeCanvas(Math.max(1, Math.round(W * scale)), Math.max(1, Math.round(H * scale)));
@@ -340,6 +349,11 @@ function paintPage(page, plate, fixed, limit = Infinity) {
   ctx.fillRect(0, 0, W, H);
   ctx.drawImage(plate, 0, 0, W, H);
   for (const group of page.design.groups) {
+    if(group.brandMark && mark){
+      const {x,y,w,h}=group.bounds;
+      ctx.drawImage(mark,x,y,w,h);
+      continue;
+    }
     if (group.hidden || fixed?.isFixed(group)) continue;
     for (const i of group.items) {
       if (i.hidden) continue;

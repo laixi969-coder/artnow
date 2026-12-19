@@ -27,7 +27,7 @@ function save(doc, { auto = false, previous, thumbnail = '' } = {}) {
   const fs = wx.getFileSystemManager()
   const reuse = old && previous.source === doc.photo
   const photo = doc.photo ? (reuse ? old.doc.photo : base + '.jpg') : ''
-  const entry = { id, date, auto, name: doc.fields.zh.trim() || doc.fields.title.replace(/\s+/g, ' ').trim(),
+  const entry = { id, date, auto, name: doc.fields.title.replace(/\s+/g, ' ').trim() || doc.fields.zh.trim() || '我的海报',
     doc: { ...doc, photo } }
   try {
     if (photo && !reuse) fs.copyFileSync(doc.photo, photo)
